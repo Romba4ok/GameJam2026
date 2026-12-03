@@ -3,7 +3,17 @@ guid: 4ce014b666d39de4a8dc3bceb9438ca3
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Ammo_Echo
+    second: {fileID: 2100000, guid: ac9657efff7e51d409c3da7e3784ce24, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Ammo_EchoMark
+    second: {fileID: 2100000, guid: 0fb223c91522453418990d8ca89b46a5, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

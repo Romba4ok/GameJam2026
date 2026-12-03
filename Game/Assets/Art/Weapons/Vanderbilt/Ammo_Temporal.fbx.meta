@@ -3,7 +3,17 @@ guid: 7ee91e8c6c249ce44a9cce3ce85a6bc0
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Ammo_Temporal
+    second: {fileID: 2100000, guid: 19e89949a94dc4641aa23b85836a0595, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Ammo_TemporalMark
+    second: {fileID: 2100000, guid: 69ca741b60961ee41af71a81d93de7e8, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
