@@ -4,6 +4,8 @@
 
 ## Как начать
 
+Готовые промпты по ролям: [docs/prompts.md](docs/prompts.md).
+
 Сначала примите приглашение: https://github.com/Romba4ok/GameJam2026/invitations
 
 ### Claude Code или Codex
