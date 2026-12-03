@@ -1,0 +1,15 @@
+; ВРЕМЕННЫЙ минимальный файл разработчика №2. Владелец project.godot — разработчик №1:
+; при слиянии его версия главнее.
+
+config_version=5
+
+[application]
+
+config/name="The Thirteenth Hour"
+config/features=PackedStringArray("4.7")
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
