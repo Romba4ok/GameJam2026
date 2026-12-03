@@ -15,6 +15,9 @@ public static class Director
                 return;
             }
 
+        if (it.kind == Interactable.Kind.Door) Sounds.Play(Sfx.Door);
+        else if (it.kind == Interactable.Kind.Inspect) Sounds.Play(Sfx.Paper);
+
         switch (it.kind)
         {
             case Interactable.Kind.Inspect:

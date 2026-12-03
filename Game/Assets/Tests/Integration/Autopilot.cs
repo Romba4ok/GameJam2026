@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 // Проходит игру в собранном приложении: ходит ногами, открывает двери, решает загадки.
 // Запуск: TheThirteenthHour.exe -selftest <папка для снимков>
@@ -181,6 +182,64 @@ public class Autopilot : MonoBehaviour
         }
     }
 
+    // Оформление локации: все материалы на месте, частота кадров записана, обзорные снимки с свободной камеры.
+    IEnumerator Survey(string label, params (Vector3 from, Vector3 to)[] views)
+    {
+        var broken = FindObjectsByType<Renderer>(FindObjectsSortMode.None)
+            .Where(r => r.sharedMaterials.Any(m => !m || !m.shader.isSupported || m.shader.name == "Hidden/InternalErrorShader"))
+            .Select(r => r.name).Distinct().Take(5).ToArray();
+        if (!Check(broken.Length == 0, $"материалы на месте: {label} {string.Join(", ", broken)}")) yield break;
+        var sync = QualitySettings.vSyncCount;
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
+        yield return Wait(0.5f);
+        int frames = 0;
+        float total = 0, worst = 0;
+        while (total < 2f)
+        {
+            yield return null;
+            frames++;
+            total += Time.unscaledDeltaTime;
+            worst = Mathf.Max(worst, Time.unscaledDeltaTime);
+        }
+        QualitySettings.vSyncCount = sync;
+        Debug.Log($"AUTOTEST FPS {label}: среднее {frames / total:0}, худший кадр {worst * 1000:0} мс, {Screen.width}x{Screen.height}");
+        for (var i = 0; i < views.Length; i++)
+        {
+            var camera = new GameObject("Tour").AddComponent<Camera>();
+            camera.depth = 50;
+            camera.fieldOfView = 62;
+            camera.nearClipPlane = 0.1f;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = RenderSettings.fogColor;
+            var data = camera.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            camera.transform.position = views[i].from;
+            camera.transform.LookAt(views[i].to);
+            yield return Shot($"view_{label}_{i}");
+            Destroy(camera.gameObject);
+        }
+    }
+
+    static (Vector3, Vector3) View(float x, float y, float z, float tx, float ty, float tz) => (new Vector3(x, y, z), new Vector3(tx, ty, tz));
+
+    // Камера в углу кабинета не должна выходить за стены.
+    IEnumerator CameraStaysInside()
+    {
+        var inside = true;
+        foreach (var yaw in new[] { 0f, 45f, -45f, 90f, -90f })
+        {
+            yield return Walk(0, -3.2f);
+            P.View.Yaw = yaw;
+            yield return Wait(0.7f);
+            var lens = P.View.Lens.transform.position;
+            inside &= Mathf.Abs(lens.x) < 5f && lens.z > -4.85f && lens.z < 6.85f && lens.y < 4f && lens.y > 0.2f;
+        }
+        P.View.Yaw = 0;
+        Check(inside, "камера не проходит сквозь стены кабинета");
+    }
+
     // Снимки револьвера: выстрел временной пулей и крупный план сбоку.
     IEnumerator RevolverShots()
     {
@@ -234,7 +293,7 @@ public class Autopilot : MonoBehaviour
     IEnumerator Start()
     {
         Directory.CreateDirectory(shots);
-        deadline = Time.realtimeSinceStartup + 480f;
+        deadline = Time.realtimeSinceStartup + 600f;
         while (M == null || M.PlayerObject == null || M.UI.Panel != "menu") yield return null;
         yield return Shot("00_menu");
 
@@ -243,6 +302,18 @@ public class Autopilot : MonoBehaviour
         Check(M.LoadedLocation == "Office" && M.UI.Panel == "modal", "новая игра открывает пролог в кабинете");
         CloseDialogs();
         yield return Shot("01_office");
+        yield return Survey("office", View(0, 2.5f, -4.1f, 0, 1.2f, 3), View(-3.6f, 2.6f, 5.9f, 1.6f, 1f, -1), View(1.2f, 2.1f, -1.2f, -4.5f, 1.3f, 3), View(1.4f, 1.9f, -0.6f, 4.8f, 1.2f, -1.4f), View(1.2f, 1.7f, -0.9f, 2.5f, 1f, 0.1f));
+        yield return CameraStaysInside();
+        yield return Walk(0, 0.4f);
+        yield return Walk(-1.4f, 0.5f);
+        P.View.Yaw = -80;
+        yield return Shot("01b_prompt");
+        P.View.Yaw = 0;
+        M.UI.Open("pause");
+        yield return Shot("01c_pause");
+        M.UI.Open("settings");
+        yield return Shot("01d_settings");
+        M.UI.Close();
 
         yield return Use("Дверь на улицу");
         Check(M.LoadedLocation == "Office", "дверь кабинета заперта до осмотра");
@@ -253,6 +324,7 @@ public class Autopilot : MonoBehaviour
         Check(S.Quests.Completed.Contains("q_letter"), "квест «Письмо самому себе» выполнен");
         yield return Door("Дверь на улицу", "London");
         yield return Shot("02_london");
+        yield return Survey("london", View(0, 3.2f, -3.5f, 0, 2.4f, 20), View(4.5f, 2.2f, 5, -5, 1f, 12), View(-3, 2f, 18, 4, 2.6f, 36), View(0, 4.5f, 22, 3, 7f, 44));
 
         yield return Use("Мастерская часовщика");
         Check(M.LoadedLocation == "London", "мастерская заперта без алиби");
@@ -267,10 +339,15 @@ public class Autopilot : MonoBehaviour
         Check(M.UI.Panel == "board" && !S.Conclude(new[] { "testimony_constable", "echo_alley" }).ok, "неполный вывод отклонён");
         Check(S.Conclude(new[] { "testimony_constable", "testimony_eleanor", "echo_alley" }).ok, "ложное алиби раскрыто");
         yield return Shot("04_board");
+        M.UI.Open("inventory");
+        yield return Shot("04b_inventory");
+        M.UI.Open("journal");
+        yield return Shot("04c_journal");
         M.UI.Close();
         yield return Door("Дверь на улицу", "London");
         yield return Door("Мастерская часовщика", "Clockmaker");
         yield return Shot("05_clockmaker");
+        yield return Survey("clockmaker", View(0, 2.9f, 0.8f, 0, 1.4f, 12), View(2, 2.6f, 45, -4, 1f, 50), View(1.5f, 2.6f, 53, -3, 1.4f, 61));
 
         yield return Fight("faceless_1");
         Check(S.Has("faceless_defeated") && P.HasAbility("unlock_stop"), "Безликий побеждён из револьвера, открыта остановка времени");
@@ -284,6 +361,9 @@ public class Autopilot : MonoBehaviour
         Check(!S.Has("mechanism_passed") && At.z < 19.5f, "без остановки времени механизм отбрасывает");
         yield return Walk(0, 17.8f);
         Check(P.TryStopTime(), "время остановлено");
+        yield return Wait(0.2f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "06a_stop.png"));
+        yield return null;
         P.WalkRun = true;
         yield return Walk(0, 26f);
         P.WalkRun = false;
@@ -313,6 +393,8 @@ public class Autopilot : MonoBehaviour
         yield return Wait(0.3f);
         yield return Walk(start.x, start.z + 3f);
         Check(P.TryRewind() && Vector3.Distance(At, start) < 1f && P.Energy < P.MaxEnergy, "перемотка возвращает назад в настоящей игре");
+        yield return Wait(0.2f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "07b_rewind.png"));
         yield return Wait(0.5f);
         var fragments = S.Inventory.Count("fragment");
         P.TakeDamage(100000f);
@@ -331,6 +413,7 @@ public class Autopilot : MonoBehaviour
         yield return Door("Дверь на улицу", "London");
         yield return Door("Заброшенная лечебница", "Asylum");
         yield return Shot("10_asylum");
+        yield return Survey("asylum", View(0, 2.8f, 0.8f, 0, 1f, 14), View(-3, 2.5f, 20, 4.5f, 0.8f, 27), View(2, 2.4f, 33.5f, -3.5f, 1.2f, 40));
 
         P.WalkTo = new Vector3(0, 0, 20);
         yield return Wait(4.5f);
@@ -344,6 +427,9 @@ public class Autopilot : MonoBehaviour
         yield return Walk(0, 21);
         yield return Fight("forgotten_1");
         Check(P.HasAbility("unlock_slow"), "в лечебнице открыто замедление");
+        Sustain();
+        P.TrySlowTime();
+        yield return Shot("11b_slow");
         yield return Use("Редкое воспоминание");
         yield return Walk(0, 36);
         yield return Use("Человек в петле", "Пожертвовать");
@@ -352,6 +438,7 @@ public class Autopilot : MonoBehaviour
         yield return Fight("time_eater_1");
         yield return Door("Архив разрушенных линий", "Archive");
         yield return Shot("12_archive");
+        yield return Survey("archive", View(0, 2.9f, 0.8f, 0, 1.2f, 14), View(3, 2.6f, 17.5f, -3, 1f, 8));
         yield return Use("Медицинская карта");
         yield return Use("Фотография");
         yield return Use("Смех Эмили", "Восстановить");
@@ -370,6 +457,7 @@ public class Autopilot : MonoBehaviour
 
         yield return Door("Подземный собор", "Cathedral");
         yield return Shot("13_cathedral");
+        yield return Survey("cathedral", View(0, 4.5f, 1.2f, 0, 3.5f, 31), View(-9, 3.5f, 20, 4, 2f, 31));
         Check(Find("Часовой механизм") == null && S.AvailableEndings().Count == 0, "до победы над боссом выбора нет");
         yield return Walk(0, 8);
         yield return Shot("13b_boss");

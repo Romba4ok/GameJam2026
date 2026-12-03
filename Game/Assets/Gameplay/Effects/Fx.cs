@@ -19,6 +19,7 @@ public static class Fx
     {
         if (materials.TryGetValue((color, glow), out var m) && m != null) return m;
         m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = color };
+        m.SetFloat("_Smoothness", 0.18f); // по умолчанию URP даёт пластиковый блеск
         if (glow)
         {
             m.EnableKeyword("_EMISSION");
@@ -26,6 +27,17 @@ public static class Fx
         }
         materials[(color, glow)] = m;
         return m;
+    }
+
+    static readonly Dictionary<(string, Color), Material> looks = new Dictionary<(string, Color), Material>();
+
+    // Материал с фактурой из временных ресурсов (ткань, кожа, латунь, железо), перекрашенный в нужный цвет.
+    public static Material Look(string name, Color tint)
+    {
+        if (looks.TryGetValue((name, tint), out var m) && m != null) return m;
+        var template = Resources.Load<Material>("Looks/" + name);
+        if (!template) return Mat(tint);
+        return looks[(name, tint)] = new Material(template) { color = tint };
     }
 
     public static Material Ghost => Resources.Load<Material>("FxGhost");

@@ -30,21 +30,33 @@ public class Doppelganger : Enemy
 
     protected override void Build()
     {
-        var coat = Fx.Mat(color);
-        var dark = Fx.Mat(Fx.Hex("140A0C"));
         var gold = Fx.Mat(Fx.Present, true);
-        Part(PrimitiveType.Capsule, new Vector3(0, 1.15f, 0), new Vector3(0.7f, 0.7f, 0.5f), coat);
-        Part(PrimitiveType.Cube, new Vector3(0, 0.62f, -0.22f), new Vector3(0.75f, 0.85f, 0.08f), coat).transform.localRotation = Quaternion.Euler(14, 0, 6);
-        Part(PrimitiveType.Sphere, new Vector3(0, 1.95f, 0), Vector3.one * 0.34f, Fx.Mat(Fx.Hex("8A7A78")));
-        Part(PrimitiveType.Cylinder, new Vector3(0, 2.1f, 0), new Vector3(0.68f, 0.02f, 0.68f), dark).transform.localRotation = Quaternion.Euler(0, 0, 8);
-        Part(PrimitiveType.Cylinder, new Vector3(-0.03f, 2.24f, 0), new Vector3(0.36f, 0.13f, 0.36f), dark).transform.localRotation = Quaternion.Euler(0, 0, 8);
-        Part(PrimitiveType.Cube, new Vector3(0.45f, 1.3f, 0.3f), new Vector3(0.1f, 0.12f, 0.45f), dark);
+        var dark = Fx.Look("Cloth", Fx.Hex("1C1013"));
+        var look = new Figure.Look
+        {
+            coat = Fx.Look("Cloth", Fx.Hex("8A323C")), trousers = dark, leather = Fx.Look("Leather", Fx.Hex("3C2420")),
+            skin = Fx.Mat(Fx.Hex("8A7A78")), hair = dark, metal = Fx.Look("Brass", Fx.Hex("E0B870")), hat = true,
+        };
+        var body = Fx.Pivot(visual, "Body", Vector3.zero);
+        body.localScale = Vector3.one * 1.12f;
+        Figure.Torso(body, look);
+        Figure.Head(body, look);
+        foreach (var side in new[] { -1, 1 })
+        {
+            Figure.Leg(Fx.Pivot(body, "Leg", new Vector3(side * 0.12f, 0.8f, 0)), look);
+            var arm = Fx.Pivot(body, "Arm", new Vector3(side * 0.34f, 1.38f, 0));
+            arm.localRotation = Quaternion.Euler(side > 0 ? -80 : -6, 0, side * 5);
+            Figure.Arm(arm, look);
+            if (side > 0) Shapes.Make(arm, "Pistol", Shapes.Box(new Vector3(0.07f, 0.34f, 0.09f), 0.02f), dark, new Vector3(0, -0.74f, 0.03f));
+        }
+        Shapes.Make(body, "Tail", Shapes.Folds(0.6f, 0.85f, 3, 0.05f), look.coat, new Vector3(0, 0.92f, -0.26f), Quaternion.Euler(16, 0, 5));
         // Шестерни, вросшие в тело
         for (var g = 0; g < 2; g++)
         {
-            var gear = Fx.Pivot(visual, "Gear", new Vector3(g == 0 ? -0.42f : 0.1f, g == 0 ? 1.55f : 1.1f, g == 0 ? 0.05f : 0.28f));
+            var gear = Fx.Pivot(visual, "Gear", new Vector3(g == 0 ? -0.38f : 0.1f, g == 0 ? 1.68f : 1.2f, g == 0 ? 0.08f : 0.27f));
             for (var i = 0; i < 4; i++)
-                Fx.Part(gear, PrimitiveType.Cube, Vector3.zero, new Vector3(0.36f - g * 0.1f, 0.07f, 0.06f), gold).transform.localRotation = Quaternion.Euler(0, 0, i * 45);
+                Fx.Part(gear, PrimitiveType.Cube, Vector3.zero, new Vector3(0.34f - g * 0.1f, 0.055f, 0.05f), gold).transform.localRotation = Quaternion.Euler(0, 0, i * 45);
+            gear.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, g == 0 ? 40 : -70);
         }
         var glow = new GameObject("Rift").AddComponent<Light>();
         glow.transform.SetParent(visual, false);

@@ -190,35 +190,15 @@ public partial class GameUI : MonoBehaviour
         Time.timeScale = M.Playing && Panel != "" && Panel != "death" ? 0f : 1f;
     }
 
-    void Styles()
-    {
-        if (label != null) return;
-        label = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true };
-        label.normal.textColor = Paper;
-        small = new GUIStyle(label) { fontSize = 15 };
-        title = new GUIStyle(label) { fontSize = 30, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-        title.normal.textColor = Gold;
-        button = new GUIStyle(GUI.skin.button) { fontSize = 17, wordWrap = true, padding = new RectOffset(12, 12, 8, 8) };
-    }
-
-    static void Fill(Rect rect, Color color)
-    {
-        var old = GUI.color;
-        GUI.color = color;
-        GUI.DrawTexture(rect, Texture2D.whiteTexture);
-        GUI.color = old;
-    }
-
-    static Color Alpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
-
     void OnGUI()
     {
         if (M.PlayerObject == null)
         {
-            GUI.Label(new Rect(20, 20, 900, 60), "Нет персонажа: откройте сцену Assets/Tests/Story/Sandbox.");
+            GUI.Label(new Rect(20, 20, 900, 60), "Нет персонажа: откройте сцену Assets/World/Locations/Main.unity.");
             return;
         }
         Styles();
+        Animate();
         var scale = Screen.height / 720f;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
@@ -246,51 +226,31 @@ public partial class GameUI : MonoBehaviour
         if (Panel != "board" && Panel != "inventory" && Panel != "journal" && Panel != "upgrades" && Panel != "debug") DrawNotices();
     }
 
-    void Bar(Rect rect, float part, Color color, string text)
-    {
-        Fill(rect, Alpha(Grey, 0.4f));
-        Fill(new Rect(rect.x, rect.y, rect.width * Mathf.Clamp01(part), rect.height), color);
-        GUI.Label(new Rect(rect.x + 6, rect.y - 2, rect.width, 26), text, small);
-    }
-
-    void DrawNotices()
-    {
-        notices.RemoveAll(n => n.until < Time.unscaledTime);
-        for (var i = 0; i < notices.Count; i++)
-        {
-            Fill(new Rect(width - 430, 80 + i * 52, 416, 48), Alpha(Navy, 0.92f));
-            GUI.Label(new Rect(width - 420, 82 + i * 52, 400, 48), notices[i].text, small);
-        }
-    }
-
-    void Window(string heading, Color background, float w, float h, Action content)
-    {
-        Fill(new Rect(0, 0, width, 720), Alpha(Coal, 0.6f));
-        var rect = new Rect(width / 2 - w / 2, 360 - h / 2, w, h);
-        Fill(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), Gold);
-        Fill(rect, background);
-        GUI.Label(new Rect(rect.x, rect.y + 8, rect.width, 40), heading, title);
-        GUILayout.BeginArea(new Rect(rect.x + 20, rect.y + 56, rect.width - 40, rect.height - 70));
-        content();
-        GUILayout.EndArea();
-    }
-
-    bool Button(string text) => GUILayout.Button(text, button);
-
+    // Главное меню: название и кнопки в левой трети, справа видна ночная улица.
     void Menu()
     {
-        Window("ТРИНАДЦАТЫЙ ЧАС", Alpha(Coal, 0.9f), 620, 420, () =>
-        {
-            GUILayout.Label("The Thirteenth Hour. Лондон, 1897. Дождь не прекращается.", label);
-            GUILayout.Space(12);
-            if (Button("Новая игра")) M.NewGame();
-            GUI.enabled = File.Exists(SaveSystem.DefaultPath);
-            if (Button("Продолжить") && !M.Continue()) Show("Сохранение", "Сохранение повреждено или другой версии. Начните новую игру.", ("Назад", () => Open("menu")));
-            GUI.enabled = true;
-            if (Button("Настройки")) { returnTo = "menu"; Open("settings"); }
-            if (Button("Управление")) { returnTo = "menu"; Open("controls"); }
-            if (Button("Выход")) Application.Quit();
-        });
+        Fill(new Rect(0, 0, width, 720), new Color(0.02f, 0.025f, 0.04f, 0.28f));
+        Dial(new Vector2(width - 210, 210), 250, Time.unscaledTime * 6f, 0.32f);
+        Spoke(new Vector2(width - 210, 210), Time.unscaledTime * 72f, 8, 108, 3, Alpha(Gold, 0.3f));
+        Frame(new Rect(52, 58, 420, 604), Navy);
+        GUI.Label(new Rect(52, 92, 420, 56), "ТРИНАДЦАТЫЙ", title);
+        GUI.Label(new Rect(52, 134, 420, 56), "ЧАС", title);
+        Sprite("rule", new Rect(92, 196, 340, 12), Color.white);
+        Text(new Rect(52, 214, 420, 22), "The Thirteenth Hour · Лондон, 1897", microCentre, 0.85f);
+        GUILayout.BeginArea(new Rect(92, 268, 340, 330));
+        if (Button("Новая игра")) M.NewGame();
+        GUILayout.Space(4);
+        GUI.enabled = File.Exists(SaveSystem.DefaultPath);
+        if (Button("Продолжить") && !M.Continue()) Show("Сохранение", "Сохранение повреждено или другой версии. Начните новую игру.", ("Назад", () => Open("menu")));
+        GUI.enabled = true;
+        GUILayout.Space(4);
+        if (Button("Настройки")) { returnTo = "menu"; Open("settings"); }
+        GUILayout.Space(4);
+        if (Button("Управление")) { returnTo = "menu"; Open("controls"); }
+        GUILayout.Space(4);
+        if (Button("Выход")) Application.Quit();
+        GUILayout.EndArea();
+        Text(new Rect(52, 616, 420, 22), "Дождь не прекращается.", microCentre, 0.7f);
     }
 
     void Pause()
@@ -307,16 +267,24 @@ public partial class GameUI : MonoBehaviour
 
     void Settings()
     {
-        Window("Настройки", Navy, 520, 320, () =>
+        Window("Настройки", Navy, 520, 400, () =>
         {
             var sounds = M.Sounds;
+            float master = sounds.Master, music = sounds.Music, effects = sounds.Effects;
             GUILayout.Label("Общая громкость", label);
-            sounds.Master = GUILayout.HorizontalSlider(sounds.Master, 0, 1);
+            Slider(ref master);
             GUILayout.Label("Музыка", label);
-            sounds.Music = GUILayout.HorizontalSlider(sounds.Music, 0, 1);
-            GUILayout.Label("Эффекты", label);
-            sounds.Effects = GUILayout.HorizontalSlider(sounds.Effects, 0, 1);
-            GUILayout.Space(16);
+            Slider(ref music);
+            GUILayout.Label("Эффекты и окружение", label);
+            Slider(ref effects);
+            if (GUI.changed)
+            {
+                sounds.Master = master;
+                sounds.Music = music;
+                sounds.Effects = effects;
+            }
+            GUILayout.Space(8);
+            if (Button(Atmosphere.LowQuality ? "Графика: простая (без постобработки и теней)" : "Графика: полная")) Atmosphere.LowQuality = !Atmosphere.LowQuality;
             if (Button("Назад")) Open(returnTo);
         });
     }
@@ -495,13 +463,10 @@ public partial class GameUI : MonoBehaviour
     void DeathScreen()
     {
         Fill(new Rect(0, 0, width, 720), Color.black);
-        var matrix = GUI.matrix;
-        var centre = new Vector2(width / 2, 270);
-        GUIUtility.RotateAroundPivot(-Time.unscaledTime * 240f, centre * (Screen.height / 720f));
-        Fill(new Rect(centre.x - 3, centre.y - 110, 6, 110), Gold);
-        GUI.matrix = matrix;
+        Dial(new Vector2(width / 2, 260), 280, -Time.unscaledTime * 240f, 1f);
+        Vignette(Blood, 0.5f);
         GUI.Label(new Rect(0, 420, width, 50), "Временная линия утрачена", title);
-        GUI.Label(new Rect(width / 2 - 220, 480, 440, 80), $"Цикл {S.Cycles + 1}. Потеряно фрагментов: {lostFragments}.", label);
+        Text(new Rect(width / 2 - 220, 480, 440, 40), $"Цикл {S.Cycles + 1}. Потеряно фрагментов: {lostFragments}.", number, 1);
     }
 
     void EndingScreen()
@@ -511,6 +476,7 @@ public partial class GameUI : MonoBehaviour
         GUI.Label(new Rect(0, 130, width, 50), ending[0], title);
         GUI.Label(new Rect(width / 2 - 340, 220, 680, 280), ending[1], label);
         var again = S.Ending == "midnight";
+        Sprite("rule", new Rect(width / 2 - 220, 190, 440, 12), Color.white);
         if (GUI.Button(new Rect(width / 2 - 160, 540, 320, 48), again ? "Проснуться" : "В главное меню", button))
         {
             if (again) M.NewGame(true);

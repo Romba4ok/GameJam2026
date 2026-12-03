@@ -14,42 +14,33 @@ public class PlayerModel : MonoBehaviour
 
     public void Build()
     {
-        var coat = Fx.Mat(Fx.Hex("24201E"));
-        var dark = Fx.Mat(Fx.Hex("121011"));
-        var leather = Fx.Mat(Fx.Hex("4A3024"));
-        var skin = Fx.Mat(Fx.Hex("CCA68C"));
+        var look = new Figure.Look
+        {
+            coat = Fx.Look("Cloth", Fx.Hex("3C332E")), trousers = Fx.Look("Cloth", Fx.Hex("24201F")),
+            leather = Fx.Look("Leather", Fx.Hex("7A5238")), skin = Fx.Mat(Fx.Hex("C29C84")),
+            hair = Fx.Look("Cloth", Fx.Hex("191412")), metal = Fx.Look("Brass", Fx.Hex("E0B870")), hat = true,
+        };
         var gold = Fx.Mat(Fx.Present, true);
 
         body = Fx.Pivot(transform, "Body", Vector3.zero);
-        legLeft = Fx.Pivot(body, "Leg L", new Vector3(-0.15f, 0.8f, 0));
-        legRight = Fx.Pivot(body, "Leg R", new Vector3(0.15f, 0.8f, 0));
-        foreach (var leg in new[] { legLeft, legRight })
-        {
-            Fx.Part(leg, PrimitiveType.Cylinder, new Vector3(0, -0.4f, 0), new Vector3(0.18f, 0.4f, 0.18f), dark);
-            Fx.Part(leg, PrimitiveType.Cube, new Vector3(0, -0.76f, 0.07f), new Vector3(0.2f, 0.1f, 0.34f), leather);
-        }
-        Fx.Part(body, PrimitiveType.Capsule, new Vector3(0, 1.12f, 0), new Vector3(0.54f, 0.42f, 0.38f), coat);
-        // Полы пальто
-        Fx.Part(body, PrimitiveType.Cube, new Vector3(0, 0.68f, -0.17f), new Vector3(0.56f, 0.55f, 0.06f), coat);
-        Fx.Part(body, PrimitiveType.Cube, new Vector3(-0.28f, 0.68f, 0), new Vector3(0.06f, 0.55f, 0.34f), coat);
-        Fx.Part(body, PrimitiveType.Cube, new Vector3(0.28f, 0.68f, 0), new Vector3(0.06f, 0.55f, 0.34f), coat);
-        Fx.Part(body, PrimitiveType.Sphere, new Vector3(0, 1.66f, 0), Vector3.one * 0.3f, skin);
-        Fx.Part(body, PrimitiveType.Cylinder, new Vector3(0, 1.8f, 0), new Vector3(0.56f, 0.015f, 0.56f), dark);
-        Fx.Part(body, PrimitiveType.Cylinder, new Vector3(0, 1.91f, 0), new Vector3(0.31f, 0.1f, 0.31f), dark);
+        legLeft = Fx.Pivot(body, "Leg L", new Vector3(-0.12f, 0.8f, 0));
+        legRight = Fx.Pivot(body, "Leg R", new Vector3(0.12f, 0.8f, 0));
+        Figure.Leg(legLeft, look);
+        Figure.Leg(legRight, look);
+        Figure.Torso(body, look);
+        Figure.Head(body, look);
 
-        armLeft = Fx.Pivot(body, "Arm L", new Vector3(-0.36f, 1.36f, 0));
-        armRight = Fx.Pivot(body, "Arm R", new Vector3(0.36f, 1.36f, 0));
-        foreach (var arm in new[] { armLeft, armRight })
-        {
-            Fx.Part(arm, PrimitiveType.Capsule, new Vector3(0, -0.27f, 0), new Vector3(0.15f, 0.3f, 0.15f), coat);
-            Fx.Part(arm, PrimitiveType.Sphere, new Vector3(0, -0.58f, 0), Vector3.one * 0.13f, leather);
-        }
+        armLeft = Fx.Pivot(body, "Arm L", new Vector3(-0.34f, 1.38f, 0));
+        armRight = Fx.Pivot(body, "Arm R", new Vector3(0.34f, 1.38f, 0));
+        Figure.Arm(armLeft, look);
+        Figure.Arm(armRight, look);
         BuildGun();
-        var face = Fx.Part(body, PrimitiveType.Sphere, new Vector3(-0.2f, 0.98f, 0.2f), new Vector3(0.14f, 0.14f, 0.05f), gold, "Watch");
+        var face = Fx.Part(body, PrimitiveType.Sphere, new Vector3(-0.19f, 0.99f, 0.17f), new Vector3(0.085f, 0.085f, 0.035f), gold, "Watch");
+        Shapes.Make(body, "Watch chain", Shapes.Box(new Vector3(0.19f, 0.012f, 0.012f), 0.004f), look.metal, new Vector3(-0.1f, 1.015f, 0.205f), Quaternion.Euler(0, 0, 14));
         watch = face.AddComponent<Light>();
         watch.color = Fx.Past;
-        watch.range = 2.5f;
-        watch.intensity = 0.6f;
+        watch.range = 1.8f;
+        watch.intensity = 0.35f;
     }
 
     // Модель смотрит дулом в +Z, а опущенная рука направлена вниз.
@@ -131,7 +122,7 @@ public class PlayerModel : MonoBehaviour
         body.localRotation = Quaternion.Euler(dead ? -82f : dodging ? 28f : 0f, 0, 0);
         body.localPosition = new Vector3(0, dead ? 0.15f : dodging ? -0.18f : Mathf.Abs(Mathf.Cos(walk)) * 0.04f * Mathf.Min(1f, speed), 0);
         glow = Mathf.MoveTowards(glow, 0, dt * 1.2f);
-        watch.intensity = 0.6f + glow * 5f;
-        watch.range = 2.5f + glow * 4f;
+        watch.intensity = 0.35f + glow * 5f;
+        watch.range = 1.8f + glow * 4.5f;
     }
 }

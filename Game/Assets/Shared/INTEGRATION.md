@@ -37,6 +37,19 @@
 ## Вместо сцен `.tscn` из задания
 Персонаж, враги, босс и осколки воспоминаний создаются из кода: `PlayerController.Create()`, `EnemyFactory.Create(type, id, position)`, `MemoryPickup.Spawn(...)`.
 
+## Временное оформление и его замена
+| Что | Где лежит | Чем заменять |
+|---|---|---|
+| Текстуры и картинки | `World/Placeholder/Textures/` | файлом с тем же именем (`_c` цвет, `_n` нормали, `_m` металл/затенение/гладкость) |
+| Интерфейс и шрифт | `World/Placeholder/Resources/UI/`, `Fonts/` | файлом с тем же именем |
+| Материалы персонажей и врагов | `World/Placeholder/Resources/Looks/` | настройками материала с тем же именем |
+| Постобработка и эффекты времени | `World/Placeholder/Resources/PostFx/` | `SceneBuilder.PostProfiles` |
+| Мебель, лампы, окна | `World/Editor/SceneBuilder.Props.cs` | в нужном методе поставить модель вместо деталей, коллайдер `Solid` оставить |
+| Двери, персонажи, сюжетные предметы | `World/Editor/SceneBuilder.Rooms.cs` | то же; дочерние объекты с коллайдерами (`Panel`, `Coat`, `Stand`, `Object`) не удалять |
+| Игрок и враги | `Gameplay/Effects/Figure.cs`, методы `Build` | моделью целиком |
+
+Материалы и профили пересоздаются при каждой пересборке сцен: ручные правки в `World/Materials/` пропадут, меняйте `SceneBuilder.Look.cs`.
+
 ## Модели
 Файлы лежат в `Assets/Art/` (их ведёт monami66, не перемещать). Подключение:
 1. поле в `Gameplay/Components/GameplayConfig.cs` и строка `Link(...)` в `SceneBuilder.GameplayAssets`;
