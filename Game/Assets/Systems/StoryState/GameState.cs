@@ -28,12 +28,13 @@ public class GameState
     {
         if (string.IsNullOrEmpty(flag) || !Flags.Add(flag)) return;
         if (flag == "faceless_defeated") Grant("unlock_stop", "Открыта способность: остановка времени (Q)");
+        if (flag == "asylum_reached") Grant("unlock_slow", "Открыта способность: замедление времени (C)");
         if (flag == "asylum_anchor") Grant("unlock_restore", "Открыта способность: восстановление прошлого");
         foreach (var q in Quests.Refresh(Flags))
         {
             Notice?.Invoke("Квест выполнен: " + q.name);
             if (q.reward > 0) Inventory.Add("fragment", q.reward);
-            if (q.id == "q_workshop") Grant("unlock_rewind", "Открыта способность: перемотка (R)");
+            if (q.id == "q_workshop") Grant("unlock_rewind", "Открыта способность: перемотка (F)");
         }
         Touch();
     }
@@ -63,7 +64,7 @@ public class GameState
         Touch();
     }
 
-    // Предположение до shared-контракта: enemyId начинается с типа врага.
+    // Сюжетные враги: идентификатор размещения начинается с типа.
     public void EnemyDefeated(string enemyId)
     {
         Claim(enemyId);
@@ -92,7 +93,7 @@ public class GameState
         isNew = false;
         if (Player == null || !Player.HasAbility("unlock_echo")) return false;
         if (Has("seen_" + echoId)) return true;
-        if (!Player.TrySpendTime(EchoCost)) return false;
+        if (!Player.TrySpendTime(Player.Cost(EchoCost))) return false;
         isNew = true;
         SetFlag("seen_" + echoId);
         if (!string.IsNullOrEmpty(evidenceId)) Give(evidenceId);
@@ -104,7 +105,7 @@ public class GameState
     {
         if (Player == null || !Player.HasAbility("unlock_restore") || !target.CanRestore()) return false;
         var before = Player.GetStats().energy;
-        if (!Player.TrySpendTime(cost)) return false;
+        if (!Player.TrySpendTime(Player.Cost(cost))) return false;
         var spent = before - Player.GetStats().energy;
         if (!target.RestorePast())
         {

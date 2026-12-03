@@ -72,16 +72,18 @@
 - Тема Dungeon, 3D на Unity, C#. Что известно о джеме: `docs/jam.md`.
 - Версия Unity у всех одна: **6000.0.62f1** (Unity 6 LTS). Проект в папке `Game/` (URP). Другой версией не открывать.
 - Выполни `git lfs install`, затем `git lfs pull`. Файлы `.meta` всегда коммить вместе с ассетами.
-- Запуск в редакторе: открыть сцену `Assets/Tests/Story/Sandbox.unity` и нажать Play. F10 открывает меню тестировщика.
-- Тесты: меню `Thirteenth Hour/Запустить тесты` или `Unity.exe -batchmode -quit -projectPath Game -executeMethod StoryTests.Run -logFile tests.log`
-- Сборка: меню `Thirteenth Hour/Собрать тестовую версию для Windows` (или `-executeMethod BuildTools.BuildWindows`), результат в `build/Windows/`.
-- Автопрохождение собранной игры: `TheThirteenthHour.exe -selftest <папка для снимков> -logFile play.log`, код выхода 0 = пройдено.
+- Запуск в редакторе: открыть сцену `Assets/World/Locations/Main.unity` (или арену из `Assets/Tests/Gameplay/Arenas/`) и нажать Play. F10 открывает меню тестировщика.
+- Все проверки: `tools\run_tests.ps1` (с `-Build` пересоберёт игру, с `-Final` пропуски считаются ошибкой). Редактор Unity перед запуском закрыть.
+- Только тесты в редакторе: меню `Thirteenth Hour/Запустить тесты` или `-executeMethod TestRunner.RunAll`.
+- Сборка: меню `Thirteenth Hour/Собрать тестовую версию для Windows` (результат в `build/Windows/`) и `Собрать релиз для Windows` (без F10, `build/Release/`).
+- Новая сборка тестировщику: zip всей папки `build/Windows` без `*DoNotShip` в GitHub Releases как pre-release, ссылку написать в инструкцию тестировщику.
+- Баланс боя и времени: `Assets/Gameplay/Resources/GameplayConfig.asset`. Контракт игрока и мира: `Assets/Shared/INTEGRATION.md`.
 - Сцены локаций строит `Assets/World/Editor/SceneBuilder.cs`. Меню «Пересобрать сцены» **перезаписывает** их: ручные правки сцен пропадут.
 
 ## Папки
 - Код: всё в `Game/`. Отвечает Romba4ok.
 - Дизайн: `docs/design/`. Ведёт ikosyaa.
-- Персонаж, бой, враги и босс пока заглушки в `Game/Assets/Tests/Story/`; настоящие делать в `Game/Assets/Gameplay/`.
+- Персонаж, время, бой, враги и босс: `Game/Assets/Gameplay/`. Мир и сюжет: `World/`, `Story/`, `Systems/`, `UI/`. Тесты: `Tests/`.
 
 ## Пока неизвестно
 - Полного положения джема нет. Сроки и ограничения не выдумывай. Разрешены ли картинки от ИИ, тоже неизвестно: напомни об этом участнику. Если он не знает, начался ли джем, предупреди: на многих джемах заготовки до старта запрещены.

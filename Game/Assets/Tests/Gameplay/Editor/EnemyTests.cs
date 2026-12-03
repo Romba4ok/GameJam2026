@@ -1,0 +1,76 @@
+using System;
+using UnityEngine;
+using static TestRunner;
+
+public static class EnemyTests
+{
+    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds) };
+
+    static void Brain()
+    {
+        var p = TestWorld.Create("unlock_stop");
+        var enemy = TestWorld.Enemy<Faceless>("faceless", new Vector3(0, 0, 8));
+        bool chased = false, attacked = false, recovered = false;
+        TestWorld.Run(p, 5f, dt =>
+        {
+            enemy.Tick(dt, p);
+            chased |= enemy.Current == Enemy.State.Chase;
+            attacked |= enemy.Current == Enemy.State.Attack;
+            recovered |= enemy.Current == Enemy.State.Recover;
+        });
+        Check(chased && attacked && recovered && p.Health < 100f, "преследует, атакует и восстанавливается");
+
+        p = TestWorld.Create("unlock_stop");
+        enemy = TestWorld.Enemy<Faceless>("faceless", new Vector3(0, 0, 1.4f));
+        for (var i = 0; i < 100 && enemy.Current != Enemy.State.Attack; i++) enemy.Tick(TestWorld.Dt, p);
+        p.TryStopTime();
+        TestWorld.Run(p, 1.8f, dt => enemy.Tick(dt, p));
+        Check(enemy.Current == Enemy.State.Attack && p.Health == 100f, "замах замирает вместе со временем");
+        TestWorld.Run(p, 1.5f, dt => enemy.Tick(dt, p));
+        Check(p.Health < 100f, "после остановки атака завершается");
+
+        p = TestWorld.Create();
+        TestWorld.Box(new Vector3(0, 1.5f, 4), new Vector3(30, 3, 0.5f));
+        enemy = TestWorld.Enemy<Faceless>("faceless", new Vector3(0, 0, 8));
+        TestWorld.Run(p, 2f, dt => enemy.Tick(dt, p));
+        Check(enemy.Current != Enemy.State.Chase && p.Health == 100f, "сквозь стену не видит");
+    }
+
+    static void Kinds()
+    {
+        var p = TestWorld.Create("unlock_stop");
+        var guard = TestWorld.Enemy<Clockwork>("clockwork", new Vector3(0, 0, 9));
+        Check(!guard.CoreOpen && !guard.Hit(25f, guard.Centre, false, BulletKind.Normal) && guard.Health == 90f, "закрытое ядро не пробить");
+        for (var i = 0; i < 500 && !guard.CoreOpen; i++) guard.Tick(TestWorld.Dt, null);
+        Check(guard.CoreOpen && guard.Hit(25f, guard.Centre, false, BulletKind.Normal) && guard.Health == 65f, "открытое ядро уязвимо");
+        p.TryStopTime();
+        for (var i = 0; i < 200; i++) guard.Tick(TestWorld.Dt, p);
+        Check(guard.CoreOpen && guard.Hit(25f, guard.Centre, false, BulletKind.Normal), "остановка держит ядро открытым");
+
+        p = TestWorld.Create("unlock_stop");
+        var ghost = TestWorld.Enemy<Forgotten>("forgotten", new Vector3(0, 0, 9));
+        for (var i = 0; i < 500 && ghost.Visible; i++) ghost.Tick(TestWorld.Dt, null);
+        Check(!ghost.Visible && !ghost.Hit(25f, ghost.Centre, false, BulletKind.Normal), "растворившегося не задеть");
+        p.TryStopTime();
+        Check(ghost.Visible && ghost.Hit(25f, ghost.Centre, false, BulletKind.Normal), "в остановленном времени виден и уязвим");
+
+        p = TestWorld.Create();
+        var eater = TestWorld.Enemy<TimeEater>("time_eater", new Vector3(0, 0, 1.4f));
+        TestWorld.Run(p, 1.2f, dt => eater.Tick(dt, p));
+        Check(p.Energy < 60f && p.Health < 100f, "пожиратель крадёт энергию");
+        p.DrainTime(100f);
+        eater.Hit(1000f, eater.Centre, false, BulletKind.Normal);
+        Check(Mathf.Approximately(p.Energy, 30f), "и возвращает после смерти");
+
+        foreach (var type in EnemyFactory.Types)
+            Check(EnemyFactory.Create(type, type + "_f", Vector3.one * 20).Health > 0, "создаётся враг " + type);
+
+        var state = new GameState { Player = p };
+        state.CollectMemory("fragment", 2, "memory:faceless_9");
+        state.EnemyDefeated("faceless_9");
+        var loaded = new GameState { Player = p };
+        loaded.FromData(state.ToData());
+        loaded.CollectMemory("fragment", 2, "memory:faceless_9");
+        Check(loaded.Inventory.Count("fragment") == 2 && loaded.Claimed.Contains("faceless_9"), "после загрузки награда не повторяется");
+    }
+}

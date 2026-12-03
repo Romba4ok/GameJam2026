@@ -12,6 +12,8 @@ public static class SceneBuilder
 {
     const string Scenes = "Assets/World/Locations";
     const string Materials = "Assets/World/Materials";
+    const string Arenas = "Assets/Tests/Gameplay/Arenas";
+    const string GameplayResources = "Assets/Gameplay/Resources";
 
     static Material coal, brick, cobble, wood, gold, paper, blue, wine, violet, grey, iron, glow, ghost, window, rainMat;
 
@@ -31,10 +33,15 @@ public static class SceneBuilder
         Scene("Archive", Archive);
         Scene("Cathedral", Cathedral);
         MainScene();
-        SandboxScene();
+        Arena("combat_arena", CombatArena);
+        Arena("time_lab", TimeLab);
+        Arena("ricochet_room", RicochetRoom);
+        Arena("boss_arena", BossArena);
+        GameplayAssets();
 
-        var list = new List<EditorBuildSettingsScene> { Entry("Assets/Tests/Story/Sandbox.unity"), Entry($"{Scenes}/Main.unity") };
+        var list = new List<EditorBuildSettingsScene> { Entry($"{Scenes}/Main.unity") };
         foreach (var name in SaveSystem.Locations) list.Add(Entry($"{Scenes}/{name}.unity"));
+        foreach (var name in Main.Arenas) list.Add(Entry($"{Arenas}/{name}.unity"));
         EditorBuildSettings.scenes = list.ToArray();
         AssetDatabase.SaveAssets();
         Debug.Log("СЦЕНЫ СОБРАНЫ");
@@ -337,11 +344,20 @@ public static class SceneBuilder
         EditorSceneManager.SaveScene(scene, $"{Scenes}/Main.unity");
     }
 
-    static void SandboxScene()
+    // Баланс редактируется в Inspector, поэтому существующий файл не перезаписываем.
+    static void GameplayAssets()
     {
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        Group("Sandbox").AddComponent<SandboxRig>();
-        EditorSceneManager.SaveScene(scene, "Assets/Tests/Story/Sandbox.unity");
+        Directory.CreateDirectory(GameplayResources);
+        AssetDatabase.Refresh();
+        var config = $"{GameplayResources}/GameplayConfig.asset";
+        if (AssetDatabase.LoadAssetAtPath<GameplayConfig>(config) == null)
+            AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<GameplayConfig>(), config);
+        var path = $"{GameplayResources}/FxGhost.mat";
+        if (AssetDatabase.LoadAssetAtPath<Material>(path) == null)
+        {
+            Transparent("Ghost", "Universal Render Pipeline/Unlit", new Color(0.36f, 0.69f, 0.81f, 0.4f));
+            AssetDatabase.CopyAsset($"{Materials}/Ghost.mat", path);
+        }
     }
 
     // ---------- локации ----------
@@ -538,7 +554,9 @@ public static class SceneBuilder
 
         // Комната 3: броня.
         Anchor(new Vector3(-4.5f, 0, 30));
-        Box("Metal screen", new Vector3(3, 1.2f, 35), new Vector3(2.5f, 2.4f, 0.4f), iron);
+        Plate(new Vector3(3, 1.2f, 35), new Vector3(2.5f, 2.4f, 0.4f));
+        Plate(new Vector3(-5.9f, 1.6f, 36), new Vector3(0.2f, 2.4f, 6f));
+        Plate(new Vector3(5.9f, 1.6f, 36), new Vector3(0.2f, 2.4f, 6f));
         Enemy("clockwork", "clockwork_1", new Vector3(0, 0, 37));
         Cross(42, 6, brick, 4.5f);
         Gate(42, "armored_defeated", "Решётка 2");
@@ -594,7 +612,7 @@ public static class SceneBuilder
             plank.transform.rotation = Quaternion.Euler(i * 23, i * 41, i * 17);
         }
         var lever = Thing("Опора моста", new Vector3(2.8f, 0, 11), blue, new Vector3(0.3f, 0.3f, 0.3f));
-        var restorable = lever.AddComponent<RestorableBridge>();
+        var restorable = lever.AddComponent<TemporalObject>();
         restorable.restored = bridge;
         restorable.broken = debris;
         Use(lever, Kind.Restore, "Восстановление прошлого", "Восстановить прошлое", "Доски взлетают из темноты и встают на свои места. Мост снова цел.",
@@ -609,6 +627,7 @@ public static class SceneBuilder
         Use(record, Kind.Inspect, "История болезни", "Прочитать", "«Пациент повторяет последние 40 секунд. Приёмные часы: вчера».");
         Cross(32, 6, plaster);
         Anchor(new Vector3(4.5f, 0, 34));
+        Enemy("time_eater", "time_eater_1", new Vector3(2.5f, 0, 41), "witness_resolved");
 
         // Комната свидетеля.
         var witness = Person("Свидетель", new Vector3(-3.5f, 0, 38), grey);
@@ -686,6 +705,8 @@ public static class SceneBuilder
             Box("Needle", pivot.transform.position + Vector3.up * (1.4f - i * 0.3f), new Vector3(0.18f, 2.8f - i * 0.6f, 0.05f), i == 2 ? wine : coal, pivot.transform, false);
             pivot.AddComponent<Spinner>().speed = new Vector3(0, 0, (i - 1) * 55 + 12);
         }
+        Plate(new Vector3(-12.9f, 1.6f, 22), new Vector3(0.2f, 2.8f, 8f));
+        Plate(new Vector3(12.9f, 1.6f, 22), new Vector3(0.2f, 2.8f, 8f));
         Gear(new Vector3(-12.8f, 4, 18), 6, 15);
         Gear(new Vector3(12.8f, 5, 12), 5, -22);
         foreach (var x in new[] { -10, 10 })
@@ -697,5 +718,123 @@ public static class SceneBuilder
         var machine = Thing("Часовой механизм", new Vector3(0, 0, 28), gold, new Vector3(0.6f, 0.9f, 0.6f), 1.2f);
         Use(machine, Kind.Final, "Часовой механизм", "Сделать выбор");
         When(machine, "boss_defeated");
+    }
+
+    // ---------- тестовые арены ----------
+
+    // Отполированная стальная плита: пули отскакивают.
+    static void Plate(Vector3 at, Vector3 size)
+    {
+        var plate = Box("Ricochet plate", at, size, gold);
+        plate.AddComponent<RicochetSurface>();
+    }
+
+    static void Arena(string name, System.Action fill)
+    {
+        Directory.CreateDirectory(Arenas);
+        AssetDatabase.Refresh();
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        MakeMaterials();
+        Sky("141B26", "6A7080", 0.012f, 0.7f);
+        Group("ArenaBoot").AddComponent<ArenaBoot>().arena = name;
+        Spawn(new Vector3(0, 0.05f, 4.5f)); // подальше от стены, иначе камера упирается в спину
+        var exit = Door("Выход", new Vector3(0, 0, 0.2f));
+        Use(exit, Kind.Door, "Выход с арены", "Выйти в меню", target: "Office");
+        fill();
+        Navigation(name);
+        EditorSceneManager.SaveScene(scene, $"{Arenas}/{name}.unity");
+    }
+
+    static void Room(float length, float half)
+    {
+        Hall(0, length, half, cobble, brick, 6f, false);
+        Cross(0, half, brick, 6f);
+        EndWall(length + 0.2f, half, brick, 6f);
+        for (var z = 4f; z < length; z += 10)
+        {
+            Lamp(new Vector3(-half + 1, 4f, z), "FFC46B", 13, 2.4f);
+            Lamp(new Vector3(half - 1, 4f, z + 5), "5CAFCF", 13, 2f);
+        }
+    }
+
+    static void CombatArena()
+    {
+        Room(32, 11);
+        Anchor(new Vector3(-8, 0, 3));
+        foreach (var x in new[] { -5f, 5f }) Box("Cover", new Vector3(x, 1f, 12), new Vector3(2f, 2f, 0.6f), iron);
+        Plate(new Vector3(-10.9f, 1.6f, 18), new Vector3(0.2f, 2.8f, 12f));
+        Enemy("faceless", "arena_faceless", new Vector3(-4, 0, 18));
+        Enemy("clockwork", "arena_clockwork", new Vector3(5, 0, 22));
+        Enemy("forgotten", "arena_forgotten", new Vector3(0, 0, 27));
+        Enemy("time_eater", "arena_time_eater", new Vector3(-7, 0, 29));
+    }
+
+    static void TimeLab()
+    {
+        Hall(0, 22, 6, iron, brick, 5f, false);
+        Hall(28, 46, 6, iron, brick, 5f, false);
+        Box("Wall L", new Vector3(-6.2f, 0, 25), new Vector3(0.4f, 10, 6), brick);
+        Box("Wall R", new Vector3(6.2f, 0, 25), new Vector3(0.4f, 10, 6), brick);
+        Cross(0, 6, brick, 5f);
+        EndWall(46.2f, 6, brick, 5f);
+        foreach (var z in new[] { 6f, 16f, 32f, 42f }) Lamp(new Vector3(0, 4.2f, z), "9FD8C8", 14, 2.4f);
+        Anchor(new Vector3(-4.5f, 0, 3));
+        Anchor(new Vector3(4.5f, 0, 31));
+
+        // Качающиеся лезвия: пройти, остановив или замедлив время.
+        for (var i = 0; i < 3; i++)
+        {
+            var blade = Prim(PrimitiveType.Cylinder, "Blade", new Vector3(0, 1f, 9 + i * 3.5f), new Vector3(1.2f, 0.06f, 1.2f), wine, null, false);
+            blade.transform.rotation = Quaternion.Euler(90, 0, 0);
+            var trap = blade.AddComponent<Trap>();
+            trap.travel = new Vector3(4.6f, 0, 0);
+            trap.speed = 1.8f + i * 0.5f;
+        }
+
+        var bridge = Box("Мост", new Vector3(0, -0.25f, 25), new Vector3(3.2f, 0.5f, 6.1f), wood);
+        var debris = Group("Обломки");
+        for (var i = 0; i < 5; i++)
+            Box("Plank", new Vector3(-1.5f + i * 0.7f, -3 - i % 3, 23 + i), new Vector3(1.4f, 0.15f, 0.4f), wood, debris.transform, false);
+        Restorable("arena_bridge", new Vector3(2.8f, 0, 20.5f), "Разрушенный мост", bridge, debris);
+
+        Cross(37, 6, brick, 5f);
+        var closed = Box("Запертая дверь", new Vector3(0, 1.75f, 37), new Vector3(3f, 3.5f, 0.3f), wood);
+        Restorable("arena_door", new Vector3(-2.8f, 0, 35), "Заклинившая дверь", null, closed);
+        Enemy("faceless", "arena_lab_faceless", new Vector3(0, 0, 43));
+    }
+
+    static void Restorable(string id, Vector3 floor, string title, GameObject restored, GameObject broken)
+    {
+        var lever = Thing(title, floor, blue, new Vector3(0.3f, 0.3f, 0.3f));
+        var target = lever.AddComponent<TemporalObject>();
+        target.objectId = id;
+        target.restored = restored;
+        target.broken = broken;
+        Use(lever, Kind.Restore, title, "Восстановить прошлое", "Мгновение возвращается на место.", flag: id + "_restored",
+            locked: "Способность восстановления ещё не открыта.");
+    }
+
+    static void RicochetRoom()
+    {
+        Room(22, 8);
+        Anchor(new Vector3(6, 0, 3));
+        // Глухая стенка: цель за ней достаётся только отскоком от боковой или дальней плиты.
+        Box("Screen", new Vector3(-3.5f, 1.5f, 11), new Vector3(9f, 3f, 0.5f), brick);
+        Plate(new Vector3(7.9f, 1.6f, 11), new Vector3(0.2f, 3f, 12f));
+        Plate(new Vector3(-7.9f, 1.6f, 16), new Vector3(0.2f, 3f, 8f));
+        Plate(new Vector3(0, 1.6f, 21.9f), new Vector3(12f, 3f, 0.2f));
+        Enemy("faceless", "arena_target", new Vector3(-4, 0, 15));
+        Text("СТРЕЛЯЙ В ЗОЛОТЫЕ ПЛИТЫ", new Vector3(0, 4.2f, 21.7f), "E3C27E");
+    }
+
+    static void BossArena()
+    {
+        Room(32, 13);
+        foreach (var x in new[] { -10, 10 })
+            foreach (var z in new[] { 4, 27 })
+                Anchor(new Vector3(x, 0, z));
+        Plate(new Vector3(-12.9f, 1.6f, 18), new Vector3(0.2f, 2.8f, 10f));
+        Plate(new Vector3(12.9f, 1.6f, 18), new Vector3(0.2f, 2.8f, 10f));
+        Enemy("doppelganger", "arena_doppelganger", new Vector3(0, 0, 20));
     }
 }

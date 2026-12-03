@@ -10,7 +10,7 @@ public partial class GameUI
     void UpdateDebug()
     {
         fps = Mathf.Lerp(fps, 1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f), 0.05f);
-        if (!Input.GetKeyDown(KeyCode.F10) || Panel == "death") return;
+        if (!Controls.Down("debug_menu") || Panel == "death") return;
         if (Panel == "debug") Open(M.Playing ? "" : "menu");
         else Open("debug");
     }
@@ -42,6 +42,21 @@ public partial class GameUI
         M.Travel(location);
     }
 
+    public void DebugArena(string arena)
+    {
+        M.Playing = true;
+        foreach (var a in AllAbilities) S.Progression.Grant(a, M.Player);
+        M.Travel(arena);
+    }
+
+    static readonly string[] AllAbilities = { "unlock_echo", "unlock_stop", "unlock_rewind", "unlock_restore", "unlock_slow" };
+
+    void SpawnEnemy(string type)
+    {
+        var hero = Hero.transform;
+        EnemyFactory.Create(type, $"debug_{type}_{Time.frameCount}", hero.position + Quaternion.Euler(0, Hero.View.Yaw, 0) * Vector3.forward * 5f);
+    }
+
     public void DebugEnding(string ending)
     {
         DebugGo("Cathedral");
@@ -62,13 +77,25 @@ public partial class GameUI
             GUILayout.Label("Персонаж", label);
             GUILayout.BeginHorizontal();
             var player = M.PlayerObject.transform;
-            if (Button("Здоровье и время")) M.Player.SpawnAt(player.position, player.rotation, true);
+            if (Button("Здоровье, время, патроны")) { M.Player.SpawnAt(player.position, player.rotation, true); M.Player.Resupply(); }
             if (Button("Все способности"))
-                foreach (var a in new[] { "unlock_echo", "unlock_stop", "unlock_rewind", "unlock_restore" }) S.Progression.Grant(a, M.Player);
+                foreach (var a in AllAbilities) S.Progression.Grant(a, M.Player);
             if (Button("Все улучшения"))
                 foreach (var u in Progression.All)
                     if (!S.Progression.Upgrades.Contains(u.id) && M.Player.ApplyUpgrade(u.id)) S.Progression.Upgrades.Add(u.id);
-            if (Button("Смерть")) { Close(); GameEvents.RaisePlayerDied(); }
+            if (Button("Смерть")) { Close(); Hero.TakeDamage(100000f); }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Создать врага перед собой", label);
+            GUILayout.BeginHorizontal();
+            foreach (var type in EnemyFactory.Types)
+                if (M.Playing && Button(type)) { Close(); SpawnEnemy(type); }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Тестовые арены (не сохраняются)", label);
+            GUILayout.BeginHorizontal();
+            foreach (var arena in Main.Arenas)
+                if (Button(arena)) DebugArena(arena);
             GUILayout.EndHorizontal();
 
             GUILayout.Label("Переход к главе", label);
@@ -95,6 +122,8 @@ public partial class GameUI
 
             var info = $"FPS {fps:0} · версия {Application.version} · локация {M.LoadedLocation} · цикл {S.Cycles + 1}\n" +
                        $"Квест: {S.Quests.Current()?.id} — {S.Quests.Objective(S.Flags)}\n" +
+                       $"Время: стоп {TimeController.StopLeft:0.0}, замедление {TimeController.SlowLeft:0.0}\n" +
+                       $"Враги: {string.Join(", ", FindObjectsByType<Enemy>(FindObjectsSortMode.None).Select(e => $"{e.Id} {e.Health:0} {e.Current}/{e.Clock.State}"))}\n" +
                        $"Способности: {string.Join(", ", S.Progression.Abilities)}\nФлаги: {string.Join(", ", S.Flags)}";
             GUILayout.Label(info, small);
             GUILayout.EndScrollView();

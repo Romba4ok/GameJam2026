@@ -1,0 +1,374 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+// Проходит игру в собранном приложении: ходит ногами, открывает двери, решает загадки.
+// Запуск: TheThirteenthHour.exe -selftest <папка для снимков>
+public class Autopilot : MonoBehaviour
+{
+    public string shots;
+    int checks;
+    float deadline;
+
+    static Main M => Main.I;
+    static GameState S => Main.I.State;
+    static PlayerController P => PlayerController.Current;
+    static Vector3 At => Main.I.PlayerObject.transform.position;
+
+    // Запуск: TheThirteenthHour.exe -selftest <папка для снимков>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Boot()
+    {
+        var args = Environment.GetCommandLineArgs();
+        var at = Array.IndexOf(args, "-selftest");
+        if (at < 0 || at + 1 >= args.Length) return;
+        var pilot = new GameObject("Autopilot").AddComponent<Autopilot>();
+        pilot.shots = args[at + 1];
+        DontDestroyOnLoad(pilot.gameObject);
+    }
+
+    void OnEnable() => Application.logMessageReceived += OnLog;
+    void OnDisable() => Application.logMessageReceived -= OnLog;
+
+    void OnLog(string message, string trace, LogType type)
+    {
+        if (type == LogType.Exception) Fail("исключение: " + message + "\n" + trace);
+    }
+
+    void Update()
+    {
+        if (deadline > 0 && Time.realtimeSinceStartup > deadline) Fail("превышено время прохождения");
+    }
+
+    void Fail(string why)
+    {
+        deadline = 0;
+        Debug.Log("AUTOTEST FAIL: " + why + (M != null && M.PlayerObject ? $" [локация {M.LoadedLocation}, позиция {At}]" : ""));
+        StopAllCoroutines();
+        Application.Quit(1);
+    }
+
+    bool Check(bool condition, string title)
+    {
+        if (!condition)
+        {
+            Fail(title);
+            return false;
+        }
+        checks++;
+        Debug.Log("AUTOTEST PASS: " + title);
+        return true;
+    }
+
+    static IEnumerator Wait(float seconds) => new WaitForSecondsRealtime(seconds);
+
+    IEnumerator Ready()
+    {
+        yield return Wait(0.2f);
+        while (M.Busy) yield return null;
+        yield return Wait(0.2f);
+    }
+
+    IEnumerator Shot(string name)
+    {
+        yield return Wait(0.6f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, name + ".png"));
+        yield return Wait(0.4f);
+    }
+
+    void CloseDialogs()
+    {
+        for (var i = 0; i < 20 && M.UI.Panel == "modal"; i++) M.UI.Choose(0);
+    }
+
+    IEnumerator Walk(float x, float z)
+    {
+        var until = Time.realtimeSinceStartup + 15f;
+        while (new Vector2(At.x - x, At.z - z).magnitude > 0.35f)
+        {
+            if (Time.realtimeSinceStartup > until) { Fail($"не дойти до ({x}, {z})"); yield break; }
+            P.WalkTo = new Vector3(x, 0, z);
+            yield return null;
+        }
+        P.WalkTo = null;
+    }
+
+    // Ближайший: одноимённых объектов (якорей) в локации несколько, а порядок в списке не гарантирован.
+    static Interactable Find(string title) => Interactable.All.Where(i => i.title == title).OrderBy(i => Vector3.Distance(At, i.Point)).FirstOrDefault();
+
+    // Дойти по центральному проходу, подойти к объекту, убедиться что он в фокусе, взаимодействовать.
+    IEnumerator Use(string title, string choice = null, bool keepOpen = false)
+    {
+        var it = Find(title);
+        if (it == null) { Fail("нет активного объекта: " + title); yield break; }
+        var goal = it.Point;
+        var lineZ = Mathf.Abs(goal.x) < 0.5f ? goal.z + (At.z < goal.z ? -1.7f : 1.7f) : goal.z;
+        yield return Walk(0, At.z);
+        yield return Walk(0, lineZ);
+        var until = Time.realtimeSinceStartup + 10f;
+        while (M.FindFocus() != it)
+        {
+            if (Time.realtimeSinceStartup > until) { Fail("объект не берётся в фокус: " + title); yield break; }
+            P.WalkTo = goal;
+            yield return null;
+        }
+        P.WalkTo = null;
+        it.Interact(M.PlayerObject);
+        yield return null;
+        if (keepOpen) yield break;
+        if (choice != null)
+        {
+            var index = M.UI.Choices.FindIndex(c => c.label.Contains(choice));
+            if (index < 0) { Fail($"нет варианта «{choice}» у {title}"); yield break; }
+            M.UI.Choose(index);
+        }
+        yield return Ready();
+        CloseDialogs();
+        yield return Wait(0.15f);
+    }
+
+    IEnumerator Door(string title, string expected)
+    {
+        yield return Use(title);
+        yield return Ready();
+        CloseDialogs();
+        yield return Wait(0.2f);
+        Check(M.LoadedLocation == expected, $"переход «{title}» → {expected}");
+    }
+
+    static Enemy Foe(string id) => FindObjectsByType<Enemy>(FindObjectsSortMode.None).FirstOrDefault(e => e.Id == id && !e.IsDead);
+
+    // Держит персонажа живым и снаряжённым: проверяем механику, а не меткость.
+    static void Sustain()
+    {
+        P.RestoreHealth(100);
+        P.RestoreTime(100);
+        P.Resupply();
+    }
+
+    // Стреляет настоящим револьвером; перед Часовым и якорями пользуется остановкой времени.
+    IEnumerator Fight(string id)
+    {
+        var until = Time.realtimeSinceStartup + 90f;
+        var shots = 0;
+        while (true)
+        {
+            var enemy = Foe(id);
+            if (enemy == null) yield break;
+            if (Time.realtimeSinceStartup > until) { Fail($"враг не побеждён: {id}, здоровье {enemy.Health:0}, выстрелов {shots}"); yield break; }
+            CloseDialogs();
+            Sustain();
+            Vector3? aim = enemy.Centre;
+            if (enemy is Clockwork guard)
+            {
+                if (!guard.CoreOpen) aim = null;
+                else if (!TimeController.Stopped) P.TryStopTime();
+            }
+            else if (enemy is Forgotten spirit && !spirit.Visible) P.TryStopTime();
+            else if (enemy is Doppelganger boss && boss.Shielded)
+            {
+                if (!TimeController.Stopped) P.TryStopTime();
+                var anchor = boss.Anchors.First(a => a && !a.IsDead);
+                aim = anchor.transform.position + Vector3.up * 1.4f;
+            }
+            if (aim.HasValue && P.Fire(aim.Value) != null) shots++;
+            yield return Wait(0.1f);
+        }
+    }
+
+    IEnumerator Arenas()
+    {
+        foreach (var arena in Main.Arenas)
+        {
+            M.UI.DebugArena(arena);
+            yield return Ready();
+            CloseDialogs();
+            yield return Wait(0.5f);
+            if (!Check(M.LoadedLocation == arena && FindObjectsByType<Enemy>(FindObjectsSortMode.None).Length > 0, "арена запускается: " + arena)) yield break;
+            yield return Shot("arena_" + arena);
+        }
+        M.UI.DebugArena("time_lab");
+        yield return Ready();
+        Sustain();
+        yield return Walk(0, 20);
+        yield return Wait(0.2f);
+        var lever = Find("Разрушенный мост");
+        lever.Interact(M.PlayerObject);
+        yield return Wait(0.2f);
+        CloseDialogs();
+        Sustain();
+        yield return Walk(0, 30);
+        Check(At.y > -0.5f && At.z > 29f, "в лаборатории восстановленный мост проходим");
+        M.ToMenu();
+        yield return Wait(0.3f);
+    }
+
+    IEnumerator Start()
+    {
+        Directory.CreateDirectory(shots);
+        deadline = Time.realtimeSinceStartup + 480f;
+        while (M == null || M.PlayerObject == null || M.UI.Panel != "menu") yield return null;
+        yield return Shot("00_menu");
+
+        M.NewGame();
+        yield return Ready();
+        Check(M.LoadedLocation == "Office" && M.UI.Panel == "modal", "новая игра открывает пролог в кабинете");
+        CloseDialogs();
+        yield return Shot("01_office");
+
+        yield return Use("Дверь на улицу");
+        Check(M.LoadedLocation == "Office", "дверь кабинета заперта до осмотра");
+        yield return Use("Письмо");
+        yield return Use("Карманные часы");
+        yield return Use("Револьвер");
+        yield return Use("Эхо: целый документ");
+        Check(S.Quests.Completed.Contains("q_letter"), "квест «Письмо самому себе» выполнен");
+        yield return Door("Дверь на улицу", "London");
+        yield return Shot("02_london");
+
+        yield return Use("Мастерская часовщика");
+        Check(M.LoadedLocation == "London", "мастерская заперта без алиби");
+        yield return Use("Убийство, которого ещё не было");
+        yield return Use("Констебль Эдвард Хейл");
+        yield return Use("Элеонора");
+        yield return Use("Эхо 23:45");
+        yield return Shot("03_echo");
+        Check(S.Inventory.Count("echo_alley") == 1, "эхо переулка дало улику");
+        yield return Door("Кабинет", "Office");
+        yield return Use("Доска расследования", keepOpen: true);
+        Check(M.UI.Panel == "board" && !S.Conclude(new[] { "testimony_constable", "echo_alley" }).ok, "неполный вывод отклонён");
+        Check(S.Conclude(new[] { "testimony_constable", "testimony_eleanor", "echo_alley" }).ok, "ложное алиби раскрыто");
+        yield return Shot("04_board");
+        M.UI.Close();
+        yield return Door("Дверь на улицу", "London");
+        yield return Door("Мастерская часовщика", "Clockmaker");
+        yield return Shot("05_clockmaker");
+
+        yield return Fight("faceless_1");
+        Check(S.Has("faceless_defeated") && P.HasAbility("unlock_stop"), "Безликий побеждён из револьвера, открыта остановка времени");
+        yield return Wait(2f);
+        Check(S.Inventory.Count("fragment") >= 2, "воспоминание Безликого долетело до игрока");
+        Sustain();
+        yield return Walk(0, 16);
+        P.WalkTo = new Vector3(0, 0, 23);
+        yield return Wait(1.2f);
+        P.WalkTo = null;
+        Check(!S.Has("mechanism_passed") && At.z < 19.5f, "без остановки времени механизм отбрасывает");
+        yield return Walk(0, 17.8f);
+        Check(P.TryStopTime(), "время остановлено");
+        P.WalkRun = true;
+        yield return Walk(0, 26f);
+        P.WalkRun = false;
+        yield return Wait(0.2f);
+        Check(S.Has("mechanism_passed"), "механизм пройден за 2 секунды остановки");
+        yield return Shot("06_mechanism");
+        yield return Wait(2f);
+        Sustain();
+        yield return Walk(0, 29);
+        var armored = (Clockwork)Foe("clockwork_1");
+        while (armored.CoreOpen) yield return null;
+        Check(!armored.Hit(25f, armored.Centre, false, BulletKind.Normal), "броня не пробивается при закрытом ядре");
+        yield return Fight("clockwork_1");
+        yield return Walk(0, 44);
+        yield return Use("Записка часовщика");
+        yield return Use("Часовой замок", keepOpen: true);
+        Check(!M.UI.TryClock(10, 0) && M.UI.TryClock(11, 45), "часовой замок открывается только на 11:45");
+        yield return Walk(0, 54);
+        yield return Use("Воспоминание часовщика", "Восстановить");
+        yield return Use("Заказ на механизм");
+        yield return Shot("07_memory");
+        yield return Door("Часы тянут назад", "Office");
+        Check(P.HasAbility("unlock_rewind"), "после мастерской открыта перемотка");
+
+        Sustain();
+        var start = At;
+        yield return Wait(0.3f);
+        yield return Walk(start.x, start.z + 3f);
+        Check(P.TryRewind() && Vector3.Distance(At, start) < 1f && P.Energy < P.MaxEnergy, "перемотка возвращает назад в настоящей игре");
+        yield return Wait(0.5f);
+        var fragments = S.Inventory.Count("fragment");
+        P.TakeDamage(100000f);
+        yield return Wait(1f);
+        yield return Shot("08_death");
+        yield return Wait(4f);
+        yield return Ready();
+        Check(S.Cycles == 1 && !S.Dead && S.Inventory.Count("fragment") == fragments - fragments * 30 / 100, "наследование после смерти");
+        Check(P.HasAbility("unlock_stop") && S.Inventory.Count("doc_commission") == 1, "способности и документы сохранены");
+
+        yield return Use("Механизм часов", keepOpen: true);
+        Check(S.Buy("stop_duration_1") && P.HasUpgrade("stop_duration_1") && P.StopDuration == 4f, "улучшение куплено и действует");
+        yield return Shot("09_upgrades");
+        M.UI.Close();
+        yield return Use("Новое письмо");
+        yield return Door("Дверь на улицу", "London");
+        yield return Door("Заброшенная лечебница", "Asylum");
+        yield return Shot("10_asylum");
+
+        P.WalkTo = new Vector3(0, 0, 20);
+        yield return Wait(4.5f);
+        P.WalkTo = null;
+        Check(At.z < 18f && At.y > -1f, "через провал не пройти, падение возвращает к входу");
+        yield return Use("Временной якорь");
+        yield return Use("Восстановление прошлого");
+        yield return Walk(0, 20);
+        Check(At.y > -0.5f, "восстановленный мост держит игрока");
+        yield return Shot("11_bridge");
+        yield return Walk(0, 21);
+        yield return Fight("forgotten_1");
+        Check(P.HasAbility("unlock_slow"), "в лечебнице открыто замедление");
+        yield return Use("Редкое воспоминание");
+        yield return Walk(0, 36);
+        yield return Use("Человек в петле", "Пожертвовать");
+        Check(S.Has("witness_saved") && S.Inventory.Count("testimony_witness") == 1, "свидетель спасён жертвой");
+        yield return Wait(0.5f);
+        yield return Fight("time_eater_1");
+        yield return Door("Архив разрушенных линий", "Archive");
+        yield return Shot("12_archive");
+        yield return Use("Медицинская карта");
+        yield return Use("Фотография");
+        yield return Use("Смех Эмили", "Восстановить");
+        yield return Use("Журнал опытов");
+        yield return Use("Доска расследования", keepOpen: true);
+        Check(S.Conclude(new[] { "doc_commission", "doc_medical", "photo_emily" }).ok, "связь Артура с механизмом доказана");
+        M.UI.Close();
+        yield return Wait(0.3f);
+
+        M.ToMenu();
+        yield return Wait(0.3f);
+        Check(M.Continue(), "продолжение из сохранения");
+        yield return Ready();
+        Check(M.LoadedLocation == "Archive" && S.Has("witness_saved") && P.HasUpgrade("stop_duration_1") && P.HasAbility("unlock_restore"),
+            "сохранение восстанавливает место, решения, улучшения и способности");
+
+        yield return Door("Подземный собор", "Cathedral");
+        yield return Shot("13_cathedral");
+        Check(Find("Часовой механизм") == null && S.AvailableEndings().Count == 0, "до победы над боссом выбора нет");
+        yield return Walk(0, 8);
+        yield return Shot("13b_boss");
+        yield return Fight("doppelganger");
+        Check(S.Has("boss_defeated"), "Первый Артур побеждён через якоря");
+        yield return Walk(0, 25);
+        yield return Use("Часовой механизм", keepOpen: true);
+        Check(M.UI.Choices.Count == 4, "доступны четыре концовки");
+        yield return Shot("14_choice");
+        M.UI.Choose(M.UI.Choices.FindIndex(c => c.label.Contains("Уничтожить")));
+        Check(M.UI.Panel == "ending" && S.Ending == "redemption", "концовка «Искупление»");
+        yield return Shot("15_ending");
+
+        M.NewGame(true);
+        yield return Ready();
+        CloseDialogs();
+        Check(M.LoadedLocation == "Office" && S.Has("looped") && S.Inventory.Items.Count == 0 && !P.HasAbility("unlock_stop"), "«Снова полночь» начинает чистый круг");
+
+        yield return Arenas();
+
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+}
+#endif

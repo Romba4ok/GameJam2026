@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b33a34dcbcac3449a4576ea2b65289e, type: 3}
+  m_Name: GameplayConfig
+  m_EditorClassIdentifier: 
+  maxHealth: 100
+  baseEnergy: 60
+  capacityBonus: 20
+  walkSpeed: 4.8
+  runSpeed: 6.8
+  dodgeSpeed: 12
+  dodgeTime: 0.28
+  dodgeCooldown: 0.9
+  stopCost: 12
+  stopDuration:
+  - 2
+  - 4
+  - 6
+  rewindCost: 18
+  rewindDepth:
+  - 3
+  - 5
+  - 8
+  slowCost: 10
+  slowDuration: 4
+  slowFactor: 0.35
+  sacrificeHealth: 20
+  sacrificeGain: 20
+  sacrificeGainUpgraded: 30
+  magazine: 6
+  reserve: 36
+  damage: 25
+  fireInterval: 0.38
+  reloadTime: 1.4
+  range: 60
+  temporalBulletCost: 4
+  echoShotCost: 8
+  energyPerKill: 15
+  energyPerTimeEater: 30

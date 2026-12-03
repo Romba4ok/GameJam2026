@@ -63,6 +63,7 @@ public partial class GameUI : MonoBehaviour
 
     public void Notify(string text)
     {
+        if (notices.Exists(n => n.text == text && n.until > Time.unscaledTime + 3f)) return;
         notices.Add((text, Time.unscaledTime + 5f));
         if (notices.Count > 5) notices.RemoveAt(0);
     }
@@ -73,7 +74,7 @@ public partial class GameUI : MonoBehaviour
     {
         StartCoroutine(M.Sounds.ThirteenBells());
         Show("Пролог. Письмо самому себе",
-            "Дождь. Тиканье часов. Тринадцать ударов колокола.\n\nВы просыпаетесь за рабочим столом в собственном кабинете. Вы не помните, как здесь уснули. И почти ничего до этого.\n\nWASD — идти, мышь — смотреть, E — взаимодействовать, T — эхо прошлого.");
+            "Дождь. Тиканье часов. Тринадцать ударов колокола.\n\nВы просыпаетесь за рабочим столом в собственном кабинете. Вы не помните, как здесь уснули. И почти ничего до этого.\n\nWASD — идти, мышь — смотреть, E — взаимодействовать, T — эхо прошлого.\nПолный список клавиш: Esc, «Управление».");
     }
 
     public void Death(int lost)
@@ -162,14 +163,15 @@ public partial class GameUI : MonoBehaviour
         if (M.PlayerObject == null) return;
         UpdateDebug();
         if (!M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
-        if (Input.GetKeyDown(KeyCode.Escape))
+        if (Controls.Down("pause"))
         {
             if (Panel == "") Open("pause");
             else Close();
         }
-        else if (Input.GetKeyDown(KeyCode.Tab)) Toggle("inventory");
-        else if (Input.GetKeyDown(KeyCode.J)) Toggle("journal");
-        else if (Input.GetKeyDown(KeyCode.K)) Toggle("quests");
+        else if (Controls.Down("inventory")) Toggle("inventory");
+        else if (Controls.Down("journal")) Toggle("journal");
+        else if (Controls.Down("quest_log")) Toggle("quests");
+        UpdateAim();
     }
 
     void Toggle(string panel)
@@ -220,15 +222,14 @@ public partial class GameUI : MonoBehaviour
         var scale = Screen.height / 720f;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
-        if (M.TimeStopped) Fill(new Rect(0, 0, width, 720), Alpha(Blue, 0.12f));
-        if (Time.unscaledTime < echoUntil) Fill(new Rect(0, 0, width, 720), Alpha(Blue, 0.25f));
+        Overlays();
         if (M.Playing && Panel != "death" && Panel != "ending") Hud();
 
         switch (Panel)
         {
             case "menu": Menu(); break;
             case "settings": Settings(); break;
-            case "controls": Controls(); break;
+            case "controls": ControlsPanel(); break;
             case "pause": Pause(); break;
             case "modal": Modal(); break;
             case "inventory": InventoryPanel(); break;
@@ -243,33 +244,6 @@ public partial class GameUI : MonoBehaviour
         }
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
         if (Panel != "board" && Panel != "inventory" && Panel != "journal" && Panel != "upgrades" && Panel != "debug") DrawNotices();
-    }
-
-    void Hud()
-    {
-        var stats = M.Player.GetStats();
-        var quest = S.Quests.Current();
-        Fill(new Rect(14, 14, 430, 76), Alpha(Coal, 0.75f));
-        GUI.Label(new Rect(24, 18, 410, 24), quest != null ? quest.name : "Все дела закрыты", small);
-        GUI.Label(new Rect(24, 40, 410, 50), S.Quests.Objective(S.Flags), small);
-
-        Fill(new Rect(14, 610, 330, 96), Alpha(Coal, 0.75f));
-        Bar(new Rect(24, 620, 310, 20), stats.health / stats.maxHealth, Wine, $"Здоровье {stats.health:0}");
-        Bar(new Rect(24, 646, 310, 20), stats.energy / stats.maxEnergy, Hex("2A6680"), $"Время {stats.energy:0} / {stats.maxEnergy:0}");
-        GUI.Label(new Rect(24, 672, 310, 26), "Барабан " + new string('●', Mathf.Clamp(stats.ammo, 0, 12)) + "   резерв " + stats.reserveAmmo, small);
-
-        var abilities = new[] { ("unlock_echo", "T эхо"), ("unlock_stop", "Q стоп"), ("unlock_rewind", "R перемотка"), ("unlock_restore", "E восстановление") };
-        var text = string.Join("   ", abilities.Where(a => M.Player.HasAbility(a.Item1)).Select(a => a.Item2));
-        if (M.TimeStopped) text = "ВРЕМЯ СТОИТ   " + text;
-        GUI.Label(new Rect(width - 520, 676, 510, 26), text, small);
-        GUI.Label(new Rect(width - 260, 14, 250, 26), $"Фрагменты: {S.Inventory.Count("fragment")}   Цикл: {S.Cycles + 1}", small);
-        GUI.Label(new Rect(width - 260, 40, 250, 26), "Tab J K Esc", small);
-
-        if (Panel != "") return;
-        GUI.Label(new Rect(width / 2 - 6, 348, 20, 26), "+", label);
-        if (M.Focus == null) return;
-        Fill(new Rect(width / 2 - 250, 520, 500, 40), Alpha(Coal, 0.85f));
-        GUI.Label(new Rect(width / 2 - 240, 526, 480, 32), M.Focus.GetInteractionText(), label);
     }
 
     void Bar(Rect rect, float part, Color color, string text)
@@ -347,11 +321,11 @@ public partial class GameUI : MonoBehaviour
         });
     }
 
-    void Controls()
+    void ControlsPanel()
     {
-        Window("Управление", Navy, 520, 460, () =>
+        Window("Управление", Navy, 720, 420, () =>
         {
-            GUILayout.Label("WASD — движение, Shift — бег\nМышь — камера\nЛКМ — выстрел\nE — взаимодействие\nT — эхо прошлого\nQ — остановка времени\nR — перемотка\nTab — инвентарь\nJ — журнал расследования\nK — квесты\nEsc — пауза", label);
+            GUILayout.Label(Controls.Help, label);
             if (Button("Назад")) Open(returnTo);
         });
     }

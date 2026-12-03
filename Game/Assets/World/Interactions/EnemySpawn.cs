@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Место врага. Самого врага даёт Main.EnemyFactory (разработчик №1 или тестовая заглушка).
+// Место врага в локации. Самого врага создаёт EnemyFactory.
 public class EnemySpawn : MonoBehaviour
 {
     public string type = "faceless"; // faceless, clockwork, forgotten, time_eater, doppelganger

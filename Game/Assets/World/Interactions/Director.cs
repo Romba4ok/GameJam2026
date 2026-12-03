@@ -1,7 +1,7 @@
 // Что происходит при взаимодействии. Данные объектов лежат в сценах.
 public static class Director
 {
-    public const float RestoreCost = 20f;
+    public const float RestoreCost = 15f;
 
     public static void Run(Interactable it)
     {
@@ -24,12 +24,13 @@ public static class Director
                 break;
             case Interactable.Kind.Door:
                 state.SetFlag(it.flag);
-                main.Travel(it.target);
+                if (main.InArena) main.ToMenu(); // выход с арены не трогает сохранение
+                else main.Travel(it.target);
                 break;
             case Interactable.Kind.Echo:
                 if (!state.ViewEcho(it.echoId, it.item, it.flag, out _))
                 {
-                    ui.Notify("Не хватает временной энергии. Найдите якорь или подождите.");
+                    ui.Notify("Не хватает временной энергии. Найдите якорь или принесите жертву (G).");
                     return;
                 }
                 ui.EchoFlash();
@@ -38,12 +39,13 @@ public static class Director
             case Interactable.Kind.Anchor:
                 var t = main.PlayerObject.transform;
                 main.Player.SpawnAt(t.position, t.rotation, true);
+                main.Player.Resupply();
                 state.SetFlag(it.flag);
-                ui.Notify("Временной якорь: здоровье и энергия восстановлены.");
+                ui.Notify("Временной якорь: здоровье, энергия и патроны восстановлены.");
                 main.Save();
                 break;
             case Interactable.Kind.Restore:
-                var target = it.GetComponent<RestorableBridge>();
+                var target = it.GetComponent<TemporalObject>();
                 if (!target.CanRestore()) ui.Notify("Прошлое уже восстановлено.");
                 else if (!main.Player.HasAbility("unlock_restore")) ui.Show(it.title, it.lockedText);
                 else if (state.Restore(target, RestoreCost, it.flag)) ui.Show(it.title, it.text);

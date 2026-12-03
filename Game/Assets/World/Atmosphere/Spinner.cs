@@ -6,6 +6,7 @@ public class Spinner : MonoBehaviour
 
     void Update()
     {
-        if (Main.I == null || !Main.I.TimeStopped) transform.Rotate(speed * Time.deltaTime, Space.Self);
+        var scale = TimeController.Stopped ? 0f : TimeController.Slowed ? GameplayConfig.Current.slowFactor : 1f;
+        transform.Rotate(speed * (Time.deltaTime * scale), Space.Self);
     }
 }

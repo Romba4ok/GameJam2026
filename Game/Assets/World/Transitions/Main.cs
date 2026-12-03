@@ -10,9 +10,8 @@ public class Main : MonoBehaviour
 {
     public const float Reach = 3f;
     public static Main I;
-    // Задаёт разработчик №1 (или тестовая сцена Sandbox).
-    public static Func<GameObject> PlayerFactory;
-    public static Func<string, string, Vector3, GameObject> EnemyFactory; // type, id, position
+    public static string StartArena; // задаёт ArenaBoot при запуске арены из редактора
+    public static readonly string[] Arenas = { "combat_arena", "time_lab", "ricochet_room", "boss_arena" };
 
     public readonly GameState State = new GameState();
     public GameUI UI;
@@ -23,14 +22,13 @@ public class Main : MonoBehaviour
     public Interactable Focus;
     public string LoadedLocation = "";
     public Transform SpawnPoint;
-    public float TimeStopUntil;
-    public bool TimeStopped => Time.time < TimeStopUntil;
+    public bool InArena => Array.IndexOf(Arenas, LoadedLocation) >= 0;
 
     readonly HashSet<string> spawned = new HashSet<string>();
     readonly List<GameObject> enemies = new List<GameObject>();
     FlagSwitch[] switches = new FlagSwitch[0];
     EnemySpawn[] spawns = new EnemySpawn[0];
-    RestorableBridge[] bridges = new RestorableBridge[0];
+    TemporalObject[] bridges = new TemporalObject[0];
     ParticleSystem[] particles = new ParticleSystem[0];
     bool dirty;
 
@@ -45,7 +43,7 @@ public class Main : MonoBehaviour
         GameEvents.EnemyDefeated += State.EnemyDefeated;
         GameEvents.BossDefeated += OnBossDefeated;
         GameEvents.PlayerDied += OnPlayerDied;
-        GameEvents.AbilityUsed += OnAbilityUsed;
+        GameEvents.Hint += OnHint;
     }
 
     void OnDestroy()
@@ -54,19 +52,24 @@ public class Main : MonoBehaviour
         GameEvents.EnemyDefeated -= State.EnemyDefeated;
         GameEvents.BossDefeated -= OnBossDefeated;
         GameEvents.PlayerDied -= OnPlayerDied;
-        GameEvents.AbilityUsed -= OnAbilityUsed;
+        GameEvents.Hint -= OnHint;
     }
 
     IEnumerator Start()
     {
-        if (PlayerFactory == null)
+        Application.runInBackground = true;
+        var player = PlayerController.Create();
+        PlayerObject = player.gameObject;
+        State.Player = player;
+        yield return Load("London");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        if (StartArena != null)
         {
-            Debug.LogError("Нет персонажа: задайте Main.PlayerFactory или запускайте сцену Sandbox.");
+            UI.DebugArena(StartArena);
+            StartArena = null;
             yield break;
         }
-        PlayerObject = PlayerFactory();
-        State.Player = PlayerObject.GetComponent<IPlayer>();
-        yield return Load("London");
+#endif
         UI.Open("menu");
     }
 
@@ -99,7 +102,7 @@ public class Main : MonoBehaviour
 
     public void Save()
     {
-        if (!Playing || State.Dead) return;
+        if (!Playing || State.Dead || InArena) return; // тестовые арены не портят прохождение
         SaveSystem.Write(State.ToData());
         dirty = false;
     }
@@ -126,14 +129,14 @@ public class Main : MonoBehaviour
     {
         Busy = true;
         Focus = null;
-        TimeStopUntil = 0;
+        TimeController.Clear();
         foreach (var enemy in enemies)
             if (enemy) Destroy(enemy);
         enemies.Clear();
         spawned.Clear();
         switches = new FlagSwitch[0];
         spawns = new EnemySpawn[0];
-        bridges = new RestorableBridge[0];
+        bridges = new TemporalObject[0];
         particles = new ParticleSystem[0];
         if (LoadedLocation != "") yield return SceneManager.UnloadSceneAsync(LoadedLocation);
         yield return SceneManager.LoadSceneAsync(location, LoadSceneMode.Additive);
@@ -144,9 +147,12 @@ public class Main : MonoBehaviour
         T[] Find<T>() where T : Component => roots.SelectMany(r => r.GetComponentsInChildren<T>(true)).ToArray();
         switches = Find<FlagSwitch>();
         spawns = Find<EnemySpawn>();
-        bridges = Find<RestorableBridge>();
+        bridges = Find<TemporalObject>();
         particles = Find<ParticleSystem>();
         SpawnPoint = roots.First(r => r.name == "SpawnPoint").transform;
+        // Арены можно проходить сколько угодно раз.
+        State.Claimed.RemoveWhere(id => id.Contains("arena_"));
+        State.Restored.RemoveWhere(id => id.StartsWith("arena_"));
         Player.SpawnAt(SpawnPoint.position, SpawnPoint.rotation, false);
         Physics.SyncTransforms();
         Busy = false;
@@ -160,10 +166,10 @@ public class Main : MonoBehaviour
         foreach (var b in bridges) b.Apply(State.Restored.Contains(b.objectId));
         foreach (var s in spawns)
         {
-            if (!Playing || EnemyFactory == null || !s.gameObject.activeInHierarchy || spawned.Contains(s.id)) continue;
-            if (State.Claimed.Contains(s.id) || (s.type == "doppelganger" && State.Has("boss_defeated"))) continue;
+            if (!Playing || !s.gameObject.activeInHierarchy || spawned.Contains(s.id)) continue;
+            if (State.Claimed.Contains(s.id) || (s.id == "doppelganger" && State.Has("boss_defeated"))) continue;
             spawned.Add(s.id);
-            enemies.Add(EnemyFactory(s.type, s.id, s.transform.position));
+            enemies.Add(EnemyFactory.Create(s.type, s.id, s.transform.position).gameObject);
         }
     }
 
@@ -182,16 +188,10 @@ public class Main : MonoBehaviour
     void OnBossDefeated(string id)
     {
         State.BossDefeated(id);
-        UI.Notify("Механизм открыт. Сделайте выбор.");
+        UI.Notify(id == "doppelganger" ? "Механизм открыт. Сделайте выбор." : "Тренировочный босс побеждён.");
     }
 
-    void OnAbilityUsed(string id)
-    {
-        // shortcut: длительность остановки считает мир, заменить сигналом разработчика №1.
-        if (id != "unlock_stop") return;
-        var bonus = State.Progression.Upgrades.Count(u => u.StartsWith("stop_duration"));
-        TimeStopUntil = Time.time + 5f + 2f * bonus;
-    }
+    void OnHint(string text) => UI.Notify(text);
 
     void OnPlayerDied()
     {
@@ -216,15 +216,15 @@ public class Main : MonoBehaviour
         foreach (var p in particles)
         {
             if (!p) continue;
-            if (TimeStopped && !p.isPaused) p.Pause();
-            else if (!TimeStopped && p.isPaused) p.Play();
+            if (TimeController.Stopped && !p.isPaused) p.Pause();
+            else if (!TimeController.Stopped && p.isPaused) p.Play();
         }
         Focus = null;
         if (!Playing || Busy || UI.Blocking || State.Dead) return;
         if (PlayerObject.transform.position.y < -6f) Player.SpawnAt(SpawnPoint.position, SpawnPoint.rotation, false);
         Focus = FindFocus();
         if (Focus == null) return;
-        if (Input.GetKeyDown(Focus.kind == Interactable.Kind.Echo ? KeyCode.T : KeyCode.E)) Focus.Interact(PlayerObject);
+        if (Controls.Down(Focus.kind == Interactable.Kind.Echo ? "time_echo" : "interact")) Focus.Interact(PlayerObject);
     }
 
     void LateUpdate()

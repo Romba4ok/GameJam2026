@@ -1,0 +1,38 @@
+# Контракт игровой части и мира
+
+Код: `Assets/Shared/Contract.cs`. Игровая часть (`Assets/Gameplay/`) и мир (`World/`, `Story/`, `Systems/`, `UI/`) общаются только через него и несколько общих компонентов.
+
+## Персонаж: `IPlayer` (`PlayerController`, тег `Player`)
+| Метод | Что делает |
+|---|---|
+| `ApplyUpgrade(id)` | `true`, только если улучшение известно и применено впервые |
+| `HasUpgrade`, `UnlockAbility`, `HasAbility` | улучшения и способности; в начале открыта только `unlock_echo` |
+| `TrySpendTime(amount)`, `RestoreTime(amount)` | энергия времени: не ниже 0 и не выше максимума |
+| `GetStats()` | health, maxHealth, energy, maxEnergy, ammo, reserveAmmo |
+| `SetControlsEnabled(bool)` | при `false` враги и снаряды тоже ждут |
+| `SpawnAt(position, rotation, restore)` | очищает историю перемотки и временные эффекты; `restore` возвращает здоровье и энергию и снимает смерть; патроны не выдаёт |
+| `ResetRun()` | всё в начальное состояние |
+| `Resupply()` | пополняет резерв патронов (вызывает временной якорь) |
+
+Стоимость способности: `player.Cost(base)` учитывает `efficiency_1`. Персонаж сам не перезагружает игру: при смерти шлёт `PlayerDied`.
+
+## События: `GameEvents`
+`MemoryCollected(kind, amount, rewardId)`, `EnemyDefeated(id)`, `BossDefeated(id)`, `PlayerDied`, `PlayerStatsChanged(stats)`, `AbilityUsed(id)`, `AbilityUnlocked(id)`, `TemporalObjectChanged(id, state)`, `RicochetKill`, `SacrificeUsed(amount)`, `Hint(text)`.
+
+Награды повторно не выдаются: `GameState.Claimed` хранит `rewardId` и `id` убитых врагов.
+
+## Идентификаторы
+- Способности: `unlock_echo`, `unlock_stop`, `unlock_rewind`, `unlock_restore`, `unlock_slow`, `unlock_future_sight` (последняя пока не реализована).
+- Улучшения: список и цены в `Systems/Progression/Progression.cs`.
+
+## Объекты уровня
+- `EnemySpawn`: тип (`faceless`, `clockwork`, `forgotten`, `time_eater`, `doppelganger`) и уникальный `id`. Сюжет узнаёт врага по началу `id`; идентификаторы арен начинаются с `arena_`.
+- `TemporalObject`: `objectId`, объекты `restored` и `broken`. Энергию списывает вызывающий (`GameState.Restore`) с возвратом при неудаче.
+- `RicochetSurface`: от объекта отскакивают пули.
+- `TimeAffected`: всё, что должно замирать и замедляться (враги, снаряды, ловушки, механизмы). Общие часы: `TimeController`.
+
+## Ввод
+Действия и клавиши в `Gameplay/Player/Controls.cs` (старый Input Manager).
+
+## Вместо сцен `.tscn` из задания
+Персонаж, враги, босс и осколки воспоминаний создаются из кода: `PlayerController.Create()`, `EnemyFactory.Create(type, id, position)`, `MemoryPickup.Spawn(...)`. Когда появятся модели дизайнера, их ставить в методах `Build` этих классов.

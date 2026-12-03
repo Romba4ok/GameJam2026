@@ -6,43 +6,15 @@ using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using static TestRunner;
 
-// Unity.exe -batchmode -quit -projectPath Game -executeMethod StoryTests.Run
 public static class StoryTests
 {
-    static int passed, failed, skipped;
-
-    [MenuItem("Thirteenth Hour/Запустить тесты")]
-    public static void Run()
+    public static (string, Action)[] Suites => new (string, Action)[]
     {
-        passed = failed = skipped = 0;
-        var suites = new (string, Action)[]
-        {
-            ("inventory", InventorySuite), ("progression", ProgressionSuite), ("quests", QuestSuite), ("investigation", InvestigationSuite),
-            ("inheritance", InheritanceSuite), ("endings", EndingSuite), ("save", SaveSuite), ("world", WorldSuite),
-        };
-        foreach (var (name, suite) in suites)
-        {
-            Debug.Log("--- " + name);
-            try { suite(); }
-            catch (Exception e) { Check(false, $"набор {name} упал: {e}"); }
-        }
-        Debug.Log($"STORYTESTS PASS {passed}, FAIL {failed}, SKIP {skipped}");
-        if (Application.isBatchMode) EditorApplication.Exit(failed > 0 ? 1 : 0);
-    }
-
-    static void Check(bool condition, string title)
-    {
-        if (condition) passed++;
-        else failed++;
-        Debug.Log((condition ? "STORYTEST PASS " : "STORYTEST FAIL ") + title);
-    }
-
-    static void Skip(string title, string reason)
-    {
-        skipped++;
-        Debug.Log($"STORYTEST SKIP {title}: {reason}");
-    }
+        ("inventory", InventorySuite), ("progression", ProgressionSuite), ("quests", QuestSuite), ("investigation", InvestigationSuite),
+        ("inheritance", InheritanceSuite), ("endings", EndingSuite), ("save", SaveSuite), ("world", WorldSuite),
+    };
 
     static GameState New() => new GameState { Player = new FakePlayer() };
     static FakePlayer Of(GameState s) => (FakePlayer)s.Player;
@@ -225,7 +197,7 @@ public static class StoryTests
             Check(items.Length > 0 && items.All(i => i.Body != null && i.prompt != ""), location + ": интерактивные объекты с коллайдером и подсказкой");
             Check(items.All(i => i.item == "" || ItemDb.Items.ContainsKey(i.item)), location + ": предметы существуют");
             Check(items.Where(i => i.kind == Interactable.Kind.Door).All(i => SaveSystem.IsLocation(i.target)), location + ": двери ведут в существующие локации");
-            Check(All<Main>().Length == 0 && All<GameUI>().Length == 0 && All<StubPlayer>().Length == 0, location + ": без копий персонажа и интерфейса");
+            Check(All<Main>().Length == 0 && All<GameUI>().Length == 0 && All<PlayerController>().Length == 0, location + ": без копий персонажа и интерфейса");
             Check(All<MonoBehaviour>().All(m => m != null), location + ": нет потерянных скриптов");
             if (All<EnemySpawn>().Length > 0)
                 Check(All<NavMeshSurface>().Any(n => n.navMeshData != null), location + ": навигационная сетка");
@@ -240,7 +212,14 @@ public static class StoryTests
         needed.UnionWith(Quests.All.SelectMany(q => q.stages).Select(stage => stage[0]));
         var orphan = needed.Where(f => !sources.Contains(f)).ToArray();
         Check(orphan.Length == 0, "каждый нужный флаг где-то ставится " + string.Join(", ", orphan));
-        Check(EditorBuildSettings.scenes.Length == SaveSystem.Locations.Length + 2, "все сцены в списке сборки");
+        Check(EditorBuildSettings.scenes.Length == SaveSystem.Locations.Length + 1 + Main.Arenas.Length, "все сцены в списке сборки");
+        Check(EditorBuildSettings.scenes[0].path.EndsWith("/Main.unity"), "игра начинается со сцены Main");
+        foreach (var arena in Main.Arenas)
+        {
+            var roots = EditorSceneManager.OpenScene($"Assets/Tests/Gameplay/Arenas/{arena}.unity", OpenSceneMode.Single).GetRootGameObjects();
+            Check(roots.Count(r => r.name == "SpawnPoint") == 1 && roots.Any(r => r.GetComponent<ArenaBoot>()), arena + ": точка появления и самозапуск");
+            Check(roots.SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true)).All(m => m != null), arena + ": нет потерянных скриптов");
+        }
     }
 
     class FakePlayer : IPlayer
@@ -260,6 +239,7 @@ public static class StoryTests
         public void SetControlsEnabled(bool enabled) => controls = enabled;
         public void SpawnAt(Vector3 position, Quaternion rotation, bool restore) { if (restore) { restored++; energy = 100; } }
         public void ResetRun() { abilities.Clear(); abilities.Add("unlock_echo"); upgrades.Clear(); energy = 100; }
+        public void Resupply() { }
     }
 
     class FakeObject : ITemporalObject

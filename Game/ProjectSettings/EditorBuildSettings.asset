@@ -6,9 +6,6 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Tests/Story/Sandbox.unity
-    guid: b24b7dc807f9d8849b1eb733ac9adff5
-  - enabled: 1
     path: Assets/World/Locations/Main.unity
     guid: b084889f6208f9f44a63a45538016139
   - enabled: 1
@@ -29,6 +26,18 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/World/Locations/Cathedral.unity
     guid: 28412ac42a9b81f4bb32ed2ac9296002
+  - enabled: 1
+    path: Assets/Tests/Gameplay/Arenas/combat_arena.unity
+    guid: 7869a9c708ac698449255312a778d8a1
+  - enabled: 1
+    path: Assets/Tests/Gameplay/Arenas/time_lab.unity
+    guid: 15f64a14b360d4340a3438abcbf4378c
+  - enabled: 1
+    path: Assets/Tests/Gameplay/Arenas/ricochet_room.unity
+    guid: affacf06ebdf8414581f5986e9f44ff2
+  - enabled: 1
+    path: Assets/Tests/Gameplay/Arenas/boss_arena.unity
+    guid: 46831f825102c0449bed00bc209b09b1
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0
