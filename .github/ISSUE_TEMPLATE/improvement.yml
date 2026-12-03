@@ -1,0 +1,18 @@
+name: Пожелание
+description: Дополнение или то, что неудобно
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Что не нравится или чего не хватает
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Как было бы лучше
+  - type: textarea
+    id: shot
+    attributes:
+      label: Снимок экрана или картинка-пример
