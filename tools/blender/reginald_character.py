@@ -13,6 +13,7 @@ import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 V = Vector
@@ -44,7 +45,7 @@ def material(name, color, metal=0.0, rough=0.6):
     b.inputs["Base Color"].default_value = (*color, 1)
     b.inputs["Metallic"].default_value = metal
     b.inputs["Roughness"].default_value = rough
-    if name in ("Hat", "Coat", "Trousers"):
+    if name in ("Hat", "Coat", "Trousers", "Hair", "HairWarm", "Stubble"):
         b.inputs["Specular IOR Level"].default_value = 0.2
     m.diffuse_color = (*color, 1)
     m.metallic, m.roughness = metal, rough
@@ -53,16 +54,17 @@ def material(name, color, metal=0.0, rough=0.6):
 
 
 def materials():
-    for args in (("Skin", (0.50, 0.29, 0.19), 0, 0.55), ("Lips", (0.30, 0.12, 0.095), 0, 0.5),
-                 ("Hair", (0.022, 0.011, 0.006), 0, 0.5), ("Coat", (0.011, 0.013, 0.012), 0, 0.72),
+    for args in (("Skin", (0.52, 0.30, 0.20), 0, 0.58), ("Lips", (0.38, 0.165, 0.125), 0, 0.5),
+                 ("Hair", (0.017, 0.009, 0.005), 0, 0.55), ("HairWarm", (0.050, 0.027, 0.014), 0, 0.55),
+                 ("Stubble", (0.105, 0.062, 0.043), 0, 0.7), ("NostrilDark", (0.055, 0.018, 0.012), 0, 0.8), ("Coat", (0.011, 0.013, 0.012), 0, 0.72),
                  ("Velvet", (0.038, 0.006, 0.012), 0, 0.9), ("Vest", (0.030, 0.019, 0.016), 0, 0.6),
                  ("Brocade", (0.115, 0.072, 0.032), 0.35, 0.5), ("Trousers", (0.019, 0.014, 0.011), 0, 0.75),
                  ("Shirt", (0.72, 0.70, 0.66), 0, 0.65), ("Cravat", (0.038, 0.016, 0.050), 0.15, 0.42),
                  ("Gold", (0.62, 0.40, 0.12), 1, 0.32), ("Silver", (0.55, 0.54, 0.52), 1, 0.28),
                  ("Glove", (0.006, 0.006, 0.007), 0.1, 0.34), ("Shoe", (0.004, 0.004, 0.005), 0.2, 0.16),
                  ("Spat", (0.15, 0.14, 0.135), 0, 0.6), ("Hat", (0.007, 0.007, 0.008), 0.0, 0.58),
-                 ("HatBand", (0.030, 0.014, 0.028), 0, 0.5), ("EyeWhite", (0.55, 0.52, 0.49), 0, 0.3),
-                 ("Iris", (0.055, 0.075, 0.060), 0, 0.2), ("Wood", (0.040, 0.009, 0.006), 0, 0.25)):
+                 ("HatBand", (0.030, 0.014, 0.028), 0, 0.5), ("EyeWhite", (0.50, 0.47, 0.44), 0, 0.3),
+                 ("Iris", (0.085, 0.115, 0.105), 0, 0.2), ("Wood", (0.040, 0.009, 0.006), 0, 0.25)):
         material(*args)
 
 
@@ -84,20 +86,34 @@ def side_name(x):
     return "Left" if x >= 0 else "Right"
 
 
+def smooth(a, b, v):
+    t = clamp((v - a) / (b - a))
+    return t * t * (3 - 2 * t)
+
+
+def torso_base(z):
+    return ramp([(1.04, "Hips"), (1.15, "Spine"), (1.22, "Spine"), (1.31, "Chest"), (1.37, "Chest"),
+                 (1.46, "UpperChest")], z)
+
+
 def torso_w(co):
-    w = ramp([(1.04, "Hips"), (1.15, "Spine"), (1.22, "Spine"), (1.31, "Chest"), (1.37, "Chest"),
-              (1.46, "UpperChest")], co.z)
-    arm = clamp((abs(co.x) - 0.12) / 0.09, 0, 0.7) * clamp((co.z - 1.36) / 0.1)
-    if arm > 0:
-        w = {k: v * (1 - arm) for k, v in w.items()}
-        w[side_name(co.x) + "Shoulder"] = arm
+    """Общие веса торса, плеч и начала рукавов, чтобы шов не ломался в движении."""
+    ax, s = abs(co.x), side_name(co.x)
+    k = smooth(0.085, 0.215, ax)
+    k *= max(smooth(1.34, 1.46, co.z), smooth(0.19, 0.23, ax))
+    upper = smooth(0.125, 0.245, ax)
+    w = {bone: v * (1 - k) for bone, v in torso_base(co.z).items()}
+    w[s + "Shoulder"] = w.get(s + "Shoulder", 0) + k * (1 - upper)
+    w[s + "UpperArm"] = k * upper
     return w
 
 
 def arm_w(co):
+    if abs(co.x) < 0.25:
+        return torso_w(co)
     s = side_name(co.x)
-    return ramp([(0.13, "UpperChest"), (0.17, s + "Shoulder"), (0.25, s + "UpperArm"), (0.43, s + "UpperArm"),
-                 (0.51, s + "LowerArm"), (0.70, s + "LowerArm"), (0.755, s + "Hand")], abs(co.x))
+    return ramp([(0.415, s + "UpperArm"), (0.495, s + "LowerArm"), (0.685, s + "LowerArm"),
+                 (0.74, s + "Hand")], abs(co.x))
 
 
 def leg_w(co):
@@ -217,11 +233,76 @@ def ball(name, center, radii, mat, weights, n=16, m=10, target=None):
     return loft(name, rings, mat, weights, target=target)
 
 
+def reweight(o, weights):
+    o.vertex_groups.clear()
+    groups = {}
+    for v in o.data.vertices:
+        for bone, w in weights(v.co).items():
+            if w > 0.001:
+                if bone not in groups:
+                    groups[bone] = o.vertex_groups.new(name=bone)
+                groups[bone].add([v.index], w, "REPLACE")
+
+
+def apply_modifier(o, mod):
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def fuse(names, new_name, voxel, passes, triangles, weights, extra=None):
+    """Сплавляет пересекающиеся части в одну гладкую поверхность без стыков."""
+    chosen = [o for o in PARTS if o.name.split(".")[0] in names]
+    for o in chosen:
+        PARTS.remove(o)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in chosen:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = chosen[0]
+    bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = new_name
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.00002)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(o.data)
+    bm.free()
+    mod = o.modifiers.new("remesh", "REMESH")
+    mod.mode, mod.voxel_size = "VOXEL", voxel
+    apply_modifier(o, mod)
+    mod = o.modifiers.new("smooth", "SMOOTH")
+    mod.factor, mod.iterations = 0.5, passes
+    apply_modifier(o, mod)
+    if extra:  # дополнительное сглаживание только в нужной области
+        region = o.vertex_groups.new(name="_soft")
+        for v in o.data.vertices:
+            w = extra[0](v.co)
+            if w > 0:
+                region.add([v.index], w, "REPLACE")
+        mod = o.modifiers.new("soft", "SMOOTH")
+        mod.factor, mod.iterations, mod.vertex_group = 0.5, extra[1], "_soft"
+        apply_modifier(o, mod)
+    o.data.calc_loop_triangles()
+    mod = o.modifiers.new("less", "DECIMATE")
+    mod.ratio = min(1.0, triangles / len(o.data.loop_triangles))
+    apply_modifier(o, mod)
+    reweight(o, weights)
+    for p in o.data.polygons:
+        p.use_smooth, p.material_index = True, 0
+    PARTS.append(o)
+
+
+def coat():
+    shoulder = lambda co: smooth(0.09, 0.13, abs(co.x)) * (1 - smooth(0.25, 0.31, abs(co.x))) * smooth(1.36, 1.43, co.z)
+    fuse(("coat_body", "sleeve"), "coat", 0.0055, 3, 9000,
+         lambda co: torso_w(co) if abs(co.x) < 0.25 else arm_w(co), (shoulder, 14))
+
+
 # ---------- торс и одежда ----------
 #        z      полуширина  вперёд  назад
 TORSO = [(1.025, 0.140, 0.097, 0.108), (1.08, 0.133, 0.093, 0.098), (1.14, 0.126, 0.089, 0.089),
-         (1.22, 0.137, 0.097, 0.095), (1.32, 0.161, 0.112, 0.108), (1.42, 0.181, 0.117, 0.112),
-         (1.49, 0.190, 0.103, 0.106), (1.535, 0.172, 0.084, 0.093), (1.57, 0.112, 0.068, 0.078),
+         (1.22, 0.137, 0.097, 0.095), (1.32, 0.161, 0.112, 0.108), (1.42, 0.174, 0.117, 0.112),
+         (1.49, 0.176, 0.103, 0.106), (1.535, 0.154, 0.084, 0.092), (1.57, 0.108, 0.068, 0.078),
          (1.595, 0.062, 0.052, 0.058)]
 POWER = 2.4
 
@@ -396,10 +477,24 @@ def legs():
             ball("spat_button", V((s * 0.143, 0.0, z)), (0.004, 0.005, 0.005), "Shoe", rigid(side_name(s) + "Foot"), 8, 5)
 
 
+ARM_SHIFT = 0.015
+
+
 def arms():
+    first = len(PARTS)
+    arm_shapes()
+    for o in PARTS[first:]:
+        for v in o.data.vertices:
+            v.co.x -= math.copysign(ARM_SHIFT, v.co.x)
+        bone = o.vertex_groups[0].name
+        if not bone.endswith("Hand") or len(o.vertex_groups) > 1:
+            reweight(o, arm_w)
+
+
+def arm_shapes():
     #       |x|    по высоте  по глубине  центр z
-    table = [(0.115, 0.066, 0.058, 1.462), (0.17, 0.058, 0.062, 1.475), (0.23, 0.052, 0.055, 1.495),
-             (0.34, 0.047, 0.049, 1.500), (0.47, 0.041, 0.042, 1.500), (0.56, 0.042, 0.043, 1.500),
+    table = [(0.115, 0.056, 0.054, 1.466), (0.17, 0.054, 0.059, 1.478), (0.23, 0.049, 0.054, 1.489),
+             (0.34, 0.046, 0.049, 1.497), (0.47, 0.041, 0.042, 1.500), (0.56, 0.042, 0.043, 1.500),
              (0.715, 0.033, 0.035, 1.500)]
     for s in (1, -1):
         hand = side_name(s) + "Hand"
@@ -434,11 +529,14 @@ def arms():
 
 # ---------- голова ----------
 #       z     полуширина   перед     зад
-SKULL = [(1.662, 0.017, -0.072, -0.040), (1.668, 0.030, -0.083, -0.022), (1.682, 0.046, -0.086, 0.012),
-         (1.700, 0.055, -0.084, 0.040), (1.718, 0.061, -0.083, 0.056), (1.740, 0.067, -0.086, 0.072),
-         (1.765, 0.071, -0.083, 0.083), (1.788, 0.073, -0.090, 0.089), (1.812, 0.073, -0.087, 0.091),
+SKULL = [(1.662, 0.023, -0.072, -0.036), (1.668, 0.037, -0.081, -0.018), (1.682, 0.049, -0.084, 0.014),
+         (1.700, 0.057, -0.083, 0.042), (1.718, 0.063, -0.083, 0.058), (1.740, 0.069, -0.085, 0.072),
+         (1.765, 0.071, -0.083, 0.083), (1.788, 0.073, -0.089, 0.089), (1.812, 0.073, -0.087, 0.091),
          (1.840, 0.070, -0.080, 0.088), (1.864, 0.061, -0.065, 0.075), (1.883, 0.044, -0.043, 0.054),
          (1.895, 0.016, -0.012, 0.022)]
+
+
+SOCKET = 0.0135
 
 
 def skull_point(a, z, grow=0.0):
@@ -450,9 +548,9 @@ def skull_point(a, z, grow=0.0):
     x = (w + grow) * math.copysign(abs(s) ** (2 / 2.3), s)
     y = mid - (half + grow) * math.copysign(abs(c) ** (2 / 2.3), c)
     if c > 0:  # глазницы и щёки
-        eye = math.exp(-((abs(x) - 0.029) / 0.015) ** 2 - ((z - 1.766) / 0.010) ** 2)
+        eye = math.exp(-((abs(x) - EYE_X) / 0.0185) ** 4 - ((z - EYE_Z) / 0.0115) ** 4)
         cheek = math.exp(-((abs(x) - 0.040) / 0.016) ** 2 - ((z - 1.712) / 0.016) ** 2)
-        y += 0.011 * eye + 0.004 * cheek
+        y += SOCKET * eye + 0.001 * cheek
     return V((x, y, z))
 
 
@@ -463,109 +561,691 @@ def face_y(x, z):
     return skull_point(math.copysign(a, x), z).y
 
 
+def neck_w(co):
+    return ramp([(1.575, "UpperChest"), (1.61, "Neck"), (1.65, "Neck"), (1.69, "Head")], co.z)
+
+
+def face_skin():
+    def weights(co):  # подбородок и всё выше следуют только за головой
+        return {"Head": 1.0} if co.z > 1.69 or (co.z > 1.658 and co.y < -0.035) else neck_w(co)
+
+    fuse(("skull", "neck", "nose", "nostril", "ear", "ear_in", "eyelids"), "face", 0.00115, 5, 30000, weights)
+
+
+# ---------- глаза ----------
+EYE_X, EYE_Z = 0.0305, 1.7655
+EYE_RADII = (0.0160, 0.0122, 0.0128)
+EYE_UV = 0.034  # столько метров покрывает картинка глаза
+
+
+def eye_texture(folder, size=1024):
+    """Склера с прожилками, радужка с волокнами, зрачок, тень от верхнего века."""
+    rng = np.random.default_rng(5)
+    axis = (np.arange(size) + 0.5) / size * EYE_UV - EYE_UV / 2
+    x, z = np.meshgrid(axis, axis)  # строка 0 внизу, как хранит Blender
+    r, a = np.hypot(x, z), np.arctan2(z, x)
+
+    def mix(base, color, w):
+        return base + (np.array(color, np.float32) / 255 - base) * np.clip(w, 0, 1)[..., None]
+
+    def step(e0, e1, v):
+        q = np.clip((v - e0) / (e1 - e0), 0, 1)
+        return q * q * (3 - 2 * q)
+
+    def noise(n_angle, n_radius):
+        grid = rng.random((n_radius + 1, n_angle))
+        fa = (a / (2 * np.pi) + 0.5) * n_angle
+        fr = np.clip(r / 0.0062, 0, 0.999) * n_radius
+        ia, ir = fa.astype(int), fr.astype(int)
+        ta, tr = fa - ia, fr - ir
+        top = grid[ir, ia % n_angle] * (1 - ta) + grid[ir, (ia + 1) % n_angle] * ta
+        bottom = grid[ir + 1, ia % n_angle] * (1 - ta) + grid[ir + 1, (ia + 1) % n_angle] * ta
+        return top * (1 - tr) + bottom * tr
+
+    rgb = np.zeros((size, size, 3), np.float32) + np.array((214, 205, 198), np.float32) / 255
+    rgb = mix(rgb, (183, 140, 130), step(0.0080, 0.0165, np.abs(x)) * 0.8)
+    for _ in range(46):  # прожилки от уголков
+        side = rng.choice((-1, 1))
+        px, pz = side * rng.uniform(0.0125, 0.0165), rng.uniform(-0.006, 0.006)
+        heading = np.arctan2(-pz, -px) + rng.uniform(-0.5, 0.5)
+        strength = rng.uniform(0.2, 0.55)
+        for k in range(rng.integers(30, 80)):
+            heading += rng.uniform(-0.35, 0.35)
+            px, pz = px + np.cos(heading) * 0.0001, pz + np.sin(heading) * 0.0001
+            if np.hypot(px, pz) < 0.0068:
+                break
+            i, j = int((pz / EYE_UV + 0.5) * size), int((px / EYE_UV + 0.5) * size)
+            if 1 <= i < size - 1 and 1 <= j < size - 1:
+                fade = strength * (1 - k / 90)
+                rgb[i:i + 2, j:j + 2] += (np.array((150, 62, 56)) / 255 - rgb[i:i + 2, j:j + 2]) * fade
+    iris_r, pupil_r = 0.0060, 0.0021
+    iris = np.zeros_like(rgb) + np.array((92, 110, 104), np.float32) / 255
+    iris = mix(iris, (143, 160, 150), step(0.45, 0.85, noise(150, 5)) * 0.85)
+    iris = mix(iris, (44, 58, 58), step(0.48, 0.80, noise(95, 4)) * 0.8)
+    iris = mix(iris, (168, 176, 165), step(0.62, 0.90, noise(260, 9)) * 0.5)
+    ragged = pupil_r + 0.0011 + (noise(60, 1) - 0.5) * 0.0012
+    iris = mix(iris, (112, 88, 55), (1 - step(ragged - 0.0004, ragged + 0.0007, r)) * 0.65)
+    iris = mix(iris, (150, 128, 88), np.exp(-((r - ragged) / 0.00028) ** 2) * noise(180, 3) * 0.7)
+    iris = mix(iris, (22, 28, 31), step(iris_r - 0.0013, iris_r, r) * 0.92)  # тёмный ободок
+    iris = mix(iris, (6, 5, 5), 1 - step(pupil_r - 0.00018, pupil_r + 0.00022, r))
+    inside = 1 - step(iris_r - 0.00022, iris_r + 0.00025, r)
+    rgb = rgb + (iris - rgb) * inside[..., None]
+    # свет снизу радужки и тень под верхним веком
+    rgb *= (1 + 0.25 * np.exp(-(x / 0.003) ** 2 - ((z + 0.0036) / 0.0015) ** 2) * inside)[..., None]
+    rgb *= (1 - 0.55 * step(0.0004, 0.0066, z - 0.0016 * (x / 0.012) ** 2))[..., None]
+    rgb *= (1 - 0.18 * step(0.0025, 0.0048, -z))[..., None]
+    for gx, gz, gr, power in ((0.0022, 0.0019, 0.00058, 1.0), (-0.0020, -0.0022, 0.00040, 0.35)):  # блики
+        rgb = mix(rgb, (255, 253, 248), (1 - step(gr * 0.4, gr, np.hypot(x - gx, z - gz))) * power)
+    image = bpy.data.images.new("Reginald_Eye", size, size, alpha=True)
+    image.pixels.foreach_set(np.dstack((np.clip(rgb, 0, 1), np.ones_like(r))).astype(np.float32).ravel())
+    image.filepath_raw = os.path.join(folder, "Reginald_Eye.png")
+    image.file_format = "PNG"
+    image.save()
+    return image
+
+
+def eye_material(image):
+    m = material("Eye", (0.5, 0.45, 0.42), 0, 0.2)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    b = nodes["Principled BSDF"]
+    links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Specular IOR Level"].default_value = 0.35
+
+
+def eye(s):
+    ex, ez = s * EYE_X, EYE_Z
+    rx, ry, rz = EYE_RADII
+    plain = face_y(ex, ez) - SOCKET          # где была бы кожа без глазницы
+    cy = plain + 0.0046 + ry
+    ix = ex - s * 0.0004                     # центр радужки
+
+    def ball_y(x, z):
+        k = ((x - ex) / rx) ** 2 + ((z - ez) / rz) ** 2
+        bulge = 0.0009 * max(0.0, 1 - ((x - ix) ** 2 + (z - ez) ** 2) / 0.0066 ** 2) ** 2
+        return cy - ry * math.sqrt(max(1 - k, 0.12)) - bulge
+
+    # глазное яблоко
+    rows, cols = 30, 40
+    verts, uvs, faces = [], [], []
+    for r in range(rows + 1):
+        q = -1 + 2 * r / rows
+        z = ez + 0.0098 * q
+        half = rx * 0.99 * math.sqrt(1 - (0.0098 * q / rz) ** 2)
+        for c in range(cols + 1):
+            x = ex + half * (-1 + 2 * c / cols)
+            verts.append(V((x, ball_y(x, z), z)))
+            uvs.append((0.5 + (x - ix) / EYE_UV, 0.5 + (z - ez) / EYE_UV))
+    for r in range(rows):
+        for c in range(cols):
+            a = r * (cols + 1) + c
+            faces.append((a, a + 1, a + cols + 2, a + cols + 1))
+    textured("eyeball", verts, faces, uvs, "Eye")
+    PARTS.append(CARDS.pop())
+
+    # разрез глаза: u от внутреннего уголка (-1) к наружному (+1)
+    def opening(u, upper):
+        shape = max(1 - u * u, 0.0)
+        tilt = 0.0009 * u
+        if upper:
+            z = ez + tilt + 0.0058 * shape ** 0.72 * (1 - 0.12 * u)
+        else:
+            z = ez + tilt - 0.0045 * shape ** 0.85 * (1 + 0.10 * u)
+        return ex + s * 0.0146 * u, z
+
+    n = 32
+    border = [(opening(-1 + 2 * i / n, True), True) for i in range(n)]
+    border += [(opening(1 - 2 * i / n, False), False) for i in range(n)]
+    rings = []
+    steps = 14
+    for k in range(-1, steps + 1):
+        t = max(k, 0) / steps
+        ring = []
+        for (x0, z0), upper in border:
+            angle = math.atan2((z0 - ez) / 0.0052, (x0 - ex) / 0.0146)
+            x1 = ex + 0.0235 * math.cos(angle)
+            z1 = ez + 0.0008 + (0.0158 if math.sin(angle) > 0 else 0.0138) * math.sin(angle)
+            x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
+            skin_y = face_y(x, z) - 0.0005
+            lid_y = ball_y(x, z) - 0.0014
+            w = smooth(0.22, 0.92, t)
+            y = min(lid_y, skin_y) * (1 - w) + skin_y * w
+            if math.sin(angle) > 0:        # складка верхнего века
+                y += 0.0017 * math.sin(angle) ** 0.5 * math.exp(-((t - 0.42) / 0.075) ** 2)
+                y -= 0.0006 * math.sin(angle) * math.exp(-((t - 0.23) / 0.12) ** 2)
+            else:
+                y -= 0.0005 * math.exp(-((t - 0.16) / 0.10) ** 2)
+            if k < 0:                      # кромка века прижата к яблоку
+                y = ball_y(x, z) - 0.0001
+            if k >= 0 and ((x - ex) / rx) ** 2 + ((z - ez) / rz) ** 2 < 1:
+                y = min(y, ball_y(x, z) - 0.0010)   # веко всегда перед яблоком
+            ring.append(V((x, y, z)))
+        rings.append(ring)
+    back = [[p + V((0, 0.0019, 0)) for p in ring] for ring in rings]
+    loft("eyelids", rings + back[::-1] + [rings[0]], "Skin", HEAD, caps=False)
+
+    def edge(u, upper, lift=0.0015):
+        x, z = opening(u, upper)
+        return V((x, ball_y(x, z) - lift, z))
+
+    # слёзный уголок, влажная кромка, линия ресниц
+    ball("caruncle", edge(-0.90, False, 0.0004) + V((0, 0, 0.0009)), (0.0021, 0.0010, 0.0015), "Lips", HEAD, 12, 8)
+    us = [-0.96 + 1.92 * i / 20 for i in range(21)]
+    tube("lash_line", [edge(u, True, 0.0017) for u in us], [0.00018, 0.00050, 0.00062, 0.00028], "Hair", HEAD, 5, 0.8, 2)
+    tube("waterline", [edge(u, False, 0.0010) for u in us], [0.00015, 0.00030, 0.00015], "Skin", HEAD, 5, 1, 2)
+    random.seed(40 + s)
+    for upper, count, length, bend in ((True, 54, 0.0050, 1.0), (False, 30, 0.0024, -1.0)):
+        for i in range(count):
+            u = -0.78 + 1.74 * (i + random.uniform(-0.3, 0.3)) / (count - 1)
+            u = clamp(u, -0.9, 0.97)
+            root = edge(u, upper, 0.0017)
+            size = length * (0.65 + 0.45 * smooth(-0.8, 0.5, u)) * random.uniform(0.8, 1.15)
+            fan = V((s * (u * 0.55 + random.uniform(-0.12, 0.12)), 0, 0))
+            mid = root + (V((0, -0.75, -0.12 * bend)) + fan * 0.5) * size * 0.55
+            tip = root + (V((0, -0.85, 0.42 * bend)) + fan) * size
+            tube("eyelash", [root, mid, tip], [0.00017, 0.00012, 0.00002], "Hair", HEAD, 3, 1, 3)
+
+
+# ---------- губы ----------
+SKIN_LINEAR = (0.52, 0.30, 0.20)
+MOUTH_W = 0.0232
+
+
+def lip_texture(folder, size=512):
+    """Цвет губ с переходом в цвет кожи по краю, складочками и линией смыкания."""
+    rng = np.random.default_rng(9)
+    u = np.linspace(0, 1, size)[None, :].repeat(size, 0)
+    v = np.linspace(0, 1, size)[:, None].repeat(size, 1)      # 0.5 линия смыкания
+    upper = v >= 0.5
+    d = np.abs(v - 0.5) * 2                                   # 0 смыкание, 1 край губы
+    skin = np.array([1.055 * c ** (1 / 2.4) - 0.055 for c in SKIN_LINEAR], np.float32)
+    lip = np.where(upper[..., None], np.array((160, 98, 88)) / 255, np.array((177, 112, 100)) / 255)
+
+    def noise(nx, ny):
+        grid = rng.random((ny + 2, nx + 2))
+        fx, fy = u * nx, v * ny
+        ix, iy = fx.astype(int), fy.astype(int)
+        tx, ty = fx - ix, fy - iy
+        a = grid[iy, ix] * (1 - tx) + grid[iy, ix + 1] * tx
+        b = grid[iy + 1, ix] * (1 - tx) + grid[iy + 1, ix + 1] * tx
+        return a * (1 - ty) + b * ty
+
+    rgb = lip * (0.94 + 0.12 * noise(26, 20))[..., None]
+    creases = np.clip((noise(85, 5) - 0.62) * 4, 0, 1) * (1 - d * 0.5)
+    rgb *= (1 - 0.17 * creases)[..., None]
+    rgb *= (1 + 0.10 * np.exp(-((v - 0.27) / 0.09) ** 2) * (1 - np.abs(u - 0.5) * 1.5).clip(0, 1))[..., None]
+    edge = np.clip((d + (noise(60, 40) - 0.5) * 0.12 - 0.60) / 0.36, 0, 1)
+    side = np.clip((np.abs(u - 0.5) * 2 - 0.82) / 0.17, 0, 1)
+    fade = np.maximum(edge * edge * (3 - 2 * edge), side)
+    rgb = rgb + (skin - rgb) * fade[..., None]
+    seam = np.exp(-(d / 0.075) ** 2) * (1 - side * 0.85)
+    rgb = rgb + (np.array((74, 38, 34)) / 255 - rgb) * seam[..., None]
+    image = bpy.data.images.new("Reginald_Lips", size, size, alpha=True)
+    image.pixels.foreach_set(np.dstack((np.clip(rgb, 0, 1), np.ones_like(u))).astype(np.float32).ravel())
+    image.filepath_raw = os.path.join(folder, "Reginald_Lips.png")
+    image.file_format = "PNG"
+    image.save()
+    return image
+
+
+def lip_material(image):
+    m = material("LipSkin", SKIN_LINEAR, 0, 0.46)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image, tex.extension = image, "EXTEND"
+    b = nodes["Principled BSDF"]
+    links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    b.inputs["Specular IOR Level"].default_value = 0.35
+
+
+def lips():
+    cols, rows = 56, 16
+    for upper in (True, False):
+        verts, uvs, faces = [], [], []
+        for r in range(rows + 1):
+            d = r / rows
+            for c in range(cols + 1):
+                k = -1 + 2 * c / cols
+                x = k * MOUTH_W
+                shape = max(1 - k * k, 0.0)
+                seam = 1.6980 + 0.0021 * k * k - 0.0005 * math.exp(-(x / 0.0035) ** 2)
+                if upper:
+                    height = 0.0055 * shape ** 0.75 - 0.0012 * math.exp(-(x / 0.0030) ** 2) \
+                        + 0.0006 * math.exp(-((abs(x) - 0.0062) / 0.0036) ** 2)
+                    z = seam + height * d
+                    bulge = 0.0030 * math.sin(math.pi * (0.17 + 0.80 * d)) ** 0.8 \
+                        + 0.0007 * math.exp(-(x / 0.0045) ** 2) * math.exp(-((d - 0.25) / 0.2) ** 2)
+                else:
+                    height = 0.0070 * shape ** 0.62
+                    z = seam - height * d
+                    bulge = 0.0040 * math.sin(math.pi * (0.13 + 0.84 * d)) ** 0.8 \
+                        - 0.0004 * math.exp(-(x / 0.0018) ** 2) * math.sin(math.pi * d)
+                bulge *= shape ** 0.45
+                if r == 0:
+                    bulge = 0.0004 * shape
+                off = -0.0003 if r == rows or abs(k) == 1 else 0.0004 + bulge
+                verts.append(on_face(x, z, off))
+                uvs.append((c / cols, 0.5 + (0.5 if upper else -0.5) * d))
+        for r in range(rows):
+            for c in range(cols):
+                a = r * (cols + 1) + c
+                quad = (a, a + 1, a + cols + 2, a + cols + 1)
+                faces.append(quad if upper else quad[::-1])
+        textured("lips", verts, faces, uvs, "LipSkin")
+        PARTS.append(CARDS.pop())
+
+
+# ---------- уши ----------
+EAR_OUTLINE = [(0.001, -0.0295), (-0.0075, -0.022), (-0.0105, -0.009), (-0.012, 0.004), (-0.0105, 0.017),
+               (-0.004, 0.0275), (0.0065, 0.0305), (0.0155, 0.0245), (0.0180, 0.012), (0.0150, -0.003),
+               (0.0100, -0.0175), (0.0078, -0.027)]
+
+
+def ears():
+    n = 72
+    loop = spline([V((p, q, 0)) for p, q in EAR_OUTLINE + EAR_OUTLINE[:1]], 6)[:-1]
+    outline = [loop[i * len(loop) // n] for i in range(n)]
+    centre = V((0.0015, 0.0, 0))
+
+    def bump(p, q, cp, cq, rp, rq):
+        return math.exp(-((p - cp) / rp) ** 2 - ((q - cq) / rq) ** 2)
+
+    def relief(rho, p, q):
+        upper_back = smooth(-0.016, -0.004, q + p * 0.4)
+        front = smooth(-0.008, -0.002, p + max(q - 0.012, 0) * 0.9)
+        h = 0.0044 * math.exp(-((rho - 0.91) / 0.085) ** 2) * upper_back * max(front, smooth(0.012, 0.022, q))
+        h -= 0.0010 * math.exp(-((rho - 0.73) / 0.07) ** 2) * upper_back * front
+        h += 0.0040 * math.exp(-((rho - 0.55) / 0.095) ** 2) * smooth(-0.014, -0.004, q) * smooth(-0.006, 0.002, p + q * 0.3)
+        h -= 0.0063 * bump(p, q, -0.0015, -0.0035, 0.0062, 0.0082)     # чаша
+        h -= 0.0016 * bump(p, q, -0.0030, 0.0135, 0.0040, 0.0040)      # ямка над чашей
+        h -= 0.0034 * bump(p, q, -0.0058, -0.0045, 0.0022, 0.0028)     # слуховой проход
+        h += 0.0050 * bump(p, q, -0.0100, -0.0045, 0.0030, 0.0048)     # козелок
+        h += 0.0028 * bump(p, q, 0.0012, -0.0150, 0.0036, 0.0032)      # противокозелок
+        h += 0.0012 * bump(p, q, 0.0000, -0.0235, 0.0060, 0.0055)      # мочка
+        return h
+
+    for s in (1, -1):
+        def point(rho, i, back):
+            local = centre + (outline[i] - centre) * rho
+            p, q = local.x * 0.97, local.y * 0.97
+            h = relief(rho, p, q)
+            thick = 0.0030 + 0.0014 * rho ** 4
+            out = h if not back else min(h, 0.0012) * (0.5 + 0.5 * rho) - thick
+            root = smooth(-0.001, -0.012, p)                  # передний край врастает в голову
+            x = 0.0752 + 0.27 * (p + 0.012) + out - (0.0045 * root if back else 0.0)
+            return V((s * x, 0.0135 + p + 0.20 * q, 1.7535 + q))
+
+        rhos = [0.03 + 0.97 * i / 26 for i in range(27)]
+        rings = [[point(r, i, False) for i in range(n)] for r in rhos]
+        edge = [(point(1.0, i, False) + point(1.0, i, True)) / 2 for i in range(n)]
+        edge = [e + (e - point(0.9, i, False) * 0.5 - point(0.9, i, True) * 0.5).normalized() * 0.0009
+                for i, e in enumerate(edge)]
+        rings.append(edge)
+        rings.extend([point(r, i, True) for i in range(n)] for r in rhos[::-1])
+        loft("auricle", rings, "Skin", HEAD)
+    fuse(("auricle",), "ears", 0.00062, 2, 7000, HEAD)
+
+
+# ---------- нос ----------
+def nose():
+    #        z      полуширина спинки  выступ
+    profile = [(1.7230, 0.0026, 0.0040), (1.7255, 0.0034, 0.0110), (1.7285, 0.0042, 0.0162),
+               (1.7320, 0.0046, 0.0190), (1.7370, 0.0040, 0.0182), (1.7450, 0.0034, 0.0160),
+               (1.7560, 0.0032, 0.0128), (1.7680, 0.0033, 0.0094), (1.7800, 0.0038, 0.0058), (1.7960, 0.0046, 0.0008)]
+    rings = []
+    for i in range(45):
+        z = 1.7230 + (1.7960 - 1.7230) * i / 44
+        w, out = lerp_table(profile, z)
+        base = face_y(0, z)
+        ring = [V((-w * 2.5, base + 0.007, z))]
+        for k in range(21):
+            x = w * 2.3 * (-1 + k / 10)
+            bell = max(1 - (x / (w * 2.3)) ** 2, 0) ** 2.1
+            ring.append(V((x, base + 0.0006 - (out + 0.0006) * bell, z)))
+        ring.append(V((w * 2.5, base + 0.007, z)))
+        rings.append(ring)
+    loft("nose", rings, "Skin", HEAD)
+    base = face_y(0, 1.7335)
+    ball("nose", V((0, base - 0.0150, 1.7318)), (0.0046, 0.0050, 0.0048), "Skin", HEAD, 20, 14)      # кончик
+    ball("nose", V((0, base - 0.0085, 1.7262)), (0.0022, 0.0085, 0.0025), "Skin", HEAD, 14, 10)      # перегородка
+    for s in (1, -1):                                                                               # крылья
+        ball("nose", V((s * 0.0072, face_y(0.0072, 1.7295) - 0.0034, 1.7295)), (0.0042, 0.0062, 0.0040),
+             "Skin", HEAD, 18, 12)
+        hole = V((s * 0.0045, base - 0.0078, 1.72540))
+        ball("nostril_hole", hole, (0.0018, 0.0038, 0.0007), "NostrilDark", HEAD, 16, 10)
+
+
 def head():
     zs = [1.662 + (1.895 - 1.662) * i / 40 for i in range(41)]
     loft("skull", [[skull_point(2 * math.pi * i / 48, z) for i in range(48)] for z in zs], "Skin", HEAD)
     neck = [(1.555, 0.056), (1.60, 0.051), (1.65, 0.050), (1.70, 0.050)]
     loft("neck", [ellipse(V((0, 0.008, z)), V((r, 0, 0)), V((0, r, 0)), 28) for z, r in neck], "Skin",
-         lambda co: ramp([(1.575, "UpperChest"), (1.61, "Neck"), (1.65, "Neck"), (1.69, "Head")], co.z))
-    # нос
-    nose = [(1.7235, 0.0070, 0.004), (1.7285, 0.0135, 0.0155), (1.736, 0.0120, 0.0190), (1.748, 0.0078, 0.0135),
-            (1.764, 0.0058, 0.0085), (1.780, 0.0065, 0.0040), (1.792, 0.0050, 0.0005)]
-    rings = []
-    for z, w, out in nose:
-        base = face_y(0, z)
-        rings.append([V((x, y, z)) for x, y in ((-w * 1.25, base + 0.006), (-w, base - out * 0.45),
-                                                 (-w * 0.45, base - out), (w * 0.45, base - out),
-                                                 (w, base - out * 0.45), (w * 1.25, base + 0.006))])
-    loft("nose", rings, "Skin", HEAD)
+         neck_w)
+    nose()
     for s in (1, -1):
-        ball("nostril", V((s * 0.0095, face_y(0, 1.73) - 0.0075, 1.7295)), (0.0062, 0.0068, 0.0050), "Skin", HEAD, 10, 6)
-        ex, ez = s * 0.029, 1.766
-        ey = face_y(ex, ez) + 0.0035
-        ball("eye", V((ex, ey, ez)), (0.0118, 0.0075, 0.0056), "EyeWhite", HEAD, 20, 10)
-        ball("iris", V((ex - s * 0.0008, ey - 0.0064, ez - 0.0002)), (0.0043, 0.0018, 0.0047), "Iris", HEAD, 14, 8)
-        ball("pupil", V((ex - s * 0.0008, ey - 0.0079, ez - 0.0002)), (0.0019, 0.0008, 0.0021), "Shoe", HEAD, 10, 6)
-        lid = [(ex - s * 0.0135, ey - 0.001, ez - 0.0008), (ex - s * 0.004, ey - 0.0085, ez + 0.0046),
-               (ex + s * 0.006, ey - 0.0080, ez + 0.0043), (ex + s * 0.0138, ey - 0.001, ez + 0.0012)]
-        tube("lid_up", lid, [0.0009, 0.0024, 0.0023, 0.0011], "Skin", HEAD)
-        tube("lash", [(x, y - 0.0012, z - 0.0016) for x, y, z in lid], [0.0003, 0.0010, 0.0010, 0.0004], "Hair", HEAD, 6)
-        tube("lid_low", [(ex - s * 0.012, ey - 0.002, ez - 0.001), (ex, ey - 0.0072, ez - 0.0054),
-                         (ex + s * 0.012, ey - 0.002, ez)], [0.0006, 0.0014, 0.0006], "Skin", HEAD, 6)
-        brow = [(s * 0.0115, 1.7765), (s * 0.026, 1.7825), (s * 0.042, 1.7835), (s * 0.055, 1.7785)]
-        tube("brow", [(x, face_y(x, z) - 0.0042, z) for x, z in brow], [0.0030, 0.0036, 0.0028, 0.0007], "Hair",
-             HEAD, 8, 0.6)
-        # усы с подкрученными кончиками
-        for dz, r in ((0.0, 0.0056), (-0.0022, 0.0040)):
-            tube("mustache", [(s * 0.001, face_y(0, 1.715) - 0.0075, 1.7165 + dz),
-                              (s * 0.016, face_y(0.016, 1.711) - 0.0072, 1.7105 + dz),
-                              (s * 0.032, face_y(0.032, 1.708) - 0.0058, 1.7075 + dz * 0.5),
-                              (s * 0.047, face_y(0.047, 1.710) - 0.0062, 1.7095),
-                              (s * 0.057, face_y(0.050, 1.716) - 0.0082, 1.7175),
-                              (s * 0.056, face_y(0.050, 1.722) - 0.0085, 1.7230)],
-                 [r * 0.8, r, r * 0.75, r * 0.42, r * 0.2, 0.0004], "Hair", HEAD, 8, 0.75)
-        # бакенбарды
-        for angle, z0, z1 in ((83, 1.796, 1.722), (77, 1.790, 1.714), (71, 1.770, 1.708), (66, 1.748, 1.704)):
-            pts = [skull_point(s * math.radians(angle - 5 * t), z0 + (z1 - z0) * t, 0.0016)
-                   for t in (0, 0.33, 0.66, 1)]
-            tube("sideburn", pts, [0.0075, 0.0078, 0.0064, 0.0010], "Hair", HEAD, 8, 0.28)
-        # уши
-        ear = [(s * 0.0715, 0.016, 1.772), (s * 0.0815, 0.024, 1.776), (s * 0.0845, 0.030, 1.760),
-               (s * 0.0790, 0.020, 1.738), (s * 0.0710, 0.008, 1.734)]
-        tube("ear", ear, [0.004, 0.006, 0.006, 0.005, 0.003], "Skin", HEAD, 8, 0.7)
-        ball("ear_in", V((s * 0.0730, 0.016, 1.755)), (0.0055, 0.012, 0.018), "Skin", HEAD, 12, 8)
-    # губы и эспаньолка
-    for z, r, drop in ((1.7005, 0.0030, 0.0), (1.6948, 0.0036, 0.0008)):
-        xs = (-0.022, -0.011, 0.0, 0.011, 0.022)
-        tube("lip", [(x, face_y(x, z) - 0.0008 + abs(x) * 0.02, z - (0.001 if x == 0 else 0) + drop) for x in xs],
-             [0.0007, r, r * 0.85, r, 0.0007], "Lips", HEAD, 8, 0.8)
-    tube("mouth", [(x, face_y(x, 1.698) - 0.0030, 1.6978) for x in (-0.021, 0.0, 0.021)], [0.0003, 0.0007, 0.0003],
-         "Hair", HEAD, 6)
-    for x, z1 in ((-0.005, 1.668), (0.0, 1.662), (0.005, 1.668)):
-        tube("goatee", [(x * 0.5, face_y(0, 1.689) - 0.0012, 1.689), (x, face_y(x, 1.678) - 0.0028, 1.678),
-                        (x, face_y(x, z1 + 0.004) - 0.0015, z1)], [0.0030, 0.0042, 0.0006], "Hair", HEAD, 6, 0.6)
+        eye(s)
+    lips()
+    ears()
+
+
+# ---------- волосы: пряди-карточки с нарисованными волосками ----------
+CARDS = []
+PARTING = math.radians(24)
+HAIR_CENTER = V((0, 0.008, 1.775))
+
+
+def hair_texture(folder, name, width, height, columns, strands, dense):
+    """Рисует волоски с прозрачностью; корень сверху картинки, кончик снизу."""
+    rng = np.random.default_rng(len(name) * 17)
+    rgb = np.zeros((height, width, 3), np.float32)
+    rgb[:] = np.array((20, 13, 10), np.float32) / 255
+    alpha = np.zeros((height, width), np.float32)
+    cw = width / columns
+    x_all = np.arange(width)
+    s = np.linspace(0, 1, height)          # 0 корень, 1 кончик
+    for c in range(columns):
+        for _ in range(strands):
+            x0 = rng.uniform(0.06, 0.94)
+            tip = 0.5 + (x0 - 0.5) * rng.uniform(0.25, 0.8)
+            length = rng.uniform(0.9, 1.0) if dense else rng.uniform(0.55, 1.0)
+            phase, amp = rng.uniform(0, 6.3), rng.uniform(0.005, 0.035)
+            shade = rng.uniform(0.55, 1.0) if rng.random() > 0.14 else rng.uniform(1.3, 2.0)
+            color = np.array((43, 28, 20), np.float32) / 255 * shade
+            half = rng.uniform(0.7, 1.7)
+            rows = int(length * (height - 1))
+            u = s[:rows] / length
+            xs = (c + x0 + (tip - x0) * u ** 2 + amp * np.sin(phase + s[:rows] * 7.5)) * cw
+            shine = 1 + 0.45 * np.exp(-((s[:rows] - 0.34 - 0.05 * np.sin(phase)) / 0.09) ** 2)
+            thick = half * (1 - 0.65 * u ** 3)
+            fade = np.clip((1 - u) * 5, 0, 1)
+            root = np.ones(rows) if dense else np.clip((s[:rows] - rng.uniform(0, 0.13)) / 0.07, 0, 1)
+            for row in range(rows):
+                lo, hi = max(int(xs[row] - 3), int(c * cw)), min(int(xs[row] + 4), int((c + 1) * cw))
+                if hi <= lo:
+                    continue
+                cover = np.clip(thick[row] + 0.5 - np.abs(x_all[lo:hi] - xs[row]), 0, 1) * (0.35 + 0.65 * fade[row]) * root[row]
+                line = height - 1 - row            # Blender хранит строки снизу вверх
+                rgb[line, lo:hi] += (np.clip(color * shine[row], 0, 1) - rgb[line, lo:hi]) * cover[:, None]
+                alpha[line, lo:hi] = np.maximum(alpha[line, lo:hi], cover)
+    if dense:  # основа под прядями: сплошная, с рваным краем у линии роста
+        edge = (rng.random(width // 4).repeat(4) * 0.13)[None, :]
+        v = np.linspace(0, 1, height)[:, None]
+        alpha = np.where(v > 0.06 + edge, 1.0, alpha * (v > 0.01)).astype(np.float32)
+    image = bpy.data.images.new(name, width, height, alpha=True)
+    image.pixels.foreach_set(np.dstack((rgb, alpha)).astype(np.float32).ravel())
+    image.filepath_raw = os.path.join(folder, name + ".png")
+    image.file_format = "PNG"
+    image.save()
+    return image
+
+
+def hair_material(name, image):
+    m = material(name, (0.025, 0.014, 0.008), 0, 0.46)
+    nodes, links = m.node_tree.nodes, m.node_tree.links
+    tex = nodes.new("ShaderNodeTexImage")
+    tex.image = image
+    b = nodes["Principled BSDF"]
+    b.inputs["Roughness"].default_value = 0.6
+    links.new(tex.outputs["Color"], b.inputs["Base Color"])
+    links.new(tex.outputs["Alpha"], b.inputs["Alpha"])
+    b.inputs["Specular IOR Level"].default_value = 0.1
+
+
+def textured(name, verts, faces, uvs, mat):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    layer = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        poly.use_smooth = True
+        for li in poly.loop_indices:
+            layer.data[li].uv = uvs[me.loops[li].vertex_index]
+    me.materials.append(MATS[mat])
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.vertex_groups.new(name="Head").add(range(len(verts)), 1.0, "REPLACE")
+    CARDS.append(o)
+
+
+def card(points, width, column, segments=9, lift=0.2, taper=0.45):
+    """Изогнутая лента вдоль сплайна."""
+    dense = spline(points, 12)
+    pts = [dense[round(i * (len(dense) - 1) / (segments - 1))] for i in range(segments)]
+    verts, uvs, faces = [], [], []
+    for i, p in enumerate(pts):
+        s = i / (segments - 1)
+        tangent = (pts[min(i + 1, segments - 1)] - pts[max(i - 1, 0)]).normalized()
+        out = (p - HAIR_CENTER).normalized()
+        side = tangent.cross(out).normalized()
+        half = width * 0.5 * (1 - taper * s ** 2)
+        for k, f in ((-1, 0.02), (0, 0.5), (1, 0.98)):
+            verts.append(p + side * (k * half) + out * (half * lift * (1 - abs(k))))
+            uvs.append(((column + f) / 4, 0.995 - 0.99 * s))
+    for i in range(segments - 1):
+        for k in range(2):
+            a = i * 3 + k
+            faces.append((a, a + 1, a + 4, a + 3))
+    textured("card", verts, faces, uvs, "HairCards")
+
+
+def hairline(a):
+    deg = abs(math.degrees(a))
+    return lerp_table([(0, 1.838), (30, 1.836), (48, 1.826), (64, 1.800), (80, 1.797), (100, 1.789),
+                       (118, 1.716), (180, 1.680)], deg)[0]
+
+
+def wrap(a):
+    return (a + math.pi) % (2 * math.pi) - math.pi
 
 
 def hair():
-    # основа: затылок, виски и макушка
-    def lowest(a):
-        deg = abs(math.degrees(a))
-        return lerp_table([(0, 1.842), (40, 1.838), (62, 1.806), (80, 1.790), (100, 1.768), (115, 1.700),
-                           (180, 1.682)], deg)[0]
-
-    n, rows = 48, 16
-    rings = []
+    n, rows = 64, 18
+    verts, uvs, faces = [], [], []
     for r in range(rows + 1):
-        ring = []
+        for i in range(n + 1):
+            a = wrap(-math.pi + 2 * math.pi * i / n) if 0 < i < n else (-math.pi if i == 0 else math.pi)
+            z = hairline(a) - 0.004 + (1.8956 - hairline(a) + 0.004) * r / rows
+            grow = 0.0035 * clamp(r / 3 + 0.35) + 0.0016 * math.sin(a * 17 + z * 110) * clamp((rows - r) / 4)
+            verts.append(skull_point(a, z, grow))
+            uvs.append((5 * i / n, 0.995 * r / rows))
+    for r in range(rows):
         for i in range(n):
-            a = 2 * math.pi * i / n
-            a = a - 2 * math.pi if a > math.pi else a
-            z = lowest(a) + (1.8955 - lowest(a)) * r / rows
-            grow = 0.0075 * clamp(r / 3 + 0.25) + 0.0016 * math.sin(a * 23 + z * 90)
-            ring.append(skull_point(a, z, grow))
-        rings.append(ring)
-    loft("hair_cap", rings, "Hair", HEAD, caps=False)
-    ball("hair_top", V((0, 0.005, 1.897)), (0.024, 0.026, 0.008), "Hair", HEAD)
-    random.seed(11)
-    for _ in range(150):  # пряди
-        a = math.radians(random.uniform(66, 180)) * random.choice((1, -1))
-        top = random.uniform(1.80, 1.875)
-        end = max(lowest(a) - random.uniform(0.004, 0.026), top - random.uniform(0.07, 0.12))
-        sweep = math.copysign(random.uniform(0.10, 0.38), a)
-        pts = [skull_point(a, top, 0.006),
-               skull_point(a + sweep * 0.45, top + (end - top) * 0.4, 0.0165),
-               skull_point(a + sweep * 0.85, top + (end - top) * 0.75, 0.0150 + 0.004 * math.sin(a * 5)),
-               skull_point(a + sweep * 0.75, max(end, 1.664), 0.0230 + random.uniform(-0.004, 0.007))]
-        r = random.uniform(0.0048, 0.0078)
-        tube("lock", pts, [r * 0.6, r, r * 0.8, 0.0004], "Hair", HEAD, 5, 0.55, 3)
-    for s, count in ((1, 7), (-1, 6)):  # чёлка на пробор
+            a = r * (n + 1) + i
+            faces.append((a, a + 1, a + n + 2, a + n + 1))
+    textured("cap", verts, faces, uvs, "HairCap")
+    top = [skull_point(2 * math.pi * i / 64, 1.8956, 0.0035) for i in range(64)] + [V((0, 0.005, 1.9022))]
+    textured("cap_top", top, [(i, (i + 1) % 64, 64) for i in range(64)],
+             [(i / 64, 0.9) for i in range(64)] + [(0.5, 0.99)], "HairCap")
+
+    random.seed(23)
+    column = lambda: random.randrange(4)
+    # боковые и затылочные пряди: три слоя, волна и зачёс назад
+    for layer, count, base, long in ((0, 70, 0.0055, 1.0), (1, 80, 0.0105, 0.9), (2, 55, 0.0150, 0.75)):
         for i in range(count):
-            t = i / count
-            pts = [skull_point(s * math.radians(3 + 6 * t), 1.872 - 0.004 * t, 0.006),
-                   skull_point(s * math.radians(22 + 16 * t), 1.856 - 0.006 * t, 0.014),
-                   skull_point(s * math.radians(46 + 22 * t), 1.832 - 0.014 * t, 0.013),
-                   skull_point(s * math.radians(58 + 28 * t), 1.798 - 0.020 * t, 0.016)]
-            tube("fringe", pts, [0.0040, 0.0068, 0.0052, 0.0005], "Hair", HEAD, 8, 0.5, 5)
+            side = 1 if i % 2 else -1
+            a = side * math.radians(random.uniform(58, 180))
+            z0 = random.uniform(1.835, 1.892)
+            z1 = z0 - (z0 - (hairline(a) - random.uniform(0.006, 0.026))) * long * random.uniform(0.85, 1.1)
+            sweep = side * random.uniform(0.12, 0.42)
+            phase = random.uniform(-0.8, 0.8) + a * 2.2
+            wave = random.uniform(0.11, 0.22)
+            pts = []
+            for k in range(6):
+                s = k / 5
+                aa = a + sweep * s + wave * math.sin(phase + s * 7.0) * s
+                grow = base * (0.45 + 0.75 * math.sin(math.pi * min(s * 0.8 + 0.1, 1))) \
+                    + 0.0055 * math.sin(phase + s * 8.5) * s + (0.006 * s ** 3 if layer == 2 else 0)
+                pts.append(skull_point(aa, z0 + (z1 - z0) * s, max(grow, 0.003)))
+            card(pts, random.uniform(0.017, 0.027), column())
+    # волосы от пробора: надо лбом расходятся в стороны и уходят за виски
+    for side, reach in ((1, 66), (-1, 100)):
+        for i in range(46):
+            t = random.random()
+            a0 = PARTING + side * math.radians(random.uniform(0, 6))
+            z0 = 1.8385 + 0.056 * t
+            a1 = side * math.radians(random.uniform(74, 112))
+            z1 = random.uniform(1.772, 1.815) + 0.045 * t
+            lift = random.uniform(0.006, 0.017) * (1.15 if side < 0 else 0.9)
+            phase = random.uniform(0, 6.3)
+            pts = []
+            for k in range(6):
+                s = k / 5
+                aa = a0 + (a1 - a0) * s ** 0.9 + 0.09 * math.sin(phase + s * 7) * s
+                zz = z0 + (z1 - z0) * s ** 1.7 + 0.0065 * math.sin(phase + s * 9) * s
+                pts.append(skull_point(aa, min(zz, 1.8945), 0.0045 + lift * math.sin(math.pi * (0.08 + 0.78 * s))))
+            card(pts, random.uniform(0.013, 0.022), column(), 10)
+    # макушка
+    for i in range(80):
+        a = random.uniform(-math.pi, math.pi)
+        a2 = a + random.uniform(0.3, 0.9) * (1 if wrap(a - PARTING) > 0 else -1)
+        pts = [skull_point(a, 1.8945, 0.0052), skull_point((a + a2) / 2, 1.884, random.uniform(0.008, 0.015)),
+               skull_point(a2, random.uniform(1.842, 1.868), random.uniform(0.007, 0.014))]
+        card(pts, random.uniform(0.017, 0.026), column(), 7)
+    for i in range(34):  # завиток на самой макушке
+        a = 2 * math.pi * i / 34 + random.uniform(-0.1, 0.1)
+        pts = [V((random.uniform(-0.005, 0.005), 0.005 + random.uniform(-0.005, 0.005), 1.9040)),
+               skull_point(a + 0.25, 1.8915, 0.0100), skull_point(a + 0.65, random.uniform(1.862, 1.878), 0.0120)]
+        card(pts, random.uniform(0.016, 0.022), column(), 7, 0.15, 0.4)
+    # мягкий край у висков и на затылке
+    for i in range(70):
+        a = math.radians(random.uniform(62, 180)) * random.choice((1, -1))
+        z = hairline(a)
+        pts = [skull_point(a, z + 0.016, 0.0042), skull_point(a * 1.01, z + 0.002, 0.0052),
+               skull_point(a * 1.025, z - random.uniform(0.008, 0.018), random.uniform(0.004, 0.011))]
+        card(pts, random.uniform(0.007, 0.012), column(), 5, 0.1, 0.7)
+    # непослушная прядь на лоб
+    for i in range(5):
+        d = i * 0.0016
+        pts = [skull_point(PARTING - 0.12, 1.862, 0.010), skull_point(PARTING - 0.34 - d * 8, 1.852 - d, 0.017),
+               skull_point(PARTING - 0.58 - d * 10, 1.826 - d, 0.012),
+               skull_point(PARTING - 0.80 - d * 12, 1.806 - d * 1.5, 0.010)]
+        card(pts, 0.008, column(), 9, 0.3, 0.85)
+    facial_hair()
+
+
+class Strands:
+    """Копит тонкие плоские волоски, сужающиеся к кончику, в один меш на материал."""
+
+    def __init__(self):
+        self.data = {}
+
+    def add(self, points, width, mat):
+        verts, faces = self.data.setdefault(mat, ([], []))
+        pts = spline(points, 3)
+        pts = [pts[0], pts[len(pts) // 3], pts[2 * len(pts) // 3], pts[-1]]
+        first = len(verts)
+        for i, p in enumerate(pts):
+            tangent = (pts[min(i + 1, 3)] - pts[max(i - 1, 0)]).normalized()
+            out = (p - V((0, 0.012, p.z))).normalized()
+            side = tangent.cross(out).normalized()
+            half = width * 0.5 * (1.0, 0.85, 0.55, 0.06)[i]
+            verts.extend((p - side * half, p + side * half))
+        for i in range(3):
+            a = first + i * 2
+            quad = (a, a + 1, a + 3, a + 2)
+            normal = (verts[a + 1] - verts[a]).cross(verts[a + 2] - verts[a])
+            if normal.dot(verts[a] - V((0, 0.012, verts[a].z))) < 0:
+                quad = quad[::-1]
+            faces.append(quad)
+
+    def build(self):
+        for mat, (verts, faces) in self.data.items():
+            make("fuzz", verts, faces, mat, HEAD, FUZZ)
+
+
+FUZZ = []
+
+
+def on_face(x, z, off):
+    return V((x, face_y(x, z) - off, z))
+
+
+def facial_hair():
+    hairs = Strands()
+    rnd = random.uniform
+    tone = lambda: "Hair" if random.random() < 0.72 else "HairWarm"
+    for s in (1, -1):
+        # брови: у переносицы растут вверх, дальше ложатся вдоль дуги и к хвосту опускаются
+        arch = [(0.0120, 1.7843), (0.027, 1.7884), (0.044, 1.7893), (0.059, 1.7838)]
+        for i in range(450):
+            u = random.random() ** 0.95
+            x = 0.0118 + 0.047 * u + rnd(-0.0008, 0.0008)
+            thick = lerp_table([(0, 0.0027), (0.35, 0.0029), (0.75, 0.0019), (1, 0.0006)], u)[0]
+            z = lerp_table(arch, x)[0] + random.gauss(0, thick * 0.5)
+            angle = math.radians(lerp_table([(0, 78), (0.18, 45), (0.5, 20), (0.75, 0), (1, -22)], u)[0] + rnd(-13, 13))
+            length = rnd(0.0042, 0.0072) * (1 - 0.25 * u)
+            dx, dz = math.cos(angle) * length, math.sin(angle) * length
+            hairs.add([on_face(s * x, z, 0.0002), on_face(s * (x + dx * 0.5), z + dz * 0.55, rnd(0.0009, 0.0015)),
+                       on_face(s * (x + dx), z + dz * 0.9, rnd(0.0006, 0.0014))], rnd(0.00025, 0.00040), "Hair")
+        # усы: от центра в стороны, к концам собраны в подкрученный кончик
+        line = [(0.0, 0.0006, 1.7167, 0.0050, 0.0058), (0.25, 0.0145, 1.7118, 0.0056, 0.0062),
+                (0.5, 0.0295, 1.7090, 0.0042, 0.0058), (0.72, 0.0420, 1.7105, 0.0023, 0.0056),
+                (0.88, 0.0510, 1.7150, 0.0012, 0.0060), (1.0, 0.0535, 1.7215, 0.0003, 0.0066)]
+
+        def mustache(u, lift, depth):
+            x, z, thick, out = lerp_table(line, u)
+            return on_face(s * x if x < 0.049 else s * x, z + lift * thick, out + depth * thick * 0.55) \
+                if x < 0.049 else V((s * x, face_y(0.049, z) - out - depth * thick * 0.5, z + lift * thick))
+
+        for i in range(620):
+            u = random.random() ** 1.25 * 0.86
+            lift, depth = rnd(-1, 1), rnd(-0.8, 1.0)
+            span = rnd(0.13, 0.30)
+            root = mustache(u, lift * 1.15, -0.9)
+            mid = mustache(min(u + span * 0.55, 1), lift * 0.75 - 0.12, depth * math.sqrt(max(1 - lift * lift, 0.1)))
+            tip = mustache(min(u + span, 1), lift * 0.5 - rnd(0.0, 0.35), depth * 0.8)
+            hairs.add([root, mid, tip], rnd(0.00026, 0.00044), tone())
+        for i in range(55):  # навощённые кончики
+            u = rnd(0.66, 0.82)
+            lift, depth = rnd(-0.8, 0.8), rnd(-0.6, 0.6)
+            hairs.add([mustache(u, lift, depth), mustache((u + 1) / 2, lift * 0.6, depth * 0.6),
+                       mustache(1.0, lift * 0.3, 0) + V((s * rnd(-0.0012, 0.0006), 0, rnd(-0.0004, 0.0016)))],
+                      rnd(0.00024, 0.00036), "Hair")
+        # бакенбарды: густые у уха, редеют к щеке и книзу
+        for i in range(1150):
+            z = rnd(1.724, 1.826)
+            front = lerp_table([(1.724, 70), (1.745, 64), (1.775, 68), (1.826, 72)], z)[0]
+            a = rnd(front, 86)
+            if (a < front + 3 or z < 1.730) and random.random() < 0.55:
+                continue
+            length = rnd(0.0055, 0.0115)
+            drift = rnd(-3.5, 1.0)
+            hairs.add([skull_point(s * math.radians(a), z, 0.0002),
+                       skull_point(s * math.radians(a + drift * 0.5), z - length * 0.55, rnd(0.0011, 0.0024)),
+                       skull_point(s * math.radians(a + drift), max(z - length, 1.712), rnd(0.0008, 0.0026))],
+                      rnd(0.00034, 0.00056), tone())
+    # эспаньолка клином и пятнышко под губой
+    for i in range(640):
+        z = rnd(1.6655, 1.6895)
+        half = lerp_table([(1.6655, 0.0045), (1.675, 0.0085), (1.683, 0.0075), (1.6895, 0.0040)], z)[0]
+        x = clamp(random.gauss(0, half * 0.55), -half, half)
+        length = rnd(0.0050, 0.0105) * (1 - 0.3 * abs(x) / half)
+        end = max(z - length, 1.6590)
+        hairs.add([on_face(x, z, 0.0002), on_face(x * 0.93, (z + end) / 2, rnd(0.0012, 0.0032)),
+                   on_face(x * 0.80, end, rnd(0.0008, 0.0030))], rnd(0.00026, 0.00042), tone())
+    # лёгкая щетина на подбородке, челюсти и над губой
+    placed = 0
+    while placed < 1100:
+        x, z = rnd(-0.050, 0.050), rnd(1.664, 1.723)
+        lips = abs(x) < 0.025 and 1.689 < z < 1.707
+        upper = abs(x) < 0.034 and 1.707 <= z < 1.723 - abs(x) * 0.2
+        jaw = z < 1.689 + max(abs(x) - 0.028, 0) * 0.7
+        if lips or not (upper or jaw) or abs(x) > lerp_table(SKULL, z)[0] * 0.9:
+            continue
+        placed += 1
+        hairs.add([on_face(x, z, 0.0001), on_face(x * 1.01, z - 0.0007, 0.0006), on_face(x * 1.02, z - 0.0013, 0.0007)],
+                  0.00020, "Stubble")
+    hairs.build()
+
+
+def hair_object():
+    o = join("Hair", CARDS)
+    # нормали наружу от головы: свет ложится на причёску цельно, а не по отдельным лентам
+    for p in o.data.polygons:
+        p.use_smooth = True
+    o.data.normals_split_custom_set_from_vertices(
+        [((v.co - HAIR_CENTER).normalized() + V((0, 0, 0.05))).normalized() for v in o.data.vertices])
+    return o
 
 
 def hat():
@@ -629,10 +1309,10 @@ def skeleton():
     bone("Neck", (0, 0.008, 1.585), (0, 0.008, 1.675), "UpperChest")
     bone("Head", (0, 0.008, 1.675), (0, 0.008, 1.89), "Neck")
     for s, n in ((1, "Left"), (-1, "Right")):
-        bone(n + "Shoulder", (s * 0.035, 0, 1.49), (s * 0.18, 0, 1.50), "UpperChest")
-        bone(n + "UpperArm", (s * 0.18, 0, 1.50), (s * 0.47, 0.008, 1.50), n + "Shoulder")
-        bone(n + "LowerArm", (s * 0.47, 0.008, 1.50), (s * 0.737, 0, 1.50), n + "UpperArm")
-        bone(n + "Hand", (s * 0.737, 0, 1.50), (s * 0.83, 0, 1.50), n + "LowerArm")
+        bone(n + "Shoulder", (s * 0.030, 0, 1.485), (s * 0.160, 0, 1.488), "UpperChest")
+        bone(n + "UpperArm", (s * 0.160, 0, 1.488), (s * 0.455, 0.008, 1.50), n + "Shoulder")
+        bone(n + "LowerArm", (s * 0.455, 0.008, 1.50), (s * 0.722, 0, 1.50), n + "UpperArm")
+        bone(n + "Hand", (s * 0.722, 0, 1.50), (s * 0.815, 0, 1.50), n + "LowerArm")
         bone(n + "UpperLeg", (s * 0.085, 0, 0.96), (s * 0.093, -0.008, 0.53), "Hips")
         bone(n + "LowerLeg", (s * 0.093, -0.008, 0.53), (s * 0.096, 0.008, 0.095), n + "UpperLeg")
         bone(n + "Foot", (s * 0.096, 0.008, 0.095), (s * 0.097, -0.095, 0.03), n + "LowerLeg")
@@ -642,6 +1322,10 @@ def skeleton():
 
 
 def join(name, objects):
+    if any(o.data.uv_layers for o in objects):
+        for o in objects:
+            if not o.data.uv_layers:
+                o.data.uv_layers.new(name="UVMap")
     bpy.ops.object.select_all(action="DESELECT")
     for o in objects:
         o.select_set(True)
@@ -673,23 +1357,33 @@ def cane():
     return o
 
 
-def build():
+def build(folder):
     materials()
+    eye_material(eye_texture(folder))
+    lip_material(lip_texture(folder))
+    hair_material("HairCards", hair_texture(folder, "Reginald_HairStrands", 1024, 1024, 4, 105, False))
+    hair_material("HairCap", hair_texture(folder, "Reginald_HairBase", 512, 512, 1, 620, True))
     torso()
     pelvis()
     tails()
     legs()
     arms()
+    coat()
     head()
+    face_skin()
     hair()
     neckwear()
     hat()
     rig = skeleton()
     body = join("Body", PARTS)
     top_hat = join("TopHat", HAT)
+    locks = hair_object()
+    skin(locks, rig)
+    fuzz = join("FacialHair", FUZZ)
+    skin(fuzz, rig)
     skin(body, rig)
     skin(top_hat, rig)
-    return rig, body, top_hat, cane()
+    return rig, body, locks, fuzz, top_hat, cane()
 
 
 # ---------- экспорт ----------
@@ -701,13 +1395,21 @@ def export(path, objects, matrix=TO_UNITY):
     for o in objects:
         o.data.transform(matrix)
     bpy.context.view_layer.update()
+    # картинки в FBX не кладём: экспортёр пишет в него полный путь на диске.
+    # В Unity текстуры и материалы лежат отдельно и назначены в настройках импорта.
+    saved = [(node, node.image) for m in bpy.data.materials if m.node_tree
+             for node in m.node_tree.nodes if node.type == "TEX_IMAGE"]
+    for node, _ in saved:
+        node.image = None
     bpy.ops.object.select_all(action="DESELECT")
     for o in objects:
         o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"ARMATURE", "MESH"},
                              apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
                              use_space_transform=False, mesh_smooth_type="FACE", add_leaf_bones=False,
-                             use_armature_deform_only=True, bake_anim=False)
+                             use_armature_deform_only=True, bake_anim=False, path_mode="STRIP")
+    for node, image in saved:
+        node.image = image
     for o in objects:
         o.data.transform(matrix.inverted())
     bpy.context.view_layer.update()
@@ -738,7 +1440,8 @@ def previews(folder, rig, stick):
     for pos, energy, color, size in (((-1.6, -1.9, 2.8), 85, (1.0, 0.92, 0.82), 1.2),
                                      ((2.0, -1.2, 1.4), 30, (0.78, 0.85, 1.0), 1.5),
                                      ((1.0, 1.8, 2.5), 90, (1.0, 0.78, 0.55), 0.8),
-                                     ((-1.8, 1.2, 1.6), 40, (0.65, 0.75, 1.0), 1.0)):
+                                     ((-1.8, 1.2, 1.6), 40, (0.65, 0.75, 1.0), 1.0),
+                                     ((0.2, -2.2, 1.75), 18, (1.0, 0.94, 0.88), 1.2)):
         light = bpy.data.lights.new("l", "AREA")
         light.energy, light.color, light.size = energy, color, size
         o = bpy.data.objects.new("l", light)
@@ -749,7 +1452,8 @@ def previews(folder, rig, stick):
     scene.collection.objects.link(camera)
     scene.camera = camera
     scene.render.engine = "CYCLES"
-    scene.cycles.samples = 48
+    scene.cycles.samples = 64
+    scene.cycles.transparent_max_bounces = 96
     scene.cycles.use_denoising = True
 
     def shot(name, direction, target, scale, size):
@@ -762,9 +1466,23 @@ def previews(folder, rig, stick):
     stick.hide_render = True
     shot("tpose", (0, -1, 0), V((0, 0, 1.04)), 2.2, (1000, 1000))
     shot("face", (-0.35, -1, 0.02), V((0, 0, 1.79)), 0.55, (900, 900))
+    shot("face_front", (0, -1, 0.0), V((0, 0, 1.76)), 0.34, (900, 900))
+    shot("eyes", (-0.12, -1, 0.0), V((0, -0.05, 1.768)), 0.125, (1200, 600))
+    shot("eye_side", (-0.75, -1, 0.05), V((-0.03, -0.06, 1.766)), 0.075, (800, 600))
+    shot("nose", (-0.55, -1, -0.28), V((0, -0.09, 1.742)), 0.11, (900, 800))
+    shot("profile", (-1, -0.02, 0.0), V((0, -0.03, 1.745)), 0.20, (900, 900))
+    shot("lips", (-0.28, -1, -0.05), V((0, -0.08, 1.703)), 0.095, (1000, 700))
+    hat_object = bpy.data.objects["TopHat"]
+    hat_object.hide_render = True
+    shot("hair_front", (-0.3, -1, 0.15), V((0, 0, 1.78)), 0.36, (900, 900))
+    shot("hair_side", (-1, -0.12, 0.08), V((0, 0, 1.78)), 0.36, (900, 900))
+    shot("ear", (1, -0.28, 0.04), V((0.07, 0.018, 1.756)), 0.095, (800, 800))
+    shot("hair_back", (0.45, 1, 0.2), V((0, 0, 1.78)), 0.36, (900, 900))
+    hat_object.hide_render = False
     # поза с листа: руки вниз, в правой трость
     for s, n in ((1, "Left"), (-1, "Right")):
-        turn(rig, n + "UpperArm", "Y", s * 77)
+        turn(rig, n + "Shoulder", "Y", s * 5)
+        turn(rig, n + "UpperArm", "Y", s * 73)
         turn(rig, n + "LowerArm", "Y", -s * 2)
     turn(rig, "RightLowerArm", "X", -18)
     stick.hide_render = False
@@ -796,10 +1514,10 @@ def main():
     fbx = os.path.abspath(args[0])
     os.makedirs(fbx, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    rig, body, top_hat, stick = build()
-    export(os.path.join(fbx, "Reginald.fbx"), [rig, body, top_hat])
+    rig, body, locks, fuzz, top_hat, stick = build(fbx)
+    export(os.path.join(fbx, "Reginald.fbx"), [rig, body, locks, fuzz, top_hat])
     export(os.path.join(fbx, "Reginald_Cane.fbx"), [stick])
-    for o in (body, top_hat, stick):
+    for o in (body, locks, fuzz, top_hat, stick):
         o.data.calc_loop_triangles()
         print("TRIANGLES", o.name, len(o.data.loop_triangles))
     loose = sum(1 for v in body.data.vertices if not v.groups)

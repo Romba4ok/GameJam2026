@@ -3,7 +3,42 @@ guid: d322c49b992429c4d9eaefee4c3455b4
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Reginald_Eye
+    second: {fileID: 2100000, guid: 03dd2d72e3ed2eb41a35e98ee3c04f58, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Reginald_Hair
+    second: {fileID: 2100000, guid: 92c4634955befec49901c8302fcbf92b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Reginald_HairCap
+    second: {fileID: 2100000, guid: ed6cd57b518d650409973724e0f641c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Reginald_HairCards
+    second: {fileID: 2100000, guid: fffca45927642c24b961972c730a3a2f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Reginald_HairWarm
+    second: {fileID: 2100000, guid: 4d04c6a21e17f5e46890636602d254b4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Reginald_LipSkin
+    second: {fileID: 2100000, guid: 8b2ed6271f5ca9a43aefa2c527397491, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Reginald_Stubble
+    second: {fileID: 2100000, guid: 3c3ff9ee0e2978f4797965a07e4613e2, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
