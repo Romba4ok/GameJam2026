@@ -1,0 +1,258 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Постоянная сцена: персонаж, системы, переходы. Локации подгружаются поверх.
+public class Main : MonoBehaviour
+{
+    public const float Reach = 3f;
+    public static Main I;
+    // Задаёт разработчик №1 (или тестовая сцена Sandbox).
+    public static Func<GameObject> PlayerFactory;
+    public static Func<string, string, Vector3, GameObject> EnemyFactory; // type, id, position
+
+    public readonly GameState State = new GameState();
+    public GameUI UI;
+    public Sounds Sounds;
+    public GameObject PlayerObject;
+    public IPlayer Player => State.Player;
+    public bool Playing, Busy;
+    public Interactable Focus;
+    public string LoadedLocation = "";
+    public Transform SpawnPoint;
+    public float TimeStopUntil;
+    public bool TimeStopped => Time.time < TimeStopUntil;
+
+    readonly HashSet<string> spawned = new HashSet<string>();
+    readonly List<GameObject> enemies = new List<GameObject>();
+    FlagSwitch[] switches = new FlagSwitch[0];
+    EnemySpawn[] spawns = new EnemySpawn[0];
+    RestorableBridge[] bridges = new RestorableBridge[0];
+    ParticleSystem[] particles = new ParticleSystem[0];
+    bool dirty;
+
+    void Awake()
+    {
+        I = this;
+        UI = GetComponent<GameUI>();
+        Sounds = GetComponent<Sounds>();
+        State.Changed += OnChanged;
+        State.Notice += OnNotice;
+        GameEvents.MemoryCollected += State.CollectMemory;
+        GameEvents.EnemyDefeated += State.EnemyDefeated;
+        GameEvents.BossDefeated += OnBossDefeated;
+        GameEvents.PlayerDied += OnPlayerDied;
+        GameEvents.AbilityUsed += OnAbilityUsed;
+    }
+
+    void OnDestroy()
+    {
+        GameEvents.MemoryCollected -= State.CollectMemory;
+        GameEvents.EnemyDefeated -= State.EnemyDefeated;
+        GameEvents.BossDefeated -= OnBossDefeated;
+        GameEvents.PlayerDied -= OnPlayerDied;
+        GameEvents.AbilityUsed -= OnAbilityUsed;
+    }
+
+    IEnumerator Start()
+    {
+        if (PlayerFactory == null)
+        {
+            Debug.LogError("Нет персонажа: задайте Main.PlayerFactory или запускайте сцену Sandbox.");
+            yield break;
+        }
+        PlayerObject = PlayerFactory();
+        State.Player = PlayerObject.GetComponent<IPlayer>();
+        yield return Load("London");
+        UI.Open("menu");
+    }
+
+    public void NewGame(bool looped = false)
+    {
+        Playing = false;
+        State.Reset();
+        SaveSystem.Erase();
+        if (looped) State.SetFlag("looped");
+        Playing = true;
+        StartCoroutine(Enter("Office", true, UI.Prologue));
+    }
+
+    public bool Continue()
+    {
+        var data = SaveSystem.Read();
+        if (data == null) return false;
+        State.FromData(data);
+        Playing = true;
+        StartCoroutine(Enter(State.Location, true, null));
+        return true;
+    }
+
+    public void ToMenu()
+    {
+        Save();
+        Playing = false;
+        UI.Open("menu");
+    }
+
+    public void Save()
+    {
+        if (!Playing || State.Dead) return;
+        SaveSystem.Write(State.ToData());
+        dirty = false;
+    }
+
+    public void Travel(string location)
+    {
+        if (!Busy) StartCoroutine(Enter(location, false, null));
+    }
+
+    IEnumerator Enter(string location, bool restore, Action then)
+    {
+        UI.Close();
+        yield return Load(location);
+        Player.SpawnAt(SpawnPoint.position, SpawnPoint.rotation, restore);
+        State.Location = location;
+        if (location == "Asylum") State.SetFlag("asylum_reached");
+        if (location == "Cathedral") State.SetFlag("cathedral_entered");
+        dirty = true;
+        then?.Invoke();
+        if (location == "Cathedral" && !State.Has("boss_defeated")) UI.FirstArthur();
+    }
+
+    IEnumerator Load(string location)
+    {
+        Busy = true;
+        Focus = null;
+        TimeStopUntil = 0;
+        foreach (var enemy in enemies)
+            if (enemy) Destroy(enemy);
+        enemies.Clear();
+        spawned.Clear();
+        switches = new FlagSwitch[0];
+        spawns = new EnemySpawn[0];
+        bridges = new RestorableBridge[0];
+        particles = new ParticleSystem[0];
+        if (LoadedLocation != "") yield return SceneManager.UnloadSceneAsync(LoadedLocation);
+        yield return SceneManager.LoadSceneAsync(location, LoadSceneMode.Additive);
+        var scene = SceneManager.GetSceneByName(location);
+        SceneManager.SetActiveScene(scene);
+        LoadedLocation = location;
+        var roots = scene.GetRootGameObjects();
+        T[] Find<T>() where T : Component => roots.SelectMany(r => r.GetComponentsInChildren<T>(true)).ToArray();
+        switches = Find<FlagSwitch>();
+        spawns = Find<EnemySpawn>();
+        bridges = Find<RestorableBridge>();
+        particles = Find<ParticleSystem>();
+        SpawnPoint = roots.First(r => r.name == "SpawnPoint").transform;
+        Player.SpawnAt(SpawnPoint.position, SpawnPoint.rotation, false);
+        Physics.SyncTransforms();
+        Busy = false;
+        RefreshWorld();
+    }
+
+    public void RefreshWorld()
+    {
+        if (Busy) return;
+        foreach (var s in switches) s.Apply(State);
+        foreach (var b in bridges) b.Apply(State.Restored.Contains(b.objectId));
+        foreach (var s in spawns)
+        {
+            if (!Playing || EnemyFactory == null || !s.gameObject.activeInHierarchy || spawned.Contains(s.id)) continue;
+            if (State.Claimed.Contains(s.id) || (s.type == "doppelganger" && State.Has("boss_defeated"))) continue;
+            spawned.Add(s.id);
+            enemies.Add(EnemyFactory(s.type, s.id, s.transform.position));
+        }
+    }
+
+    void OnChanged()
+    {
+        dirty = true;
+        RefreshWorld();
+    }
+
+    void OnNotice(string message)
+    {
+        UI.Notify(message);
+        Sounds.Click();
+    }
+
+    void OnBossDefeated(string id)
+    {
+        State.BossDefeated(id);
+        UI.Notify("Механизм открыт. Сделайте выбор.");
+    }
+
+    void OnAbilityUsed(string id)
+    {
+        // shortcut: длительность остановки считает мир, заменить сигналом разработчика №1.
+        if (id != "unlock_stop") return;
+        var bonus = State.Progression.Upgrades.Count(u => u.StartsWith("stop_duration"));
+        TimeStopUntil = Time.time + 5f + 2f * bonus;
+    }
+
+    void OnPlayerDied()
+    {
+        if (!Playing) return;
+        var lost = State.Inherit();
+        if (lost >= 0) StartCoroutine(Reborn(lost));
+    }
+
+    IEnumerator Reborn(int lost)
+    {
+        Player.SetControlsEnabled(false);
+        UI.Death(lost);
+        yield return new WaitForSecondsRealtime(3.5f);
+        yield return Load(State.Location);
+        State.Respawn(SpawnPoint.position, SpawnPoint.rotation);
+        UI.Close();
+        dirty = true;
+    }
+
+    void Update()
+    {
+        foreach (var p in particles)
+        {
+            if (!p) continue;
+            if (TimeStopped && !p.isPaused) p.Pause();
+            else if (!TimeStopped && p.isPaused) p.Play();
+        }
+        Focus = null;
+        if (!Playing || Busy || UI.Blocking || State.Dead) return;
+        if (PlayerObject.transform.position.y < -6f) Player.SpawnAt(SpawnPoint.position, SpawnPoint.rotation, false);
+        Focus = FindFocus();
+        if (Focus == null) return;
+        if (Input.GetKeyDown(Focus.kind == Interactable.Kind.Echo ? KeyCode.T : KeyCode.E)) Focus.Interact(PlayerObject);
+    }
+
+    void LateUpdate()
+    {
+        if (dirty && !Busy) Save();
+    }
+
+    // Ближайший объект в пределах досягаемости, не скрытый стеной.
+    public Interactable FindFocus()
+    {
+        var eye = PlayerObject.transform.position + Vector3.up * 1.3f;
+        Interactable best = null;
+        var bestDistance = Reach;
+        foreach (var it in Interactable.All)
+        {
+            var near = it.Body ? it.Body.bounds.ClosestPoint(eye) : it.Point;
+            var distance = Vector3.Distance(eye, near);
+            if (distance >= bestDistance || !CanSee(eye, it)) continue;
+            best = it;
+            bestDistance = distance;
+        }
+        return best;
+    }
+
+    bool CanSee(Vector3 eye, Interactable it)
+    {
+        var line = it.Point - eye;
+        return Physics.RaycastAll(eye, line.normalized, line.magnitude, ~0, QueryTriggerInteraction.Ignore)
+            .All(h => h.transform.IsChildOf(PlayerObject.transform) || h.transform.IsChildOf(it.transform));
+    }
+}

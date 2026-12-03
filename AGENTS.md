@@ -36,19 +36,22 @@
 - Затронута чужая работа: остановись, пусть участник договорится с автором.
 - Не уверен, что действие обратимо: сначала спроси участника.
 
-## Игра и Godot
-- Тема джема Dungeon, 3D на Godot 4.x, GDScript. Что известно о джеме: `docs/jam.md`.
-- Версия Godot у всех одна, предложена **4.7.2**. Проект в корне репозитория.
-- Выполни `git lfs install`, затем `git lfs pull`: без этого модели и текстуры не скачаются.
-- Файлы `.uid` и `.import` коммить вместе с ассетами.
-- Тесты разработчика №2: `godot --headless --path . --script res://tests/story/run_tests.gd`
+## Игра и Unity
+- «The Thirteenth Hour», тема Dungeon, 3D на Unity, C#. Что известно о джеме: `docs/jam.md`.
+- Версия Unity у всех одна: **6000.0.62f1** (Unity 6 LTS). Проект в папке `Game/` (URP). Другой версией не открывать.
+- Выполни `git lfs install`, затем `git lfs pull`. Файлы `.meta` всегда коммить вместе с ассетами.
+- Запуск в редакторе: открыть сцену `Assets/Tests/Story/Sandbox.unity` и нажать Play. F10 открывает меню тестировщика.
+- Тесты: меню `Thirteenth Hour/Запустить тесты` или `Unity.exe -batchmode -quit -projectPath Game -executeMethod StoryTests.Run -logFile tests.log`
+- Сборка: меню `Thirteenth Hour/Собрать тестовую версию для Windows` (или `-executeMethod BuildTools.BuildWindows`), результат в `build/Windows/`.
+- Автопрохождение собранной игры: `TheThirteenthHour.exe -selftest <папка для снимков> -logFile play.log`, код выхода 0 = пройдено.
+- Сцены локаций строит `Assets/World/Editor/SceneBuilder.cs`. Меню «Пересобрать сцены» **перезаписывает** их: ручные правки сцен пропадут.
 
 ## Ветки и владение
 Это важнее общего порядка выше: рабочие ветки вливаются в `develop`, в `main` идёт только финальная версия.
-- Разработчик №1: персонаж, камера, бой, временной движок, монстры, босс. Папки `gameplay/`, `assets/gameplay/`, `shared/`, `tests/gameplay/`, `tests/integration/`, `tools/`, файл `project.godot`.
-- Разработчик №2, ветка `feature/story-world`: мир, сюжет, расследование, интерфейсы, прокачка, концовки. Папки `world/`, `story/`, `systems/`, `ui/`, `assets/world/`, `tests/story/`.
+- Разработчик №1: персонаж, камера, бой, временной движок, монстры, босс. Папки `Game/Assets/Gameplay/`, `Game/Assets/Shared/`, `Game/Assets/Tests/Gameplay/`, `Game/ProjectSettings/`, `tools/`.
+- Разработчик №2, ветка `feature/story-world`: `Game/Assets/World/`, `Story/`, `Systems/`, `UI/`, `Tests/Story/`.
 - Тестировщик №1: бои и механики. Тестировщик №2: прохождение, сюжет, баланс, удобство.
-- Чужие папки без согласования не редактировать. Контракт интеграции: `shared/INTEGRATION.md`.
+- Чужие папки без согласования не редактировать. Интеграция: `Game/Assets/Story/INTEGRATION_NOTES.md`.
 
 ## Пока неизвестно
 - Полного положения джема нет. Сроки и ограничения не выдумывай. Если участник не знает, начался ли джем, предупреди: на многих джемах заготовки до старта запрещены.
