@@ -9,8 +9,9 @@ public class Sounds : MonoBehaviour
 {
     const int Rate = 22050;
     static Sounds instance;
-    AudioSource rain, drone, tick, effects, wind, music;
-    AudioClip bell, click;
+    AudioSource rain, drone, tick, effects, wind, music, city;
+    AudioClip bell, click, thunder, hover, press, windup;
+    float nextThunder = 9f, nextToll = 22f;
     AudioClip[] clips;
     readonly System.Collections.Generic.Dictionary<string, AudioClip> ambient = new System.Collections.Generic.Dictionary<string, AudioClip>();
     Vector3 lastStep;
@@ -19,6 +20,8 @@ public class Sounds : MonoBehaviour
     public float Master { get => Get("vol_master", 0.8f); set => Set("vol_master", value); }
     public float Music { get => Get("vol_music", 0.5f); set => Set("vol_music", value); }
     public float Effects { get => Get("vol_effects", 0.8f); set => Set("vol_effects", value); }
+    public float Ambience { get => Get("vol_ambience", 0.8f); set => Set("vol_ambience", value); }
+    public float Hurry { get; set; } // 0..1: меню разгоняет часы перед переходом в игру
 
     static float Get(string key, float fallback) => PlayerPrefs.GetFloat(key, fallback);
     static void Set(string key, float value) => PlayerPrefs.SetFloat(key, value);
@@ -59,6 +62,21 @@ public class Sounds : MonoBehaviour
             var since = t % 1f;
             return pad + (note > 0 ? (Wave(note, t) + Wave(note * 2.01f, t) * 0.3f) * Mathf.Exp(-4.5f * since) * Mathf.Min(1f, since * 200f) * 0.05f : 0f);
         }));
+        // Меню: дальний гул ночного города с редким цокотом копыт, гром и механические звуки кнопок.
+        var murmur = 0f;
+        city = Loop(Make("city", 8f, t =>
+        {
+            murmur = murmur * 0.996f + Noise() * 0.004f;
+            var hoof = t > 2f && t < 5.5f && t % 0.62f % 0.17f < 0.012f && t % 0.62f < 0.2f;
+            return murmur * 1.4f + (hoof ? Noise() * 0.07f * Mathf.Sin(Mathf.PI * (t - 2f) / 3.5f) : 0f);
+        }));
+        city.volume = 0;
+        var rumble = 0f;
+        thunder = Make("thunder", 5f, t => (rumble = rumble * 0.985f + Noise() * 0.015f) * 5f * Mathf.Min(1f, t * 3f) * Mathf.Exp(-0.8f * t) * (1f + 0.6f * Wave(2.1f, t)));
+        hover = Make("hover", 0.07f, t => (Noise() * 0.5f + Wave(2300, t)) * Mathf.Exp(-110f * t) * 0.16f);
+        press = Make("press", 0.22f, t => (Noise() * 0.6f + Wave(240, t) + Wave(1250, t) * 0.4f) * (Mathf.Exp(-45f * t) + (t > 0.09f ? 0.6f * Mathf.Exp(-60f * (t - 0.09f)) : 0f)) * 0.22f);
+        windup = Make("windup", 1.2f, t => (t * (6f + 14f * t) % 1f < 0.09f ? Noise() * 0.6f + Wave(1700, t) * 0.4f : 0f) * (0.25f + 0.6f * t / 1.2f) * 0.3f);
+
         var drop = 0f;
         ambient["clock"] = Make("a-clock", 2f, t => t % 1f < 0.025f ? Wave(t < 1f ? 1500 : 1100, t) * (1f - t % 1f / 0.025f) * 0.5f : 0f);
         ambient["rain"] = Make("a-rain", 3f, t => (drop = random.NextDouble() < 0.002 ? 1f : drop * 0.965f) * Noise() * 0.5f + Noise() * 0.05f);
@@ -112,19 +130,53 @@ public class Sounds : MonoBehaviour
         var main = Main.I;
         var stopped = TimeController.Stopped;
         AudioListener.volume = Master;
+        if (!main.Playing)
+        {
+            MenuMix();
+            return;
+        }
+        city.volume = 0;
         var place = main.LoadedLocation;
         var outdoors = place == "London";
         var muffle = stopped ? 0.08f : 1f;
-        rain.volume = (outdoors ? 0.6f : place == "Office" ? 0.2f : 0.08f) * Effects * muffle;
-        wind.volume = (outdoors ? 0.5f : place == "Cathedral" ? 0.35f : 0.14f) * Effects * muffle;
+        rain.volume = (outdoors ? 0.6f : place == "Office" ? 0.2f : 0.08f) * Ambience * muffle;
+        wind.volume = (outdoors ? 0.5f : place == "Cathedral" ? 0.35f : 0.14f) * Ambience * muffle;
         music.volume = Music * (stopped ? 0.15f : 0.9f);
         music.pitch = WorldClock.Rewinding ? -1.6f : TimeController.Slowed ? 0.6f : place == "Cathedral" ? 0.89f : 1f;
         drone.volume = Music * 0.5f * (stopped ? 0.2f : 1f);
         Creaks(place);
         drone.pitch = main.LoadedLocation == "Cathedral" ? 1.35f : TimeController.Slowed ? 0.7f : 1f;
-        tick.volume = Effects * (stopped ? 0f : 0.5f);
+        tick.volume = Ambience * (stopped ? 0f : 0.5f);
         tick.pitch = TimeController.Slowed ? 0.5f : 1f;
     }
+
+    // Главное меню: дождь, ветер, город, тиканье, редкие гром и колокол.
+    void MenuMix()
+    {
+        rain.volume = 0.55f * Ambience;
+        wind.volume = 0.3f * Ambience;
+        city.volume = 0.55f * Ambience;
+        tick.volume = Ambience * (0.32f + 0.68f * Hurry);
+        tick.pitch = 1f + Hurry * 1.6f;
+        music.volume = Music * 0.75f;
+        music.pitch = 1f;
+        drone.volume = Music * 0.45f;
+        drone.pitch = 1f;
+        if (Time.unscaledTime > nextThunder)
+        {
+            nextThunder = Time.unscaledTime + UnityEngine.Random.Range(18f, 40f);
+            effects.PlayOneShot(thunder, Ambience * UnityEngine.Random.Range(0.35f, 0.7f));
+        }
+        if (Time.unscaledTime > nextToll)
+        {
+            nextToll = Time.unscaledTime + UnityEngine.Random.Range(40f, 75f);
+            effects.PlayOneShot(bell, Ambience * 0.3f);
+        }
+    }
+
+    public void Hover() => effects.PlayOneShot(hover, Effects * 0.7f);
+    public void Press() => effects.PlayOneShot(press, Effects);
+    public void Windup() => effects.PlayOneShot(windup, Effects);
 
     // Скрип половиц под ногами там, где пол деревянный.
     void Creaks(string place)

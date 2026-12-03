@@ -26,7 +26,7 @@ public class Emitter : MonoBehaviour
     void Update()
     {
         if (!source) return;
-        source.volume = TimeController.Stopped ? 0f : volume * Main.I.Sounds.Effects;
+        source.volume = TimeController.Stopped || !Main.I.Playing ? 0f : volume * Main.I.Sounds.Ambience;
         source.pitch = WorldClock.Rewinding ? -1.8f : TimeController.Slowed ? 0.55f : 1f;
     }
 }

@@ -50,6 +50,13 @@
 
 Материалы и профили пересоздаются при каждой пересборке сцен: ручные правки в `World/Materials/` пропадут, меняйте `SceneBuilder.Look.cs`.
 
+## Главное меню
+- Разметка в пикселях макета 1672x941: `UI/MainMenu/MenuLayout.cs`. Экран меню: `GameUI.Menu.cs`; настройки, управление и диалоги: `GameUI.Options.cs`.
+- Картинки не правятся руками: положи новые `image/menu.png` и `image/settings.png` и запусти `python -E tools/menu/prepare.py`. Координаты в скрипте привязаны к текущим макетам.
+- Живой фон (дождь, туман, фонари, шестерня, стрелки Биг-Бена): `UI/MainMenu/Resources/Menu/MenuScene.shader`; позиции фонарей в `GameUI.Menu.cs`.
+- Настройки игрока: `Systems/Settings/GameSettings.cs`, громкость в `Sounds`.
+- Новое действие в `Controls.Map` добавь и в `MenuLayout.Controls`, иначе упадёт тест.
+
 ## Модели
 Файлы лежат в `Assets/Art/` (их ведёт monami66, не перемещать). Подключение:
 1. поле в `Gameplay/Components/GameplayConfig.cs` и строка `Link(...)` в `SceneBuilder.GameplayAssets`;

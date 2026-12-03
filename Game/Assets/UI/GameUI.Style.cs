@@ -6,7 +6,7 @@ public partial class GameUI
 {
     static readonly Color Blood = Hex("A3303C"), Violet = Hex("A98BE0");
     static readonly Dictionary<string, Texture2D> sprites = new Dictionary<string, Texture2D>();
-    GUIStyle heading, tiny, tinyRight, micro, microCentre, number, huge, keyStyle, panelStyle, windowStyle, sliderStyle, thumbStyle;
+    GUIStyle heading, tiny, tinyRight, micro, microCentre, number, huge, keyStyle, panelStyle, windowStyle;
 
     static Texture2D Image(string name)
     {
@@ -98,8 +98,6 @@ public partial class GameUI
         keyStyle.normal.textColor = Hex("241A0E");
         panelStyle = Sliced(new GUIStyle(), "panel", "panel", 16);
         windowStyle = Sliced(new GUIStyle(), "window", "window", 18);
-        sliderStyle = Sliced(new GUIStyle { stretchWidth = true, fixedHeight = 12, margin = new RectOffset(6, 6, 4, 12) }, "button_off", "button_off", 5);
-        thumbStyle = Sliced(new GUIStyle { fixedWidth = 18, fixedHeight = 22 }, "key", "button_hover", 7);
     }
 
     static void Fill(Rect rect, Color color)
@@ -137,11 +135,6 @@ public partial class GameUI
     }
 
     bool Button(string text) => GUILayout.Button(text, button);
-
-    void Slider(ref float value)
-    {
-        value = GUILayout.HorizontalSlider(value, 0, 1, sliderStyle, thumbStyle);
-    }
 
     void DrawNotices()
     {

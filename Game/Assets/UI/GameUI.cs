@@ -39,6 +39,8 @@ public partial class GameUI : MonoBehaviour
         inspect = "";
         boardMessage = "";
         selected.Clear();
+        if (panel == "menu") MenuOpened();
+        else OptionsOpened(panel);
     }
 
     public void Close() => Panel = "";
@@ -162,7 +164,10 @@ public partial class GameUI : MonoBehaviour
     {
         if (M.PlayerObject == null) return;
         UpdateDebug();
-        if (!M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
+        // Экраны настроек сами обрабатывают Esc: иначе то же нажатие тут же закрыло бы паузу.
+        var options = OptionsOpen;
+        UpdateMenu();
+        if (options || OptionsOpen || Departing || !M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
         if (Controls.Down("pause"))
         {
             if (Panel == "") Open("pause");
@@ -202,14 +207,17 @@ public partial class GameUI : MonoBehaviour
         var scale = Screen.height / 720f;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
+        var before = GUI.color;
+        GUI.color = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, GameSettings.EffectIntensity));
         Overlays();
+        GUI.color = before;
         if (M.Playing && Panel != "death" && Panel != "ending") Hud();
+        var scaled = GUI.matrix;
+        DrawMenuLayer();
+        GUI.matrix = scaled;
 
         switch (Panel)
         {
-            case "menu": Menu(); break;
-            case "settings": Settings(); break;
-            case "controls": ControlsPanel(); break;
             case "pause": Pause(); break;
             case "modal": Modal(); break;
             case "inventory": InventoryPanel(); break;
@@ -223,34 +231,8 @@ public partial class GameUI : MonoBehaviour
             case "debug": DebugPanel(); break;
         }
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
-        if (Panel != "board" && Panel != "inventory" && Panel != "journal" && Panel != "upgrades" && Panel != "debug") DrawNotices();
-    }
-
-    // Главное меню: название и кнопки в левой трети, справа видна ночная улица.
-    void Menu()
-    {
-        Fill(new Rect(0, 0, width, 720), new Color(0.02f, 0.025f, 0.04f, 0.28f));
-        Dial(new Vector2(width - 210, 210), 250, Time.unscaledTime * 6f, 0.32f);
-        Spoke(new Vector2(width - 210, 210), Time.unscaledTime * 72f, 8, 108, 3, Alpha(Gold, 0.3f));
-        Frame(new Rect(52, 58, 420, 604), Navy);
-        GUI.Label(new Rect(52, 92, 420, 56), "ТРИНАДЦАТЫЙ", title);
-        GUI.Label(new Rect(52, 134, 420, 56), "ЧАС", title);
-        Sprite("rule", new Rect(92, 196, 340, 12), Color.white);
-        Text(new Rect(52, 214, 420, 22), "The Thirteenth Hour · Лондон, 1897", microCentre, 0.85f);
-        GUILayout.BeginArea(new Rect(92, 268, 340, 330));
-        if (Button("Новая игра")) M.NewGame();
-        GUILayout.Space(4);
-        GUI.enabled = File.Exists(SaveSystem.DefaultPath);
-        if (Button("Продолжить") && !M.Continue()) Show("Сохранение", "Сохранение повреждено или другой версии. Начните новую игру.", ("Назад", () => Open("menu")));
-        GUI.enabled = true;
-        GUILayout.Space(4);
-        if (Button("Настройки")) { returnTo = "menu"; Open("settings"); }
-        GUILayout.Space(4);
-        if (Button("Управление")) { returnTo = "menu"; Open("controls"); }
-        GUILayout.Space(4);
-        if (Button("Выход")) Application.Quit();
-        GUILayout.EndArea();
-        Text(new Rect(52, 616, 420, 22), "Дождь не прекращается.", microCentre, 0.7f);
+        if (Panel != "board" && Panel != "inventory" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && !InMainMenu) DrawNotices();
+        DrawCurtain();
     }
 
     void Pause()
@@ -262,39 +244,6 @@ public partial class GameUI : MonoBehaviour
             if (Button("Настройки")) { returnTo = "pause"; Open("settings"); }
             if (Button("Управление")) { returnTo = "pause"; Open("controls"); }
             if (Button("В главное меню")) M.ToMenu();
-        });
-    }
-
-    void Settings()
-    {
-        Window("Настройки", Navy, 520, 400, () =>
-        {
-            var sounds = M.Sounds;
-            float master = sounds.Master, music = sounds.Music, effects = sounds.Effects;
-            GUILayout.Label("Общая громкость", label);
-            Slider(ref master);
-            GUILayout.Label("Музыка", label);
-            Slider(ref music);
-            GUILayout.Label("Эффекты и окружение", label);
-            Slider(ref effects);
-            if (GUI.changed)
-            {
-                sounds.Master = master;
-                sounds.Music = music;
-                sounds.Effects = effects;
-            }
-            GUILayout.Space(8);
-            if (Button(Atmosphere.LowQuality ? "Графика: простая (без постобработки и теней)" : "Графика: полная")) Atmosphere.LowQuality = !Atmosphere.LowQuality;
-            if (Button("Назад")) Open(returnTo);
-        });
-    }
-
-    void ControlsPanel()
-    {
-        Window("Управление", Navy, 720, 420, () =>
-        {
-            GUILayout.Label(Controls.Help, label);
-            if (Button("Назад")) Open(returnTo);
         });
     }
 

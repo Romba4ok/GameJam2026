@@ -290,14 +290,78 @@ public class Autopilot : MonoBehaviour
         yield return Wait(0.3f);
     }
 
+    // Главное меню: вступление, все экраны, подтверждение выхода и переход в игру кнопкой «Новая игра».
+    IEnumerator MainMenu()
+    {
+        yield return Wait(1.2f);
+        yield return Shot("00a_intro");
+        M.UI.SkipIntro();
+        yield return Wait(0.5f);
+        yield return Shot("00_menu");
+        yield return Wait(2f);
+        yield return Shot("00_menu_later");
+        yield return Measure("menu");
+        M.UI.Press(1);
+        Check(M.UI.Panel == "menu" && !M.UI.Departing, "без сохранения «Продолжить» не нажимается");
+        M.UI.Press(2);
+        Check(M.UI.Panel == "settings", "«Настройки» открывают панель настроек");
+        yield return Shot("00b_settings");
+        M.UI.SettingsTab(1);
+        yield return Shot("00c_graphics");
+        M.UI.SettingsTab(2);
+        yield return Shot("00d_game");
+        M.UI.Back();
+        M.UI.Press(3);
+        Check(M.UI.Panel == "controls", "«Управление» открывает список клавиш");
+        yield return Shot("00e_controls");
+        M.UI.Back();
+        M.UI.Press(4);
+        Check(M.UI.Panel == "confirm", "«Выход» спрашивает подтверждение");
+        yield return Shot("00f_exit");
+        M.UI.Confirm(false);
+        Check(M.UI.Panel == "menu", "отмена выхода возвращает в меню");
+        yield return Wait(0.5f);
+        M.UI.Press(0);
+        Check(M.UI.Departing, "«Новая игра» запускает переход");
+        yield return Wait(0.8f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "00g_leaving.png"));
+        var until = Time.realtimeSinceStartup + 20f;
+        while (M.UI.Departing || M.Busy || M.LoadedLocation != "Office")
+        {
+            if (Time.realtimeSinceStartup > until) { Fail("переход из меню в кабинет не случился"); yield break; }
+            yield return null;
+        }
+    }
+
+    // Замер частоты кадров на месте.
+    IEnumerator Measure(string label)
+    {
+        var sync = QualitySettings.vSyncCount;
+        var cap = Application.targetFrameRate;
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
+        yield return Wait(0.5f);
+        int frames = 0;
+        float total = 0, worst = 0;
+        while (total < 3f)
+        {
+            yield return null;
+            frames++;
+            total += Time.unscaledDeltaTime;
+            worst = Mathf.Max(worst, Time.unscaledDeltaTime);
+        }
+        QualitySettings.vSyncCount = sync;
+        Application.targetFrameRate = cap;
+        Debug.Log($"AUTOTEST FPS {label}: среднее {frames / total:0}, худший кадр {worst * 1000:0} мс, {Screen.width}x{Screen.height}");
+    }
+
     IEnumerator Start()
     {
         Directory.CreateDirectory(shots);
         deadline = Time.realtimeSinceStartup + 600f;
         while (M == null || M.PlayerObject == null || M.UI.Panel != "menu") yield return null;
-        yield return Shot("00_menu");
-
-        M.NewGame();
+        yield return MainMenu();
+        if (M.LoadedLocation != "Office") yield break;
         yield return Ready();
         Check(M.LoadedLocation == "Office" && M.UI.Panel == "modal", "новая игра открывает пролог в кабинете");
         CloseDialogs();
