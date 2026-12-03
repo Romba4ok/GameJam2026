@@ -100,10 +100,11 @@ public class Autopilot : MonoBehaviour
         for (var i = 0; i < 20 && M.UI.Panel == "modal"; i++) M.UI.Choose(0);
     }
 
-    IEnumerator Walk(float x, float z)
+    // met — повод остановиться раньше точки: идти дальше уже незачем.
+    IEnumerator Walk(float x, float z, Func<bool> met = null)
     {
         var until = Time.realtimeSinceStartup + 15f;
-        while (new Vector2(At.x - x, At.z - z).magnitude > 0.35f)
+        while (new Vector2(At.x - x, At.z - z).magnitude > 0.35f && (met == null || !met()))
         {
             if (Time.realtimeSinceStartup > until) { Fail($"не дойти до ({x}, {z}), панель «{M.UI.Panel}», управление {P.ControlsEnabled}, время {Time.timeScale}, жив {!P.IsDead}, окно в фокусе {Application.isFocused}"); yield break; }
             P.WalkTo = new Vector3(x, 0, z);
@@ -612,7 +613,8 @@ public class Autopilot : MonoBehaviour
         yield return Walk(0, 20);
         Check(At.y > -0.5f, "восстановленный мост держит игрока");
         yield return Shot("11_bridge");
-        yield return Walk(0, 21);
+        // Забытый идёт навстречу и может занять точку раньше игрока: тогда пора стрелять, а не упираться в него.
+        yield return Walk(0, 21, () => Foe("forgotten_1") is Enemy near && Vector3.Distance(At, near.transform.position) < 2f);
         yield return Fight("forgotten_1");
         Check(P.HasAbility("unlock_slow"), "в лечебнице открыто замедление");
         Sustain();
