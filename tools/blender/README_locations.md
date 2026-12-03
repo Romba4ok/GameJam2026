@@ -5,7 +5,7 @@
 | Локация | Файл | Скрипт | Треугольников |
 |---|---|---|---|
 | Мастерская часовщика | `Workshop/Workshop.fbx` | `clockmaker_workshop.py` | ~78 тыс. |
-| Улица Лондона | `London/London.fbx` | `london_street.py` | ~170 тыс. |
+| Улица Лондона | `London/London.fbx` | `london_street.py` | ~210 тыс. |
 | Лечебница | `Asylum/Asylum.fbx` | `asylum_ward.py` | ~80 тыс. |
 | Кабинет детектива | `Office/Office.fbx` | `detective_office.py` | ~45 тыс. |
 | Подземный собор | `Cathedral/Cathedral.fbx` | `underground_cathedral.py` | ~105 тыс. |
