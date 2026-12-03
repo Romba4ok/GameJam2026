@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Настройки (точно по image/settings.png), управление и подтверждения. Открываются из меню и из паузы.
+// Настройки (точно по image/settings.png), подтверждения и общие элементы панелей. Открываются из меню и из паузы.
 public partial class GameUI
 {
     class Widget
@@ -14,7 +14,7 @@ public partial class GameUI
         public Action<float> set;
     }
 
-    static readonly Color Ink = Hex("EAD9BD"), Faded = Hex("C5A98A"), Bronze = Hex("B08457"), Amber = Hex("E9B969");
+    static readonly Color Ink = Hex("EAD9BD"), Faded = Hex("C5A98A"), Amber = Hex("E9B969");
     readonly Dictionary<int, GUIStyle> serif = new Dictionary<int, GUIStyle>();
     readonly float[] shine = new float[3]; // плавное свечение регуляторов
     GUIStyle track, trackFill, glass;
@@ -26,8 +26,9 @@ public partial class GameUI
     void OptionsOpened(string panel)
     {
         // На настройках до первого движения ничего не подсвечено: так выглядит референс.
-        focus = panel == "confirm" ? 1 : panel == "controls" ? 0 : -1;
+        focus = panel == "confirm" ? 1 : -1;
         nudged = false;
+        if (panel == "controls") ResetControls();
     }
 
     public void Back()
@@ -38,6 +39,7 @@ public partial class GameUI
             return;
         }
         if (Transitioning) return;
+        if (Panel == "controls") backAt = Time.unscaledTime;
         PlayerPrefs.Save();
         Open(returnTo);
     }
@@ -53,7 +55,7 @@ public partial class GameUI
         }
         if (panel == "controls")
         {
-            list.Add(new Widget { label = "Назад", rect = new Rect(240, 778, 288, 76), press = Back });
+            list.Add(new Widget { label = "Назад", rect = MenuLayout.ControlsBack, press = Back });
             return list;
         }
         var sounds = M.Sounds;
@@ -72,6 +74,11 @@ public partial class GameUI
         {
             M.Sounds.Press();
             Back();
+            return;
+        }
+        if (Panel == "controls")
+        {
+            UpdateControls();
             return;
         }
         var list = Widgets(Panel);
@@ -110,8 +117,9 @@ public partial class GameUI
     // Если панель закрыли посреди перетаскивания, отпускаем мышь, иначе остальные кнопки перестанут нажиматься.
     void ReleaseSlider()
     {
-        if (dragging < 0 || Input.GetMouseButton(0) || Event.current.type != EventType.Layout) return;
+        if ((dragging < 0 && !thumbHeld) || Input.GetMouseButton(0) || Event.current.type != EventType.Layout) return;
         dragging = -1;
+        thumbHeld = false;
         GUIUtility.hotControl = 0;
         PlayerPrefs.Save();
     }
@@ -139,10 +147,16 @@ public partial class GameUI
         Fill(new Rect(r.xMax - width, r.y + width, width, r.height - width * 2), color);
     }
 
+    // Мягкая тень, отделяющая панель от фона.
+    static void Shadow(Rect rect, float alpha)
+    {
+        for (var k = 4; k > 0; k--) Fill(new Rect(rect.x - k * 5, rect.y - k * 3, rect.width + k * 10, rect.height + k * 9), new Color(0, 0, 0, 0.06f * alpha));
+    }
+
     // Панель из референса: фактура, бронзовая рамка и блик; под ней мягкая тень.
     void Glass(Rect rect, float alpha)
     {
-        for (var k = 4; k > 0; k--) Fill(new Rect(rect.x - k * 5, rect.y - k * 3, rect.width + k * 10, rect.height + k * 9), new Color(0, 0, 0, 0.06f * alpha));
+        Shadow(rect, alpha);
         if (glass == null)
         {
             glass = new GUIStyle { border = new RectOffset(40, 40, 40, 40) };
@@ -155,15 +169,11 @@ public partial class GameUI
         GUI.color = old;
     }
 
-    // shown — панель и фон, content — надписи и элементы (проявляются чуть позже).
+    // shown — панель и фон, content — надписи и элементы (проявляются чуть позже; у экрана управления по этапам).
     void DrawOptions(string panel, float shown, float content)
     {
         if (shown <= 0) return;
-        if (panel == "controls")
-        {
-            Glass(new Rect(180, 92, 1312, 790), shown);
-            DrawControls(content);
-        }
+        if (panel == "controls") DrawControls(shown);
         else if (panel == "confirm")
         {
             Fill(new Rect(-1672, -941, 1672 * 3, 941 * 3), new Color(0, 0, 0, 0.66f)); // главное меню остаётся позади
@@ -185,7 +195,7 @@ public partial class GameUI
         if (active && e.type == EventType.Repaint && (Input.GetAxisRaw("Mouse X") != 0 || Input.GetAxisRaw("Mouse Y") != 0))
         {
             var over = list.FindIndex(w => w.rect.Contains(e.mousePosition));
-            if (over != focus && (over >= 0 || panel == "settings"))
+            if (over != focus && (over >= 0 || panel != "confirm"))
             {
                 focus = over;
                 if (over >= 0) M.Sounds.Hover();
@@ -193,7 +203,8 @@ public partial class GameUI
         }
         for (var i = 0; i < list.Count; i++)
         {
-            if (list[i].press != null) DrawPush(list[i], active && focus == i, content, active);
+            if (panel == "controls") DrawControlsBack(list[i], active && focus == i, active);
+            else if (list[i].press != null) DrawPush(list[i], active && focus == i, content, active);
             else DrawSlider(list[i], i, active && (focus == i || dragging == i), content, active);
         }
     }
@@ -267,33 +278,5 @@ public partial class GameUI
         Picture(MenuArt("glow"), new Rect(knob - 22, y - 22, 44, 44), alpha * shine[index] * 0.35f);
         // Проценты выровнены по левому краю: «5%» и «100%» начинаются в одном месте и ничего не сдвигают.
         Words(new Rect(1297, y - 38, 130, 72), Mathf.RoundToInt(value * 100) + "%", 48, Ink, alpha, TextAnchor.MiddleLeft);
-    }
-
-    void DrawControls(float alpha)
-    {
-        Words(new Rect(180, 100, 1312, 100), "Управление", 78, Ink, alpha);
-        Picture(MenuArt("divider"), new Rect(296, 200, 1088, 28), alpha);
-        float x = 240, y = 244;
-        for (var c = 0; c < MenuLayout.Controls.Length; c++)
-        {
-            if (c == 3) { x = 856; y = 244; }
-            var (title, rows) = MenuLayout.Controls[c];
-            Words(new Rect(x, y, 540, 40), title, 34, Amber, alpha, TextAnchor.MiddleLeft);
-            y += 46;
-            foreach (var row in rows) Key(x, ref y, row.keys, row.action, alpha);
-            if (c == 0) Key(x, ref y, "Мышь", "Камера", alpha);
-        }
-    }
-
-    void Key(float x, ref float y, string keys, string action, float alpha)
-    {
-        var width = Mathf.Max(52, Serif(26, TextAnchor.MiddleCenter).CalcSize(new GUIContent(keys)).x + 24);
-        var cap = new Rect(x, y + 2, width, 34);
-        Fill(cap, new Color(0.075f, 0.07f, 0.062f, alpha));
-        Fill(new Rect(cap.x + 2, cap.y + 2, cap.width - 4, 13), new Color(0.6f, 0.46f, 0.3f, 0.14f * alpha));
-        Border(cap, Bronze, alpha);
-        Words(new Rect(cap.x, cap.y, cap.width, cap.height - 2), keys, 26, Ink, alpha);
-        Words(new Rect(x + 168, y, 420, 38), action, 28, Faded, alpha, TextAnchor.MiddleLeft);
-        y += 40;
     }
 }

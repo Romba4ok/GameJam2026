@@ -1,7 +1,8 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Разметка меню в пикселях референса image/menu.png (1672x941) и список клавиш для экрана «Управление».
+// Разметка меню в пикселях референсов из image/ (1672x941) и строки экрана «Управление».
 public static class MenuLayout
 {
     public const float Width = 1672, Height = 941;
@@ -43,48 +44,50 @@ public static class MenuLayout
         return new Rect((width - Width * scale) / 2f, (height - Height * scale) / 2f, Width * scale, Height * scale);
     }
 
-    public static readonly (string title, (string keys, string action, string[] used)[] rows)[] Controls =
+    // Экран управления по image/controls.png: панель, таблица из шести видимых строк и кнопка «Назад».
+    public static readonly Rect ControlsPanel = new Rect(342, 56, 987, 803), ControlsBack = new Rect(635, 744, 402, 70);
+    public const float ListTop = 272, ListBottom = 689, FirstRow = 76, RowHeight = 68.2f, KeyColumn = 1042, KeyHeight = 50, KeyGap = 21;
+    public const int VisibleRows = 6;
+
+    // Первые шесть строк повторяют макет, остальные действия открываются прокруткой. Без действий — мышь (камера).
+    public static readonly (string label, string[] actions)[] ControlRows =
     {
-        ("Передвижение", new[]
-        {
-            ("W A S D", "Идти", new[] { "move_forward", "move_left", "move_backward", "move_right" }),
-            ("Shift", "Бег", new[] { "sprint" }),
-            ("Space", "Уклонение", new[] { "dodge" }),
-        }),
-        ("Взаимодействие", new[]
-        {
-            ("E", "Осмотреть, взять, открыть", new[] { "interact" }),
-            ("T", "Эхо прошлого", new[] { "time_echo" }),
-        }),
-        ("Боевая система", new[]
-        {
-            ("ПКМ", "Прицел", new[] { "aim" }),
-            ("ЛКМ", "Выстрел", new[] { "attack" }),
-            ("R", "Перезарядка", new[] { "reload" }),
-        }),
-        ("Способности времени", new[]
-        {
-            ("Q", "Остановка времени", new[] { "time_stop" }),
-            ("F", "Перемотка", new[] { "time_rewind" }),
-            ("C", "Замедление", new[] { "time_slow" }),
-            ("G", "Жертва: здоровье в энергию", new[] { "sacrifice" }),
-            ("V", "Временные пули", new[] { "temporal_ammo" }),
-            ("X", "Эхо выстрела", new[] { "echo_shot" }),
-        }),
-        ("Интерфейс", new[]
-        {
-            ("Tab", "Инвентарь", new[] { "inventory" }),
-            ("J", "Журнал", new[] { "journal" }),
-            ("K", "Квесты", new[] { "quest_log" }),
-            ("Esc", "Пауза", new[] { "pause" }),
-        }),
+        ("Движение", new[] { "move_forward", "move_left", "move_backward", "move_right" }),
+        ("Взаимодействие", new[] { "interact" }),
+        ("Инвентарь", new[] { "inventory" }),
+        ("Журнал", new[] { "journal" }),
+        ("Замедлить время", new[] { "time_slow" }),
+        ("Пауза", new[] { "pause" }),
+        ("Бег", new[] { "sprint" }),
+        ("Уклонение", new[] { "dodge" }),
+        ("Камера", new string[0]),
+        ("Прицеливание", new[] { "aim" }),
+        ("Стрельба", new[] { "attack" }),
+        ("Перезарядка", new[] { "reload" }),
+        ("Остановить время", new[] { "time_stop" }),
+        ("Перемотать время", new[] { "time_rewind" }),
+        ("Эхо прошлого", new[] { "time_echo" }),
+        ("Эхо выстрела", new[] { "echo_shot" }),
+        ("Временные пули", new[] { "temporal_ammo" }),
+        ("Жертва: здоровье в энергию", new[] { "sacrifice" }),
+        ("Квесты", new[] { "quest_log" }),
     };
 
-    // Названия клавиш выше должны соответствовать настоящим назначениям: это проверяет тест.
+    // Подписи клавиш берутся из настоящих назначений: поменяется Controls.Map — поменяется и экран.
+    public static string[] Keys((string label, string[] actions) row) =>
+        row.actions.Length == 0 ? new[] { "Мышь" } : Array.ConvertAll(row.actions, a => KeyName(Controls.Map[a]));
+
+    public static float RowTop(int index) => ListTop + (index == 0 ? 0 : FirstRow + (index - 1) * RowHeight);
+    public static int LastTopRow => Mathf.Max(0, ControlRows.Length - VisibleRows);
+    // Прокрутка всегда ставит строку ровно под заголовки: иначе под ними торчала бы линия предыдущей.
+    public static float RowScroll(int topRow) => RowTop(Mathf.Clamp(topRow, 0, LastTopRow)) - ListTop;
+    public static float ScrollMax => RowScroll(LastTopRow);
+
     public static string KeyName(KeyCode key) => KeyNames.TryGetValue(key, out var name) ? name : key.ToString();
 
     static readonly Dictionary<KeyCode, string> KeyNames = new Dictionary<KeyCode, string>
     {
-        [KeyCode.Mouse0] = "ЛКМ", [KeyCode.Mouse1] = "ПКМ", [KeyCode.LeftShift] = "Shift", [KeyCode.Escape] = "Esc",
+        [KeyCode.Mouse0] = "ЛКМ", [KeyCode.Mouse1] = "ПКМ", [KeyCode.LeftShift] = "Shift", [KeyCode.RightShift] = "Shift",
+        [KeyCode.LeftControl] = "Ctrl", [KeyCode.RightControl] = "Ctrl", [KeyCode.Escape] = "Esc", [KeyCode.Return] = "Enter",
     };
 }

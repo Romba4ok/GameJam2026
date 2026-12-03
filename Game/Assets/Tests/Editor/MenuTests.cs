@@ -13,7 +13,8 @@ public static class MenuTests
         var shader = Resources.Load<Shader>("Menu/MenuScene");
         Check(shader && shader.isSupported, "шейдер живого фона меню собирается");
         var names = new[] { "background", "settings_bg", "title", "line", "subtitle", "button", "button_active", "label0", "label1", "label2", "label3", "label4",
-            "gear", "noise", "masks", "panel", "back", "glow", "divider", "knob", "track_fill", "track_empty" };
+            "gear", "noise", "masks", "panel", "back", "glow", "divider", "knob", "track_fill", "track_empty",
+            "controls_bg", "controls_panel", "controls_divider", "header_line", "row_line", "keycap", "controls_back" };
         var missing = names.Where(n => !Resources.Load<Texture2D>("Menu/" + n)).ToList();
         Check(missing.Count == 0, "все картинки меню на месте: " + string.Join(", ", missing));
         var background = Resources.Load<Texture2D>("Menu/background");
@@ -31,14 +32,24 @@ public static class MenuTests
             var cover = MenuLayout.Cover(w, h);
             Check(MenuLayout.Buttons.All(b => Visible(cover, b)) && Visible(cover, MenuLayout.Title) && cover.width >= w - 0.5f && cover.height >= h - 0.5f,
                 $"{w}x{h}: фон закрывает экран, название и кнопки в кадре");
-            Check(Visible(MenuLayout.Panels(w, h), new Rect(180, 92, 1312, 790)) && Visible(MenuLayout.Panels(w, h), MenuLayout.SettingsPanel), $"{w}x{h}: панели настроек и управления в кадре");
+            Check(Visible(MenuLayout.Panels(w, h), MenuLayout.ControlsPanel) && Visible(MenuLayout.Panels(w, h), MenuLayout.SettingsPanel), $"{w}x{h}: панели настроек и управления в кадре");
         }
 
-        var listed = MenuLayout.Controls.SelectMany(c => c.rows).ToList();
-        var actions = listed.SelectMany(r => r.used).ToList();
+        var actions = MenuLayout.ControlRows.SelectMany(r => r.actions).ToList();
         var forgotten = Controls.Map.Keys.Where(a => a != "debug_menu" && !actions.Contains(a)).ToList();
         Check(forgotten.Count == 0, "экран «Управление» перечисляет все действия: " + string.Join(", ", forgotten));
-        Check(listed.All(r => r.used.All(a => r.keys.Split(' ').Contains(MenuLayout.KeyName(Controls.Map[a])))), "клавиши на экране «Управление» совпадают с назначенными");
+        Check(actions.Distinct().Count() == actions.Count && actions.All(Controls.Map.ContainsKey), "строки «Управления» ссылаются на настоящие действия без повторов");
+        var keys = MenuLayout.ControlRows.SelectMany(MenuLayout.Keys).ToList();
+        Check(keys.All(k => k.Length <= 5 && !k.StartsWith("Mouse") && !k.StartsWith("Left")), "клавиши подписаны понятно: " + string.Join(" ", keys));
+        Check(string.Join(" ", MenuLayout.Keys(MenuLayout.ControlRows[0])) == "W A S D" && MenuLayout.Keys(MenuLayout.ControlRows[2])[0] == "Tab"
+            && MenuLayout.Keys(MenuLayout.ControlRows[4])[0] == "C", "на первой странице настоящие клавиши: WASD, инвентарь Tab, замедление C");
+
+        var panelArt = Resources.Load<Texture2D>("Menu/controls_panel");
+        Check(panelArt && panelArt.width == (int)MenuLayout.ControlsPanel.width && panelArt.height == (int)MenuLayout.ControlsPanel.height, "панель управления в размере референса");
+        Check(MenuLayout.RowScroll(0) == 0f && Mathf.Abs(MenuLayout.RowTop(MenuLayout.VisibleRows) - MenuLayout.ListBottom) < 0.1f,
+            "список: шесть строк помещаются на экране без прокрутки");
+        var last = MenuLayout.RowTop(MenuLayout.ControlRows.Length) - MenuLayout.ScrollMax;
+        Check(last <= MenuLayout.ListBottom && last > MenuLayout.ListBottom - MenuLayout.FirstRow + MenuLayout.RowHeight - 1, "прокрутка до конца показывает последнюю строку целиком");
 
         var panel = Resources.Load<Texture2D>("Menu/panel");
         Check(panel && panel.width == (int)MenuLayout.SettingsPanel.width && panel.height == (int)MenuLayout.SettingsPanel.height, "панель настроек в размере референса");

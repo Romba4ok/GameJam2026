@@ -12,6 +12,13 @@ public partial class GameUI
         new Vector4(1292, 591, 14, 0.6f), new Vector4(1329, 577, 12, 0.5f), new Vector4(1382, 594, 12, 0.5f), new Vector4(1553, 592, 22, 0.8f),
         new Vector4(1665, 593, 18, 0.7f), new Vector4(697, 520, 48, 0.45f),
     };
+    // Фонари на фоне экрана управления (image/controls.png).
+    static readonly Vector4[] ControlLamps =
+    {
+        new Vector4(110, 378, 70, 0.55f), new Vector4(152, 465, 40, 0.6f), new Vector4(1445, 470, 42, 0.9f), new Vector4(1411, 517, 28, 0.8f),
+        new Vector4(1384, 545, 18, 0.6f), new Vector4(1553, 590, 30, 0.8f), new Vector4(1662, 592, 18, 0.6f), new Vector4(1537, 243, 50, 0.4f),
+        Vector4.zero, Vector4.zero,
+    };
     static readonly Vector4[] BlurredLamps =
     {
         new Vector4(1553, 590, 34, 0.8f), new Vector4(1542, 242, 52, 0.45f), new Vector4(110, 520, 80, 0.5f), new Vector4(1668, 592, 30, 0.6f),
@@ -37,7 +44,11 @@ public partial class GameUI
     bool Revealed => reveal > 0f;
     // Переход между меню и панелью ещё идёт: нажатия в это время не принимаются.
     public bool Transitioning => FullPanel ? reveal < 1f : reveal > 0f;
-    float Veil => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.7f, reveal)); // размытие фона и сама панель
+    bool ShowsControls => overlay == "controls";
+    // Этапы перехода в долях всего времени. У управления 0,7 с: меню 0–150 мс, панель 150–300 мс.
+    float MenuGone => ShowsControls ? 150f / 700f : 0.3f;
+    float Veil => Mathf.SmoothStep(0, 1, ShowsControls ? Stage(150, 300) : Mathf.InverseLerp(0.3f, 0.7f, reveal)); // фон и сама панель
+    float Stage(float from, float to) => Mathf.InverseLerp(from / 700f, to / 700f, reveal);
     public bool InMainMenu => !M.Playing && (Panel == "menu" || OptionsOpen);
     public bool IntroDone => Time.unscaledTime - introStart >= IntroLength;
     public bool Departing => leaving >= 0;
@@ -144,7 +155,8 @@ public partial class GameUI
         for (var i = 0; i < glow.Length; i++)
             glow[i] = Mathf.MoveTowards(glow[i], Panel == "menu" && cursor == i && IntroDone ? 1f : 0f, dt / 0.21f);
         if (FullPanel) overlay = Panel;
-        reveal = Mathf.MoveTowards(reveal, FullPanel ? 1f : 0f, dt / 0.5f);
+        var length = ShowsControls ? (FullPanel ? 0.7f : 0.35f) : 0.5f;
+        reveal = Mathf.MoveTowards(reveal, FullPanel ? 1f : 0f, dt / length);
         var mouse = Input.mousePosition;
         var aim = new Vector2(Mathf.Clamp(mouse.x / Screen.width * 2 - 1, -1, 1) * -5f, Mathf.Clamp(mouse.y / Screen.height * 2 - 1, -1, 1) * 3f);
         parallax = Vector2.Lerp(parallax, aim, 1f - Mathf.Exp(-3f * dt));
@@ -212,7 +224,7 @@ public partial class GameUI
             GUI.matrix = Matrix4x4.identity;
             if (Event.current.type == EventType.Repaint) DrawScene();
             // Сначала гаснут название и кнопки, потом размывается фон и проявляется панель.
-            var main = 1f - Mathf.InverseLerp(0f, 0.3f, reveal);
+            var main = 1f - Mathf.InverseLerp(0f, MenuGone, reveal);
             if (main > 0f)
             {
                 GUI.matrix = Fit(MenuLayout.Cover(Screen.width, Screen.height));
@@ -265,7 +277,7 @@ public partial class GameUI
             scene.SetTexture("_Gear", MenuArt("gear"));
         }
         if (Veil < 1f) Pass("background", StreetLamps, true, 1f);
-        if (Veil > 0f) Pass("settings_bg", BlurredLamps, false, Veil);
+        if (Veil > 0f) Pass(ShowsControls ? "controls_bg" : "settings_bg", ShowsControls ? ControlLamps : BlurredLamps, false, Veil);
     }
 
     void Pass(string texture, Vector4[] lamps, bool mechanics, float alpha)

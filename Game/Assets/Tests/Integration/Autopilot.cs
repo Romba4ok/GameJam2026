@@ -96,7 +96,7 @@ public class Autopilot : MonoBehaviour
         var until = Time.realtimeSinceStartup + 15f;
         while (new Vector2(At.x - x, At.z - z).magnitude > 0.35f)
         {
-            if (Time.realtimeSinceStartup > until) { Fail($"не дойти до ({x}, {z})"); yield break; }
+            if (Time.realtimeSinceStartup > until) { Fail($"не дойти до ({x}, {z}), панель «{M.UI.Panel}», управление {P.ControlsEnabled}, время {Time.timeScale}, жив {!P.IsDead}, окно в фокусе {Application.isFocused}"); yield break; }
             P.WalkTo = new Vector3(x, 0, z);
             yield return null;
         }
@@ -322,9 +322,22 @@ public class Autopilot : MonoBehaviour
         Check(M.UI.Panel == "menu", "пока панель растворяется, меню не нажимается");
         yield return Wait(0.7f);
         M.UI.Press(3);
-        Check(M.UI.Panel == "controls", "«Управление» открывает список клавиш");
-        yield return Shot("00e_controls");
+        Check(M.UI.Panel == "controls" && M.UI.Transitioning, "«Управление» открывает список клавиш с переходом");
         M.UI.Back();
+        Check(M.UI.Panel == "controls", "во время перехода «Назад» не принимается");
+        yield return Wait(0.4f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "00e_controls_opening.png"));
+        yield return Wait(0.5f);
+        Check(!M.UI.Transitioning, "переход в управление закончился");
+        yield return Shot("00e_controls");
+        M.UI.ScrollControls(3);
+        yield return Wait(0.5f);
+        yield return Shot("00e_controls_scrolled");
+        M.UI.ScrollControls(100);
+        yield return Wait(0.5f);
+        yield return Shot("00e_controls_end");
+        M.UI.Back();
+        Check(M.UI.Panel == "menu", "«Назад» из управления возвращает в главное меню");
         yield return Wait(0.7f);
         M.UI.Press(4);
         Check(M.UI.Panel == "confirm", "«Выход» спрашивает подтверждение");
@@ -476,6 +489,9 @@ public class Autopilot : MonoBehaviour
         yield return Shot("01c_pause");
         M.UI.Open("settings");
         yield return Shot("01d_settings");
+        M.UI.Open("controls");
+        yield return Wait(0.5f);
+        yield return Shot("01e_controls");
         M.UI.Close();
 
         yield return Use("Дверь на улицу");

@@ -1,4 +1,4 @@
-# Готовит ресурсы главного меню из референсов image/menu.png и image/settings.png.
+# Готовит ресурсы меню из референсов image/menu.png, image/settings.png и image/controls.png.
 # Оригиналы только читаются. Запуск из корня репозитория: python -E tools/menu/prepare.py
 from pathlib import Path
 import numpy as np
@@ -231,6 +231,76 @@ save("track_empty", capsule(1248, 1200, True))
 yy, xx = np.mgrid[0:96, 0:96]
 fade = np.clip(1 - np.hypot(xx + 0.5 - 48, yy + 0.5 - 48) / 48, 0, 1) ** 2
 save("glow", np.dstack([np.full((96, 96, 3), (255, 190, 100)), fade * 255]))
+
+# ---------- экран управления ----------
+saved_state = rng.bit_generator.state  # чтобы зерно этого раздела не меняло дождь и туман ниже
+controls = load("controls.png")
+assert controls.shape[:2] == (941, 1672), "референс управления изменился: проверь координаты"
+PANEL = (342, 56, 1329, 859)
+behind = rect_mask(controls.shape, (PANEL[0] - 4, PANEL[1] - 4, PANEL[2] + 4, PANEL[3] + 4))
+blurred = inpaint(cv2.resize(controls, (418, 235), interpolation=cv2.INTER_AREA),
+                  cv2.resize(behind.astype(np.uint8) * 255, (418, 235), interpolation=cv2.INTER_NEAREST) > 0, 6)
+blurred = cv2.GaussianBlur(cv2.resize(blurred, (1672, 941), interpolation=cv2.INTER_CUBIC), (0, 0), 8)
+soft = behind.astype(np.float32)[..., None]
+save("controls_bg", controls * (1 - soft) + blurred * soft)
+
+LINES = (272, 348, 416, 484, 552, 620, 689)
+drawn = rect_mask(controls.shape, (600, 86, 1072, 178), (530, 173, 1142, 199), (422, 214, 612, 264), (922, 214, 1112, 264),
+                  *[(402, y - 4, 1272, y + 5) for y in LINES],
+                  (430, 287, 628, 336), (430, 356, 734, 406), (430, 424, 642, 474), (430, 492, 594, 542), (430, 560, 748, 610), (430, 628, 558, 678),
+                  (886, 276, 1202, 344), (1001, 349, 1081, 415), (1001, 417, 1081, 483), (1001, 485, 1081, 551), (1001, 553, 1081, 619),
+                  (991, 622, 1093, 688), (618, 727, 1054, 832))
+bare = smooth_fill(controls, drawn, (372, 700, 610, 838))
+save("controls_panel", bare[PANEL[1]:PANEL[3], PANEL[0]:PANEL[2]])
+
+def lifted(rect, threshold=2.5, full=55.0):
+    """Всё, чем референс светлее панели без деталей, с прозрачностью: линии ложатся на панель как в оригинале."""
+    x0, y0, x1, y1 = rect
+    under = cv2.GaussianBlur(bare, (0, 0), 2)[y0:y1, x0:x1]
+    over = controls[y0:y1, x0:x1]
+    alpha = np.clip((lum(over) - lum(under) - threshold) / full, 0, 1)
+    return np.dstack([np.clip(under + (over - under) / np.maximum(alpha, 0.05)[..., None], 0, 255), alpha * 255])
+
+save("controls_divider", lifted((535, 174, 1135, 198)))
+save("header_line", lifted((402, 268, 1272, 277)))
+save("row_line", lifted((402, 412, 1272, 421)))
+
+# Латунная клавиша: «E» из референса без буквы, со скруглёнными углами и своей мягкой тенью.
+KEY, PAD = (1011, 357, 1070, 407), 6
+x0, y0, x1, y1 = KEY
+face = rect_mask(controls.shape, (x0 + 8, y0 + 7, x1 - 8, y1 - 7))
+letter = grow(face & (lum(controls) < 78), 2) & rect_mask(controls.shape, (x0 + 7, y0 + 6, x1 - 7, y1 - 6))
+plate = inpaint(controls, letter, 5)
+clean_face = plate[y0 + 8:y1 - 8, x0 + 8:x0 + 17]
+grain = clean_face - cv2.GaussianBlur(clean_face, (0, 0), 2)
+noise = grain[rng.integers(0, grain.shape[0], letter.shape), rng.integers(0, grain.shape[1], letter.shape)]
+plate = plate + noise * letter[..., None]
+w, h = x1 - x0 + PAD * 2, y1 - y0 + PAD * 2
+yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+
+def rounded(radius, shift=0.0):
+    px = np.clip(xx + 0.5, PAD + radius, w - PAD - radius)
+    py = np.clip(yy + 0.5 - shift, PAD + radius, h - PAD - radius)
+    return np.clip(radius + 0.5 - np.hypot(xx + 0.5 - px, yy + 0.5 - shift - py), 0, 1)
+
+solid = rounded(6.0)
+shadow = cv2.GaussianBlur(rounded(6.0, 2.0), (0, 0), 2.4) * 0.75
+alpha = solid + shadow * (1 - solid)
+colour = plate[y0 - PAD:y1 + PAD, x0 - PAD:x1 + PAD] * (solid / np.maximum(alpha, 1e-3))[..., None]
+save("keycap", np.dstack([colour, alpha * 255]))
+
+# Кнопка «Назад» без надписи, вместе со свечением за рамкой.
+BACK, pad = (635, 744, 1037, 814), 14
+text = grow(rect_mask(controls.shape, (766, 756, 910, 804)) & (lum(controls) > 105), 3)
+plain = inpaint(controls, text, 7)
+x0, y0, x1, y1 = BACK
+button = plain[y0 - pad:y1 + pad, x0 - pad:x1 + pad]
+alpha = np.clip((button - bare[y0 - pad:y1 + pad, x0 - pad:x1 + pad]).max(axis=2) / 20.0, 0, 1)
+alpha[pad:-pad, pad:-pad] = 1
+for k in range(6):
+    alpha[k, :] *= k / 6.0; alpha[-1 - k, :] *= k / 6.0; alpha[:, k] *= k / 6.0; alpha[:, -1 - k] *= k / 6.0
+save("controls_back", np.dstack([button, alpha * 255]))
+rng.bit_generator.state = saved_state
 
 # ---------- атмосфера ----------
 def tile_noise(size, cells):
