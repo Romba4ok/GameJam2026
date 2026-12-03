@@ -26,3 +26,4 @@
 | [Архив разрушенных линий](archive/prompt.md) | `archive` | нет образца |
 | [Подземный собор](cathedral/prompt.md) | `cathedral` | нет образца |
 | [Интерфейс: записная книжка](ui-notebook/prompt.md) | `ui-notebook` | нет образца |
+| [Главное меню](menu/prompt.md) | `menu` | нет образца |
