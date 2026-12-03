@@ -21,6 +21,10 @@ public class GameplayConfig : ScriptableObject
     public float damage = 25f, fireInterval = 0.38f, reloadTime = 1.4f, range = 60f;
     public float temporalBulletCost = 4f, echoShotCost = 8f;
 
+    [Header("Модели из Assets/Art")]
+    public GameObject revolverModel;
+    public GameObject ammoNormal, ammoTemporal, ammoEcho;
+
     [Header("Награды")]
     public float energyPerKill = 15f, energyPerTimeEater = 30f;
 

@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models) };
 
     static void Upgrades()
     {
@@ -21,6 +21,21 @@ public static class PlayerTests
         p.UnlockAbility("unlock_stop");
         GameEvents.AbilityUnlocked -= count;
         Check(unlocked == 1, "событие разблокировки один раз");
+    }
+
+    static void Models()
+    {
+        var p = TestWorld.Create();
+        var c = GameplayConfig.Current;
+        Check(c.revolverModel && c.ammoNormal && c.ammoTemporal && c.ammoEcho, "модели револьвера и патронов подключены");
+        int Loaded() => p.GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("Round_"));
+        p.Model.Animate(0, true, false, false, p.Gun, 1f);
+        Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.36f,
+            "в поднятой руке дуло смотрит вперёд, револьвер не перевёрнут: " + p.Model.Muzzle.position);
+        Check(Loaded() == 6, "в барабане видно 6 патронов");
+        TestWorld.Shoot(p, new Vector3(0, 1.4f, 20));
+        p.Model.Animate(0, true, false, false, p.Gun, 1f);
+        Check(Loaded() == 5, "после выстрела патронов на один меньше");
     }
 
     static void Life()

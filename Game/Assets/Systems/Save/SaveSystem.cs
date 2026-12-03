@@ -18,7 +18,8 @@ public static class SaveSystem
 {
     public const int Version = 1;
     public static readonly string[] Locations = { "Office", "London", "Clockmaker", "Asylum", "Archive", "Cathedral" };
-    public static string DefaultPath => Path.Combine(Application.persistentDataPath, "save.json");
+    public static string FileName = "save.json"; // автопрохождение берёт свой файл и не трогает сохранение игрока
+    public static string DefaultPath => Path.Combine(Application.persistentDataPath, FileName);
 
     public static bool IsLocation(string name) => Array.IndexOf(Locations, name) >= 0;
 

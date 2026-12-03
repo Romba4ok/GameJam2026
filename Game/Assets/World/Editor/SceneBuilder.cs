@@ -345,19 +345,33 @@ public static class SceneBuilder
     }
 
     // Баланс редактируется в Inspector, поэтому существующий файл не перезаписываем.
-    static void GameplayAssets()
+    public static void GameplayAssets()
     {
         Directory.CreateDirectory(GameplayResources);
         AssetDatabase.Refresh();
         var config = $"{GameplayResources}/GameplayConfig.asset";
         if (AssetDatabase.LoadAssetAtPath<GameplayConfig>(config) == null)
             AssetDatabase.CreateAsset(ScriptableObject.CreateInstance<GameplayConfig>(), config);
+        var balance = AssetDatabase.LoadAssetAtPath<GameplayConfig>(config);
+        Link(ref balance.revolverModel, "Weapons/Vanderbilt/Vanderbilt_M1879.fbx");
+        Link(ref balance.ammoNormal, "Weapons/Vanderbilt/Ammo_Normal.fbx");
+        Link(ref balance.ammoTemporal, "Weapons/Vanderbilt/Ammo_Temporal.prefab");
+        Link(ref balance.ammoEcho, "Weapons/Vanderbilt/Ammo_Echo.prefab");
+        EditorUtility.SetDirty(balance);
+        AssetDatabase.SaveAssets();
         var path = $"{GameplayResources}/FxGhost.mat";
         if (AssetDatabase.LoadAssetAtPath<Material>(path) == null)
         {
             Transparent("Ghost", "Universal Render Pipeline/Unlit", new Color(0.36f, 0.69f, 0.81f, 0.4f));
             AssetDatabase.CopyAsset($"{Materials}/Ghost.mat", path);
         }
+    }
+
+    // Назначенную вручную модель не перезаписываем.
+    static void Link(ref GameObject slot, string path)
+    {
+        if (slot == null) slot = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/" + path);
+        if (slot == null) Debug.LogError("Нет модели Assets/Art/" + path);
     }
 
     // ---------- локации ----------

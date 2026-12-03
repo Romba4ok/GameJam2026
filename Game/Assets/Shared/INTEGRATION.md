@@ -35,4 +35,12 @@
 Действия и клавиши в `Gameplay/Player/Controls.cs` (старый Input Manager).
 
 ## Вместо сцен `.tscn` из задания
-Персонаж, враги, босс и осколки воспоминаний создаются из кода: `PlayerController.Create()`, `EnemyFactory.Create(type, id, position)`, `MemoryPickup.Spawn(...)`. Когда появятся модели дизайнера, их ставить в методах `Build` этих классов.
+Персонаж, враги, босс и осколки воспоминаний создаются из кода: `PlayerController.Create()`, `EnemyFactory.Create(type, id, position)`, `MemoryPickup.Spawn(...)`.
+
+## Модели
+Файлы лежат в `Assets/Art/` (их ведёт monami66, не перемещать). Подключение:
+1. поле в `Gameplay/Components/GameplayConfig.cs` и строка `Link(...)` в `SceneBuilder.GameplayAssets`;
+2. `Unity -batchmode -quit -projectPath Game -executeMethod SceneBuilder.GameplayAssets` (сцены не перезаписывает);
+3. поставить модель в методе `Build` нужного класса, добавить проверку направления и частей.
+
+Подключены: револьвер (в руке Артура, барабан, курок, патроны, точка `Muzzle`) и три патрона (гильзы при перезарядке, выбранная пуля при V и X). Пример: `PlayerModel.BuildGun`.

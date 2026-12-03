@@ -44,5 +44,9 @@ MonoBehaviour:
   range: 60
   temporalBulletCost: 4
   echoShotCost: 8
+  revolverModel: {fileID: 919132149155446097, guid: 0d9a98eae646f9643b4423824e296922, type: 3}
+  ammoNormal: {fileID: 919132149155446097, guid: 02b9d9ae3c10b5648af176855b007686, type: 3}
+  ammoTemporal: {fileID: 230115474952117756, guid: f5c27bc7edd741b4ca474a2b40fa3203, type: 3}
+  ammoEcho: {fileID: 718538019224208257, guid: c100a14bae214584fa1276b18ad72b9c, type: 3}
   energyPerKill: 15
   energyPerTimeEater: 30

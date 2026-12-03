@@ -68,7 +68,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
             speedNow = 0;
         }
         Tick(dt);
-        Model.Animate(speedNow, View.Aiming || aimHold > 0, Dodging, IsDead, dt);
+        Model.Animate(speedNow, View.Aiming || aimHold > 0, Dodging, IsDead, Gun, dt);
     }
 
     // Всё, что идёт само по себе: часы мира, перезарядка, история перемотки.
@@ -294,6 +294,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     public bool Reload()
     {
         if (IsDead || !Gun.StartReload()) return false;
+        Model.DropRounds(AmmoMode, GameplayConfig.Current.magazine - Gun.Ammo);
         Sounds.Play(Sfx.Reload);
         return true;
     }
@@ -304,6 +305,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         var next = AmmoMode;
         do next = (BulletKind)(((int)next + 1) % 3);
         while (!Supports(next));
+        if (next != AmmoMode) Model.ShowRound(next);
         AmmoMode = next;
     }
 
@@ -333,8 +335,8 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         aimHold = 0.6f;
         var flat = new Vector3(direction.x, 0, direction.z);
         if (flat.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(flat);
-        var result = Shoot(chest, direction, kind);
         Model.Recoil();
+        var result = Shoot(chest, direction, kind);
         View.Kick(1.6f);
         Fx.Flash(Model.Muzzle.position, Fx.Present);
         Sounds.Play(Sfx.Shot);
@@ -368,6 +370,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         var shot = lastShot.Value;
         lastShot = null;
         Shoot(shot.origin, shot.direction, shot.kind);
+        Model.ShowRound(BulletKind.Freeze); // фиолетовый эхо-патрон
         Used("echo_shot", Sfx.Shot, Fx.Future, 2f);
         return true;
     }

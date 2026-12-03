@@ -25,6 +25,8 @@ public class Autopilot : MonoBehaviour
         var args = Environment.GetCommandLineArgs();
         var at = Array.IndexOf(args, "-selftest");
         if (at < 0 || at + 1 >= args.Length) return;
+        SaveSystem.FileName = "selftest_save.json";
+        SaveSystem.Erase();
         var pilot = new GameObject("Autopilot").AddComponent<Autopilot>();
         pilot.shots = args[at + 1];
         DontDestroyOnLoad(pilot.gameObject);
@@ -179,6 +181,28 @@ public class Autopilot : MonoBehaviour
         }
     }
 
+    // Снимки револьвера: выстрел временной пулей и крупный план сбоку.
+    IEnumerator RevolverShots()
+    {
+        P.ApplyUpgrade("temporal_bullet_1");
+        P.CycleAmmo();
+        P.Fire(At + P.transform.forward * 20f + Vector3.up * 1.4f);
+        yield return Wait(0.15f);
+        yield return Shot("revolver_game");
+        var close = new GameObject("CloseUp").AddComponent<Camera>();
+        close.depth = 50;
+        close.fieldOfView = 30;
+        P.Fire(At + P.transform.forward * 20f + Vector3.up * 1.4f);
+        yield return Wait(0.35f); // рука ещё поднята: Shot() ждёт дольше, поэтому снимаем сами
+        var hand = P.Model.Muzzle.position - P.transform.forward * 0.2f;
+        close.transform.position = hand + P.transform.right * 1.1f + P.transform.forward * 0.25f + Vector3.up * 0.15f;
+        close.transform.LookAt(hand);
+        yield return null;
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "revolver_close.png"));
+        yield return Wait(0.4f);
+        Destroy(close.gameObject);
+    }
+
     IEnumerator Arenas()
     {
         foreach (var arena in Main.Arenas)
@@ -189,6 +213,7 @@ public class Autopilot : MonoBehaviour
             yield return Wait(0.5f);
             if (!Check(M.LoadedLocation == arena && FindObjectsByType<Enemy>(FindObjectsSortMode.None).Length > 0, "арена запускается: " + arena)) yield break;
             yield return Shot("arena_" + arena);
+            if (arena == "combat_arena") yield return RevolverShots();
         }
         M.UI.DebugArena("time_lab");
         yield return Ready();
