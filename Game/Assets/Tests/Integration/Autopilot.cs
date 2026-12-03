@@ -15,6 +15,7 @@ public class Autopilot : MonoBehaviour
     string volumeProbe; // "write" или "read": проверка сохранения громкости между запусками
     int checks;
     float deadline;
+    string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
 
     static Main M => Main.I;
     static GameState S => Main.I.State;
@@ -47,13 +48,21 @@ public class Autopilot : MonoBehaviour
 
     void Update()
     {
+        if (Input.anyKeyDown)
+            foreach (KeyCode key in Enum.GetValues(typeof(KeyCode)))
+                if (Input.GetKeyDown(key))
+                {
+                    Debug.Log($"AUTOTEST TOUCH: нажата {key} на {Time.realtimeSinceStartup:0.0} с");
+                    touched += key + " ";
+                }
         if (deadline > 0 && Time.realtimeSinceStartup > deadline) Fail("превышено время прохождения");
     }
 
     void Fail(string why)
     {
         deadline = 0;
-        Debug.Log("AUTOTEST FAIL: " + why + (M != null && M.PlayerObject ? $" [локация {M.LoadedLocation}, позиция {At}]" : ""));
+        Debug.Log("AUTOTEST FAIL: " + why + (M != null && M.PlayerObject ? $" [локация {M.LoadedLocation}, позиция {At}]" : "")
+            + (touched == "" ? "" : $" ВНИМАНИЕ: во время прогона в окне игры нажимали: {touched}— не трогайте клавиатуру и мышь и повторите"));
         StopAllCoroutines();
         Application.Quit(1);
     }
