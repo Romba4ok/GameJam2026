@@ -54,7 +54,8 @@
 - Разметка в пикселях макета 1672x941: `UI/MainMenu/MenuLayout.cs`. Экран меню: `GameUI.Menu.cs`; настройки, управление и диалоги: `GameUI.Options.cs`.
 - Картинки не правятся руками: положи новые `image/menu.png` и `image/settings.png` и запусти `python -E tools/menu/prepare.py`. Координаты в скрипте привязаны к текущим макетам.
 - Живой фон (дождь, туман, фонари, шестерня, стрелки Биг-Бена): `UI/MainMenu/Resources/Menu/MenuScene.shader`; позиции фонарей в `GameUI.Menu.cs`.
-- Настройки игрока: `Systems/Settings/GameSettings.cs`, громкость в `Sounds`.
+- Настройки — только три ползунка громкости, как на макете. Звук идёт через `Assets/Audio/Resources/GameMixer.mixer`: Master → Music и SFX, внутри SFX — Ambience; открытые параметры `MasterVolume`, `MusicVolume`, `SFXVolume`. Выбранное хранится в PlayerPrefs под теми же именами (`Sounds`).
+- Новому `AudioSource` назначай группу микшера (звукам в локациях: `Sounds.Place`), иначе ползунки «Музыка» и «Эффекты» на него не подействуют.
 - Новое действие в `Controls.Map` добавь и в `MenuLayout.Controls`, иначе упадёт тест.
 
 ## Модели

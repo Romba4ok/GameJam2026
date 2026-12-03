@@ -12,6 +12,15 @@ public static class MenuLayout
     };
     public static readonly Rect Title = new Rect(56, 138, 928, 112), Line = new Rect(66, 249, 574, 13), Subtitle = new Rect(66, 264, 436, 44);
 
+    // Экран настроек по image/settings.png: панель, строки ползунков, дорожка и ход регулятора.
+    public static readonly Rect SettingsPanel = new Rect(235, 152, 1202, 622), SettingsBack = new Rect(294, 654, 290, 80);
+    public static readonly float[] SliderRows = { 376, 467, 557 };
+    public const float TrackFrom = 735, TrackTo = 1260, KnobFrom = 744, KnobTo = 1244;
+
+    public static float KnobX(float value) => Mathf.Lerp(KnobFrom, KnobTo, value);
+    public static float SliderValue(float x) => Mathf.Round(Mathf.InverseLerp(KnobFrom, KnobTo, x) * 100) / 100f;
+    public static float Nudge(float value, int percent) => Mathf.Clamp(Mathf.RoundToInt(value * 100) + percent, 0, 100) / 100f;
+
     // Фон и меню: заполняют экран; на узких экранах прижаты к левому краю, на широких отцентрованы по высоте.
     public static Rect Cover(float width, float height)
     {

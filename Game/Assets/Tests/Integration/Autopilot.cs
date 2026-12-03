@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.Rendering.Universal;
 
 // Проходит игру в собранном приложении: ходит ногами, открывает двери, решает загадки.
@@ -11,6 +12,7 @@ using UnityEngine.Rendering.Universal;
 public class Autopilot : MonoBehaviour
 {
     public string shots;
+    string volumeProbe; // "write" или "read": проверка сохранения громкости между запусками
     int checks;
     float deadline;
 
@@ -26,10 +28,12 @@ public class Autopilot : MonoBehaviour
         var args = Environment.GetCommandLineArgs();
         var at = Array.IndexOf(args, "-selftest");
         if (at < 0 || at + 1 >= args.Length) return;
+        var probe = Array.IndexOf(args, "-volumeprobe");
         SaveSystem.FileName = "selftest_save.json";
         SaveSystem.Erase();
         var pilot = new GameObject("Autopilot").AddComponent<Autopilot>();
         pilot.shots = args[at + 1];
+        if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
     }
 
@@ -304,17 +308,24 @@ public class Autopilot : MonoBehaviour
         M.UI.Press(1);
         Check(M.UI.Panel == "menu" && !M.UI.Departing, "без сохранения «Продолжить» не нажимается");
         M.UI.Press(2);
-        Check(M.UI.Panel == "settings", "«Настройки» открывают панель настроек");
-        yield return Shot("00b_settings");
-        M.UI.SettingsTab(1);
-        yield return Shot("00c_graphics");
-        M.UI.SettingsTab(2);
-        yield return Shot("00d_game");
+        Check(M.UI.Panel == "settings" && M.UI.Transitioning, "«Настройки» открывают панель настроек с переходом");
         M.UI.Back();
+        Check(M.UI.Panel == "settings", "во время перехода повторные нажатия не принимаются");
+        yield return Wait(0.22f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "00b_opening.png"));
+        yield return Shot("00c_settings");
+        Check(!M.UI.Transitioning, "переход в настройки закончился");
+        yield return Volumes();
+        M.UI.Back();
+        Check(M.UI.Panel == "menu", "«Назад» возвращает в главное меню");
+        M.UI.Press(3);
+        Check(M.UI.Panel == "menu", "пока панель растворяется, меню не нажимается");
+        yield return Wait(0.7f);
         M.UI.Press(3);
         Check(M.UI.Panel == "controls", "«Управление» открывает список клавиш");
         yield return Shot("00e_controls");
         M.UI.Back();
+        yield return Wait(0.7f);
         M.UI.Press(4);
         Check(M.UI.Panel == "confirm", "«Выход» спрашивает подтверждение");
         yield return Shot("00f_exit");
@@ -331,6 +342,89 @@ public class Autopilot : MonoBehaviour
             if (Time.realtimeSinceStartup > until) { Fail("переход из меню в кабинет не случился"); yield break; }
             yield return null;
         }
+    }
+
+    static float Loudness()
+    {
+        var data = new float[1024];
+        AudioListener.GetOutputData(data, 0);
+        return Mathf.Sqrt(data.Sum(v => v * v) / data.Length);
+    }
+
+    IEnumerator Listen(Action<float> result)
+    {
+        yield return Wait(0.4f);
+        var loudest = 0f;
+        for (var i = 0; i < 20; i++)
+        {
+            yield return Wait(0.05f);
+            loudest = Mathf.Max(loudest, Loudness());
+        }
+        result(loudest);
+    }
+
+    // Ползунки действуют на настоящий звук: значения доходят до AudioMixer, на нуле наступает тишина.
+    IEnumerator Volumes()
+    {
+        var sounds = M.Sounds;
+        var mixer = Resources.Load<AudioMixer>("GameMixer");
+        var keys = new[] { "MasterVolume", "MusicVolume", "SFXVolume" };
+        var kept = keys.Select(k => PlayerPrefs.HasKey(k) ? PlayerPrefs.GetFloat(k) : (float?)null).ToArray();
+        sounds.Master = 0.8f;
+        sounds.Music = 0.55f;
+        sounds.Effects = 0.7f;
+        yield return Wait(0.2f);
+        bool At(string key, float volume) => mixer.GetFloat(key, out var db) && Mathf.Abs(db - Sounds.Decibels(volume)) < 0.1f;
+        Check(At("MasterVolume", 0.8f) && At("MusicVolume", 0.55f) && At("SFXVolume", 0.7f), "громкости дошли до AudioMixer");
+        float all = 0, master = 0, both = 0, music = 0;
+        yield return Listen(v => all = v);
+        sounds.Master = 0f;
+        yield return Listen(v => master = v);
+        sounds.Master = 0.8f;
+        sounds.Music = 0f;
+        sounds.Effects = 0f;
+        yield return Listen(v => both = v);
+        sounds.Music = 0.55f;
+        yield return Listen(v => music = v);
+        Debug.Log($"AUTOTEST SOUND всё {all:0.00000}, общая 0: {master:0.00000}, музыка и эффекты 0: {both:0.00000}, только музыка {music:0.00000}");
+        Check(all > 0.0005f && master < 0.00002f, "общая громкость 0% выключает весь звук");
+        Check(both < 0.0002f, "музыка и эффекты 0%: все источники заведены в свои группы");
+        Check(music > 0.0005f, "музыка слышна, когда выключены только эффекты");
+        for (var i = 0; i < keys.Length; i++)
+            if (kept[i] is float value) PlayerPrefs.SetFloat(keys[i], value);
+            else PlayerPrefs.DeleteKey(keys[i]);
+        sounds.ApplyVolumes();
+        PlayerPrefs.Save();
+    }
+
+    // Два запуска подряд: «write» меняет громкость музыки, «read» проверяет её после перезапуска и возвращает прежнюю.
+    IEnumerator VolumeProbe()
+    {
+        const string key = "MusicVolume", had = "probe_had", kept = "probe_value";
+        yield return Wait(0.5f);
+        if (volumeProbe == "write")
+        {
+            PlayerPrefs.SetInt(had, PlayerPrefs.HasKey(key) ? 1 : 0);
+            PlayerPrefs.SetFloat(kept, M.Sounds.Music);
+            M.Sounds.Music = 0.33f;
+            PlayerPrefs.Save();
+            Check(Mathf.Approximately(M.Sounds.Music, 0.33f), "перед перезапуском выбрана громкость музыки 33%");
+        }
+        else
+        {
+            var mixer = Resources.Load<AudioMixer>("GameMixer");
+            var loaded = M.Sounds.Music;
+            var applied = mixer.GetFloat(key, out var db) && Mathf.Abs(db - Sounds.Decibels(0.33f)) < 0.1f;
+            if (PlayerPrefs.GetInt(had) == 1) PlayerPrefs.SetFloat(key, PlayerPrefs.GetFloat(kept));
+            else PlayerPrefs.DeleteKey(key);
+            PlayerPrefs.DeleteKey(had);
+            PlayerPrefs.DeleteKey(kept);
+            PlayerPrefs.Save();
+            Check(Mathf.Approximately(loaded, 0.33f) && applied, "после перезапуска громкость загружена и применена к AudioMixer");
+        }
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        Application.Quit(0);
     }
 
     // Замер частоты кадров на месте.
@@ -360,6 +454,11 @@ public class Autopilot : MonoBehaviour
         Directory.CreateDirectory(shots);
         deadline = Time.realtimeSinceStartup + 600f;
         while (M == null || M.PlayerObject == null || M.UI.Panel != "menu") yield return null;
+        if (volumeProbe != null)
+        {
+            yield return VolumeProbe();
+            yield break;
+        }
         yield return MainMenu();
         if (M.LoadedLocation != "Office") yield break;
         yield return Ready();

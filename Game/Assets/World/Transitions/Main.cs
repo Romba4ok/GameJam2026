@@ -58,8 +58,6 @@ public class Main : MonoBehaviour
     IEnumerator Start()
     {
         Application.runInBackground = true;
-        // Самопроверка не подхватывает выбранное игроком разрешение: снимки должны быть одинаковыми.
-        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-selftest") < 0) GameSettings.ApplyStartup();
         var player = PlayerController.Create();
         PlayerObject = player.gameObject;
         State.Player = player;

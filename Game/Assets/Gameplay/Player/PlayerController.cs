@@ -96,7 +96,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
 
     void ReadInput(float dt)
     {
-        View.Look(Input.GetAxis("Mouse X") * GameSettings.Sensitivity, Input.GetAxis("Mouse Y") * GameSettings.Sensitivity);
+        View.Look(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
         View.Aiming = Controls.Held("aim");
         var input = new Vector3(
             (Controls.Held("move_right") ? 1 : 0) - (Controls.Held("move_left") ? 1 : 0), 0,

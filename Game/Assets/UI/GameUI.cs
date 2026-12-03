@@ -167,7 +167,7 @@ public partial class GameUI : MonoBehaviour
         // Экраны настроек сами обрабатывают Esc: иначе то же нажатие тут же закрыло бы паузу.
         var options = OptionsOpen;
         UpdateMenu();
-        if (options || OptionsOpen || Departing || !M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
+        if (options || OptionsOpen || Departing || Revealed || !M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
         if (Controls.Down("pause"))
         {
             if (Panel == "") Open("pause");
@@ -207,10 +207,7 @@ public partial class GameUI : MonoBehaviour
         var scale = Screen.height / 720f;
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
-        var before = GUI.color;
-        GUI.color = new Color(1, 1, 1, Mathf.Lerp(0.35f, 1f, GameSettings.EffectIntensity));
         Overlays();
-        GUI.color = before;
         if (M.Playing && Panel != "death" && Panel != "ending") Hud();
         var scaled = GUI.matrix;
         DrawMenuLayer();
@@ -218,7 +215,7 @@ public partial class GameUI : MonoBehaviour
 
         switch (Panel)
         {
-            case "pause": Pause(); break;
+            case "pause": if (!Revealed) Pause(); break; // настройки ещё растворяются
             case "modal": Modal(); break;
             case "inventory": InventoryPanel(); break;
             case "journal": Journal(); break;

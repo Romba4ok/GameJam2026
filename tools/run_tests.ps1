@@ -62,6 +62,18 @@ if (-not (Test-Path $game)) {
     $lines | Where-Object { $_ -match '^AUTOTEST (FAIL|DONE)' } | ForEach-Object { Write-Host $_ }
     $passed += @($lines -match '^AUTOTEST PASS').Count
     if ($code -ne 0 -or -not ($lines -match '^AUTOTEST DONE')) { $failed += 1; Write-Host "FAIL: автопрохождение, код $code, см. $log" }
+
+    # Два коротких запуска: громкость выбрана в первом, проверена после перезапуска во втором.
+    foreach ($phase in 'write', 'read') {
+        $log = Join-Path $logs "volume_$phase.log"
+        Remove-Item $log -ErrorAction SilentlyContinue
+        $code = Invoke-Limited $game @('-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720',
+            '-selftest', "`"$logs\shots`"", '-volumeprobe', $phase, '-logFile', "`"$log`"")
+        $lines = @(Get-Content $log -Encoding UTF8 -ErrorAction SilentlyContinue)
+        $lines | Where-Object { $_ -match '^AUTOTEST FAIL' } | ForEach-Object { Write-Host $_ }
+        $passed += @($lines -match '^AUTOTEST PASS').Count
+        if ($code -ne 0 -or -not ($lines -match '^AUTOTEST DONE')) { $failed += 1; Write-Host "FAIL: проверка сохранения громкости ($phase), код $code, см. $log" }
+    }
 }
 
 $skipped | ForEach-Object { Write-Host "SKIP $_" }

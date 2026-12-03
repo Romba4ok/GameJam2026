@@ -177,17 +177,32 @@ save("background", clean)
 # ---------- экран настроек ----------
 settings = load("settings.png")
 assert settings.shape[:2] == (941, 1672), "референс настроек изменился: проверь координаты"
-PANEL = (237, 153, 1436, 772)
+PANEL = (235, 152, 1437, 774)
 behind = rect_mask(settings.shape, (PANEL[0] - 4, PANEL[1] - 4, PANEL[2] + 4, PANEL[3] + 4))
 blurred = inpaint(cv2.resize(settings, (418, 235), interpolation=cv2.INTER_AREA),
                   cv2.resize(behind.astype(np.uint8) * 255, (418, 235), interpolation=cv2.INTER_NEAREST) > 0, 6)
 blurred = cv2.GaussianBlur(cv2.resize(blurred, (1672, 941), interpolation=cv2.INTER_CUBIC), (0, 0), 14)
 soft = behind.astype(np.float32)[..., None]
 save("settings_bg", settings * (1 - soft) + blurred * soft)
-save("panel_fill", settings[690:754, 640:1152])
 
-divider, _ = matte(settings, (296, 272, 1384, 304), 34, 120)
-save("divider", divider)
+# Панель берётся из референса целиком (рамка, фактура, тени); нарисованные надписи, ползунки и кнопка убираются.
+drawn = rect_mask(settings.shape, (600, 176, 1075, 270), (288, 270, 1390, 306), (292, 344, 700, 590), (712, 346, 1280, 590),
+                  (1284, 344, 1400, 590), (286, 646, 594, 742))
+bare = smooth_fill(settings, drawn, (660, 640, 1380, 740))
+save("panel", bare[PANEL[1]:PANEL[3], PANEL[0]:PANEL[2]])
+
+# Кнопка «Назад» без надписи: рамка и тёмный фон из референса.
+BACK = (294, 654, 584, 734)
+plain = inpaint(settings, rect_mask(settings.shape, (340, 665, 540, 724)), 6)
+save("back", plain[BACK[1]:BACK[3], BACK[0]:BACK[2]])
+
+# Разделитель вместе с гаснущими концами: всё, чем референс светлее панели без него.
+x0, y0, x1, y1 = (296, 272, 1384, 304)
+under = cv2.GaussianBlur(bare, (0, 0), 2)[y0:y1, x0:x1]
+over = settings[y0:y1, x0:x1]
+alpha = np.clip((lum(over) - lum(under) - 2.5) / 55, 0, 1)
+colour = np.clip(under + (over - under) / np.maximum(alpha, 0.05)[..., None], 0, 255)
+save("divider", np.dstack([colour, alpha * 255]))
 
 cx, cy, r = 1141, 376, 23
 knob = settings[cy - r:cy + r, cx - r:cx + r]
@@ -211,6 +226,11 @@ def capsule(cap_x, mid_x, flip):
 
 save("track_fill", capsule(734, 800, False))
 save("track_empty", capsule(1248, 1200, True))
+
+# Мягкое янтарное свечение регулятора при наведении.
+yy, xx = np.mgrid[0:96, 0:96]
+fade = np.clip(1 - np.hypot(xx + 0.5 - 48, yy + 0.5 - 48) / 48, 0, 1) ** 2
+save("glow", np.dstack([np.full((96, 96, 3), (255, 190, 100)), fade * 255]))
 
 # ---------- атмосфера ----------
 def tile_noise(size, cells):

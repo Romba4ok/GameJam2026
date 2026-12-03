@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Audio;
 
 public enum Sfx { Shot, Empty, Reload, Ricochet, Hit, Armor, Hurt, Death, Dodge, Stop, Rewind, Slow, Sacrifice, Pickup, Boss, Door, Paper, Creak }
 
@@ -17,19 +18,50 @@ public class Sounds : MonoBehaviour
     Vector3 lastStep;
     float walked, nextCreak = 2f;
 
-    public float Master { get => Get("vol_master", 0.8f); set => Set("vol_master", value); }
-    public float Music { get => Get("vol_music", 0.5f); set => Set("vol_music", value); }
-    public float Effects { get => Get("vol_effects", 0.8f); set => Set("vol_effects", value); }
-    public float Ambience { get => Get("vol_ambience", 0.8f); set => Set("vol_ambience", value); }
+    // Группы AudioMixer: Master → Music и SFX, внутри SFX — Ambience. Ползунки двигают Master, Music и SFX.
+    AudioMixer mixer;
+    AudioMixerGroup musicGroup, sfxGroup, ambienceGroup;
+
+    public float Master { get => Saved("MasterVolume", 0.8f); set => Store("MasterVolume", value); }
+    public float Music { get => Saved("MusicVolume", 0.55f); set => Store("MusicVolume", value); }
+    public float Effects { get => Saved("SFXVolume", 0.7f); set => Store("SFXVolume", value); }
     public float Hurry { get; set; } // 0..1: меню разгоняет часы перед переходом в игру
 
-    static float Get(string key, float fallback) => PlayerPrefs.GetFloat(key, fallback);
-    static void Set(string key, float value) => PlayerPrefs.SetFloat(key, value);
+    // Выбранная игроком громкость с проверкой: в сохранённых настройках может оказаться что угодно.
+    public static float Saved(string key, float fallback)
+    {
+        var value = PlayerPrefs.GetFloat(key, fallback);
+        return float.IsNaN(value) ? fallback : Mathf.Clamp01(value);
+    }
+
+    // Линейная громкость в децибелы микшера; -80 дБ у Unity означает тишину.
+    public static float Decibels(float volume) => volume > 0.0001f ? Mathf.Max(-80f, 20f * Mathf.Log10(volume)) : -80f;
+
+    void Store(string key, float value)
+    {
+        PlayerPrefs.SetFloat(key, Mathf.Clamp01(value));
+        ApplyVolumes();
+    }
+
+    public void ApplyVolumes()
+    {
+        if (!mixer) return;
+        mixer.SetFloat("MasterVolume", Decibels(Master));
+        mixer.SetFloat("MusicVolume", Decibels(Music));
+        mixer.SetFloat("SFXVolume", Decibels(Effects));
+        AudioListener.volume = Master > 0f ? 1f : 0f;
+    }
+
+    // В Awake значения микшера ещё перезаписываются начальным снимком, поэтому применяем здесь.
+    void Start() => ApplyVolumes();
+
+    // Группа для звуков, расставленных по локациям.
+    public static AudioMixerGroup Place => instance ? instance.ambienceGroup : null;
 
     // Для игрового кода: молчит, если звуковой системы нет (тесты).
     public static void Play(Sfx sfx)
     {
-        if (instance) instance.effects.PlayOneShot(instance.clips[(int)sfx], instance.Effects);
+        if (instance) instance.effects.PlayOneShot(instance.clips[(int)sfx]);
     }
 
     // Петли для источников в самой локации (часы, стекло под дождём, пламя, механизмы).
@@ -38,18 +70,23 @@ public class Sounds : MonoBehaviour
     void Awake()
     {
         instance = this;
+        mixer = Resources.Load<AudioMixer>("GameMixer");
+        AudioMixerGroup Group(string name) => mixer ? Array.Find(mixer.FindMatchingGroups(name), g => g.name == name) : null;
+        musicGroup = Group("Music");
+        sfxGroup = Group("SFX");
+        ambienceGroup = Group("Ambience");
         var random = new System.Random(13);
         float Noise() => (float)random.NextDouble() * 2f - 1f;
         var low = 0f;
-        rain = Loop(Make("rain", 3f, t => low = low * 0.7f + Noise() * 0.15f));
-        drone = Loop(Make("drone", 4f, t => (Wave(55, t) + Wave(82.5f, t) * 0.6f + Wave(110.25f, t) * 0.2f) * 0.12f));
-        tick = Loop(Make("tick", 1f, t => t < 0.02f ? Wave(1800, t) * (1 - t / 0.02f) * 0.25f : 0f));
+        rain = Loop(Make("rain", 3f, t => low = low * 0.7f + Noise() * 0.15f), ambienceGroup);
+        drone = Loop(Make("drone", 4f, t => (Wave(55, t) + Wave(82.5f, t) * 0.6f + Wave(110.25f, t) * 0.2f) * 0.12f), musicGroup);
+        tick = Loop(Make("tick", 1f, t => t < 0.02f ? Wave(1800, t) * (1 - t / 0.02f) * 0.25f : 0f), ambienceGroup);
         bell = Make("bell", 1.6f, t => (Wave(196, t) + Wave(392, t) * 0.5f + Wave(587, t) * 0.25f) * Mathf.Exp(-3f * t) * 0.25f);
         click = Make("click", 0.25f, t => Wave(660 + 900 * t, t) * Mathf.Exp(-14f * t) * 0.3f);
 
         // Ветер: тихий шум с медленными порывами, целое число порывов на петлю.
         var gust = 0f;
-        wind = Loop(Make("wind", 8f, t => (gust = gust * 0.985f + Noise() * 0.015f) * (1.1f + 0.8f * Wave(0.25f, t)) * 0.9f));
+        wind = Loop(Make("wind", 8f, t => (gust = gust * 0.985f + Noise() * 0.015f) * (1.1f + 0.8f * Wave(0.25f, t)) * 0.9f), ambienceGroup);
         // Тревожная музыка: четыре медленных аккорда в ре миноре и редкие ноты музыкальной шкатулки.
         var chords = new[] { new[] { 146.8f, 174.6f, 220f }, new[] { 116.5f, 146.8f, 174.6f }, new[] { 98f, 116.5f, 146.8f }, new[] { 110f, 138.6f, 164.8f } };
         var box = new[] { 587.3f, 0f, 698.5f, 0f, 0f, 523.3f, 0f, 0f, 466.2f, 0f, 587.3f, 0f, 0f, 554.4f, 0f, 0f };
@@ -61,7 +98,7 @@ public class Sounds : MonoBehaviour
             var note = box[(int)t % 16];
             var since = t % 1f;
             return pad + (note > 0 ? (Wave(note, t) + Wave(note * 2.01f, t) * 0.3f) * Mathf.Exp(-4.5f * since) * Mathf.Min(1f, since * 200f) * 0.05f : 0f);
-        }));
+        }), musicGroup);
         // Меню: дальний гул ночного города с редким цокотом копыт, гром и механические звуки кнопок.
         var murmur = 0f;
         city = Loop(Make("city", 8f, t =>
@@ -69,7 +106,7 @@ public class Sounds : MonoBehaviour
             murmur = murmur * 0.996f + Noise() * 0.004f;
             var hoof = t > 2f && t < 5.5f && t % 0.62f % 0.17f < 0.012f && t % 0.62f < 0.2f;
             return murmur * 1.4f + (hoof ? Noise() * 0.07f * Mathf.Sin(Mathf.PI * (t - 2f) / 3.5f) : 0f);
-        }));
+        }), ambienceGroup);
         city.volume = 0;
         var rumble = 0f;
         thunder = Make("thunder", 5f, t => (rumble = rumble * 0.985f + Noise() * 0.015f) * 5f * Mathf.Min(1f, t * 3f) * Mathf.Exp(-0.8f * t) * (1f + 0.6f * Wave(2.1f, t)));
@@ -102,6 +139,7 @@ public class Sounds : MonoBehaviour
             Make("creak", 0.3f, t => (Wave(96 + 130 * t, t) > 0.7f ? 0.12f : 0f) * Mathf.Sin(Mathf.PI * t / 0.3f) * (0.5f + 0.5f * Noise())),
         };
         effects = gameObject.AddComponent<AudioSource>();
+        effects.outputAudioMixerGroup = sfxGroup;
         effects.ignoreListenerPause = true;
     }
 
@@ -116,9 +154,10 @@ public class Sounds : MonoBehaviour
         return clip;
     }
 
-    AudioSource Loop(AudioClip clip)
+    AudioSource Loop(AudioClip clip, AudioMixerGroup group)
     {
         var source = gameObject.AddComponent<AudioSource>();
+        source.outputAudioMixerGroup = group;
         source.clip = clip;
         source.loop = true;
         source.Play();
@@ -129,7 +168,6 @@ public class Sounds : MonoBehaviour
     {
         var main = Main.I;
         var stopped = TimeController.Stopped;
-        AudioListener.volume = Master;
         if (!main.Playing)
         {
             MenuMix();
@@ -139,44 +177,44 @@ public class Sounds : MonoBehaviour
         var place = main.LoadedLocation;
         var outdoors = place == "London";
         var muffle = stopped ? 0.08f : 1f;
-        rain.volume = (outdoors ? 0.6f : place == "Office" ? 0.2f : 0.08f) * Ambience * muffle;
-        wind.volume = (outdoors ? 0.5f : place == "Cathedral" ? 0.35f : 0.14f) * Ambience * muffle;
-        music.volume = Music * (stopped ? 0.15f : 0.9f);
+        rain.volume = (outdoors ? 0.6f : place == "Office" ? 0.2f : 0.08f) * muffle;
+        wind.volume = (outdoors ? 0.5f : place == "Cathedral" ? 0.35f : 0.14f) * muffle;
+        music.volume = stopped ? 0.15f : 0.9f;
         music.pitch = WorldClock.Rewinding ? -1.6f : TimeController.Slowed ? 0.6f : place == "Cathedral" ? 0.89f : 1f;
-        drone.volume = Music * 0.5f * (stopped ? 0.2f : 1f);
+        drone.volume = stopped ? 0.1f : 0.5f;
         Creaks(place);
         drone.pitch = main.LoadedLocation == "Cathedral" ? 1.35f : TimeController.Slowed ? 0.7f : 1f;
-        tick.volume = Ambience * (stopped ? 0f : 0.5f);
+        tick.volume = stopped ? 0f : 0.5f;
         tick.pitch = TimeController.Slowed ? 0.5f : 1f;
     }
 
     // Главное меню: дождь, ветер, город, тиканье, редкие гром и колокол.
     void MenuMix()
     {
-        rain.volume = 0.55f * Ambience;
-        wind.volume = 0.3f * Ambience;
-        city.volume = 0.55f * Ambience;
-        tick.volume = Ambience * (0.32f + 0.68f * Hurry);
+        rain.volume = 0.55f;
+        wind.volume = 0.3f;
+        city.volume = 0.55f;
+        tick.volume = 0.32f + 0.68f * Hurry;
         tick.pitch = 1f + Hurry * 1.6f;
-        music.volume = Music * 0.75f;
+        music.volume = 0.75f;
         music.pitch = 1f;
-        drone.volume = Music * 0.45f;
+        drone.volume = 0.45f;
         drone.pitch = 1f;
         if (Time.unscaledTime > nextThunder)
         {
             nextThunder = Time.unscaledTime + UnityEngine.Random.Range(18f, 40f);
-            effects.PlayOneShot(thunder, Ambience * UnityEngine.Random.Range(0.35f, 0.7f));
+            effects.PlayOneShot(thunder, UnityEngine.Random.Range(0.35f, 0.7f));
         }
         if (Time.unscaledTime > nextToll)
         {
             nextToll = Time.unscaledTime + UnityEngine.Random.Range(40f, 75f);
-            effects.PlayOneShot(bell, Ambience * 0.3f);
+            effects.PlayOneShot(bell, 0.3f);
         }
     }
 
-    public void Hover() => effects.PlayOneShot(hover, Effects * 0.7f);
-    public void Press() => effects.PlayOneShot(press, Effects);
-    public void Windup() => effects.PlayOneShot(windup, Effects);
+    public void Hover() => effects.PlayOneShot(hover, 0.7f);
+    public void Press() => effects.PlayOneShot(press);
+    public void Windup() => effects.PlayOneShot(windup);
 
     // Скрип половиц под ногами там, где пол деревянный.
     void Creaks(string place)
@@ -191,16 +229,16 @@ public class Sounds : MonoBehaviour
         walked = 0;
         nextCreak = UnityEngine.Random.Range(1.5f, 4.5f);
         effects.pitch = 1f;
-        effects.PlayOneShot(clips[(int)Sfx.Creak], Effects * UnityEngine.Random.Range(0.4f, 0.9f));
+        effects.PlayOneShot(clips[(int)Sfx.Creak], UnityEngine.Random.Range(0.4f, 0.9f));
     }
 
-    public void Click() => effects.PlayOneShot(click, Effects);
+    public void Click() => effects.PlayOneShot(click);
 
     public IEnumerator ThirteenBells()
     {
         for (var i = 0; i < 13; i++)
         {
-            effects.PlayOneShot(bell, Effects);
+            effects.PlayOneShot(bell);
             yield return new WaitForSecondsRealtime(0.55f);
         }
     }

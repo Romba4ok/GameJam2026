@@ -76,8 +76,8 @@ public class ThirdPersonCamera : MonoBehaviour
 
         stride += speed * dt * 1.9f;
         bobSize = Mathf.MoveTowards(bobSize, Aiming ? 0f : Mathf.Min(1f, speed / 4.8f) * (0.022f + run * 0.016f), dt * 0.15f);
-        var bob = Vector3.up * (Mathf.Sin(stride * 2f) * bobSize * GameSettings.CameraBob);
-        var jitter = shake > 0 && Time.timeScale > 0 ? Random.insideUnitSphere * shake * (0.25f * GameSettings.EffectIntensity) : Vector3.zero;
+        var bob = Vector3.up * (Mathf.Sin(stride * 2f) * bobSize);
+        var jitter = shake > 0 && Time.timeScale > 0 ? Random.insideUnitSphere * shake * 0.25f : Vector3.zero;
         transform.position = pivot + direction * reach + bob + jitter;
         transform.rotation = smooth;
         Lens.fieldOfView = Mathf.Lerp(65 + run * 7f, 48, aim);

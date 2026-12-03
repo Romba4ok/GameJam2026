@@ -31,7 +31,7 @@ Shader "Hidden/ThirteenthHour/MenuScene"
             float4 _Lamps[10];   // x, y, радиус, сила
             float4 _State;       // время, зажигание фонарей, туман, дождь
             float4 _Move;        // параллакс x, y; поворот шестерни; угол минутной стрелки
-            float4 _Reveal;      // яркость кадра, проявление часов, механика (1 — главное меню), полное качество
+            float4 _Reveal;      // яркость кадра, проявление часов, механика (1 — главное меню)
             float _Alpha;
 
             struct v2f { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -60,7 +60,7 @@ Shader "Hidden/ThirteenthHour/MenuScene"
                 float2 p = lerp(screen, size * 0.5 + (screen - size * 0.5) * 0.994 + _Move.xy, depth);
 
                 float4 masks = tex2D(_Masks, float2(p.x / size.x, 1 - p.y / size.y));
-                float road = masks.g * _Reveal.w * _Reveal.z;
+                float road = masks.g * _Reveal.z;
                 float2 look = p;
                 look.x += sin(p.y * 0.42 + t * 2.1) * 0.9 * road;
                 float3 colour = tex2D(_MainTex, float2(look.x / size.x, 1 - look.y / size.y)).rgb;
@@ -120,7 +120,7 @@ Shader "Hidden/ThirteenthHour/MenuScene"
                 }
 
                 // Туман: две медленные волны шума под нарисованной маской.
-                float drift = t * _Reveal.w;
+                float drift = t;
                 float a = tex2D(_Noise, p / float2(760, 430) + drift * float2(0.0085, 0.0012)).a;
                 float b = tex2D(_Noise, p / float2(410, 250) - drift * float2(0.0121, 0.0021)).a;
                 float cloud = smoothstep(0.12, 0.62, a * b * 1.6 + a * 0.15);
@@ -128,9 +128,9 @@ Shader "Hidden/ThirteenthHour/MenuScene"
 
                 // Дождь под небольшим углом: дальний, средний и ближний слой.
                 float2 slant = float2(p.x + p.y * 0.14, p.y);
-                float far = tex2D(_Noise, (slant - float2(0, t * 520)) / float2(390, -390)).r * _Reveal.w;
+                float far = tex2D(_Noise, (slant - float2(0, t * 520)) / float2(390, -390)).r;
                 float middle = tex2D(_Noise, (slant - float2(0, t * 820)) / float2(520, -520) + 0.37).g;
-                float close = tex2D(_Noise, (slant - float2(0, t * 1320)) / float2(760, -760) + 0.71).b * _Reveal.w;
+                float close = tex2D(_Noise, (slant - float2(0, t * 1320)) / float2(760, -760) + 0.71).b;
                 float rain = far * 0.075 + middle * 0.10 + close * 0.075;
                 float3 drop = lerp(_RainColor.rgb, _LampColor.rgb * 2.2, saturate(glow * 1.3));
                 colour += drop * rain * (0.35 + glow * 1.4) * (1 - masks.b * 0.82) * _State.w * 0.55;

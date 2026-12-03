@@ -80,6 +80,7 @@ public partial class GameUI
             if (Button("Здоровье, время, патроны")) { M.Player.SpawnAt(player.position, player.rotation, true); M.Player.Resupply(); }
             if (Button("Все способности"))
                 foreach (var a in AllAbilities) S.Progression.Grant(a, M.Player);
+            if (Button(Atmosphere.LowQuality ? "Графика: простая" : "Графика: полная")) Atmosphere.LowQuality = !Atmosphere.LowQuality;
             if (Button("Все улучшения"))
                 foreach (var u in Progression.All)
                     if (!S.Progression.Upgrades.Contains(u.id) && M.Player.ApplyUpgrade(u.id)) S.Progression.Upgrades.Add(u.id);

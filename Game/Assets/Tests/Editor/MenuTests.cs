@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.Audio;
 using static TestRunner;
 
 public static class MenuTests
@@ -12,7 +13,7 @@ public static class MenuTests
         var shader = Resources.Load<Shader>("Menu/MenuScene");
         Check(shader && shader.isSupported, "шейдер живого фона меню собирается");
         var names = new[] { "background", "settings_bg", "title", "line", "subtitle", "button", "button_active", "label0", "label1", "label2", "label3", "label4",
-            "gear", "noise", "masks", "panel_fill", "divider", "knob", "track_fill", "track_empty" };
+            "gear", "noise", "masks", "panel", "back", "glow", "divider", "knob", "track_fill", "track_empty" };
         var missing = names.Where(n => !Resources.Load<Texture2D>("Menu/" + n)).ToList();
         Check(missing.Count == 0, "все картинки меню на месте: " + string.Join(", ", missing));
         var background = Resources.Load<Texture2D>("Menu/background");
@@ -30,7 +31,7 @@ public static class MenuTests
             var cover = MenuLayout.Cover(w, h);
             Check(MenuLayout.Buttons.All(b => Visible(cover, b)) && Visible(cover, MenuLayout.Title) && cover.width >= w - 0.5f && cover.height >= h - 0.5f,
                 $"{w}x{h}: фон закрывает экран, название и кнопки в кадре");
-            Check(Visible(MenuLayout.Panels(w, h), new Rect(180, 92, 1312, 790)) && Visible(MenuLayout.Panels(w, h), new Rect(442, 796, 788, 64)), $"{w}x{h}: панели настроек и управления в кадре");
+            Check(Visible(MenuLayout.Panels(w, h), new Rect(180, 92, 1312, 790)) && Visible(MenuLayout.Panels(w, h), MenuLayout.SettingsPanel), $"{w}x{h}: панели настроек и управления в кадре");
         }
 
         var listed = MenuLayout.Controls.SelectMany(c => c.rows).ToList();
@@ -39,15 +40,24 @@ public static class MenuTests
         Check(forgotten.Count == 0, "экран «Управление» перечисляет все действия: " + string.Join(", ", forgotten));
         Check(listed.All(r => r.used.All(a => r.keys.Split(' ').Contains(MenuLayout.KeyName(Controls.Map[a])))), "клавиши на экране «Управление» совпадают с назначенными");
 
-        var resolutions = GameSettings.Resolutions(1920, 1080, new[] { new Vector2Int(800, 600), new Vector2Int(1920, 1080), new Vector2Int(3840, 2160) });
-        Check(resolutions.Count > 1 && resolutions.All(r => r.x >= 1280 && r.x <= 1920 && r.y <= 1080) && resolutions.Distinct().Count() == resolutions.Count,
-            "список разрешений ограничен монитором и без повторов");
+        var panel = Resources.Load<Texture2D>("Menu/panel");
+        Check(panel && panel.width == (int)MenuLayout.SettingsPanel.width && panel.height == (int)MenuLayout.SettingsPanel.height, "панель настроек в размере референса");
 
-        var had = PlayerPrefs.HasKey("mouse_sensitivity");
-        var before = GameSettings.Sensitivity;
-        GameSettings.Sensitivity = 99f;
-        Check(Mathf.Approximately(GameSettings.Sensitivity, 2f), "чувствительность мыши сохраняется и не выходит за пределы");
-        if (had) GameSettings.Sensitivity = before;
-        else PlayerPrefs.DeleteKey("mouse_sensitivity");
+        Check(MenuLayout.SliderValue(0) == 0f && MenuLayout.SliderValue(2000) == 1f && Mathf.Approximately(MenuLayout.SliderValue(MenuLayout.KnobX(0.55f)), 0.55f),
+            "ползунок: положение мыши превращается в громкость и обратно");
+        Check(Mathf.Approximately(MenuLayout.Nudge(0.55f, 1), 0.56f) && MenuLayout.Nudge(1f, 1) == 1f && MenuLayout.Nudge(0f, -1) == 0f, "шаг ползунка с клавиатуры 1%, без выхода за пределы");
+        Check(Sounds.Decibels(0f) == -80f && Mathf.Approximately(Sounds.Decibels(1f), 0f) && Mathf.Abs(Sounds.Decibels(0.5f) + 6.02f) < 0.01f,
+            "громкость переводится в децибелы, ноль — тишина");
+
+        const string key = "test_volume";
+        var fresh = Mathf.Approximately(Sounds.Saved(key, 0.55f), 0.55f);
+        PlayerPrefs.SetFloat(key, 7f);
+        var clamped = Sounds.Saved(key, 0.55f) == 1f;
+        PlayerPrefs.DeleteKey(key);
+        Check(fresh && clamped, "громкость: значение по умолчанию и проверка пределов");
+
+        var mixer = Resources.Load<AudioMixer>("GameMixer");
+        Check(mixer && new[] { "Music", "SFX", "Ambience" }.All(n => mixer.FindMatchingGroups(n).Any(g => g.name == n)), "в AudioMixer есть группы Music, SFX и Ambience");
+        Check(mixer && new[] { "MasterVolume", "MusicVolume", "SFXVolume" }.All(n => mixer.GetFloat(n, out _)), "параметры громкости AudioMixer открыты");
     }
 }

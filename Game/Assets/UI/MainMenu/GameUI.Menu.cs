@@ -20,7 +20,8 @@ public partial class GameUI
 
     static bool introSeen;
     Material scene;
-    float introStart, skippedAt = -9f, leaving = -1f, arriving = -1f, flashAt = -9f, blend, gearAngle, handAngle = 5.683f;
+    float introStart, skippedAt = -9f, leaving = -1f, arriving = -1f, flashAt = -9f, reveal, gearAngle, handAngle = 5.683f;
+    string overlay = "settings"; // какая панель сейчас проявляется или растворяется
     int cursor, flashed;
     bool menuShown, hasSave;
     Action departure;
@@ -31,7 +32,12 @@ public partial class GameUI
     string askTitle = "", askBody = "", askYes = "", askBack = "menu";
     Action askAction;
 
-    bool OptionsOpen => Panel == "settings" || Panel == "controls" || Panel == "confirm";
+    bool FullPanel => Panel == "settings" || Panel == "controls";
+    bool OptionsOpen => FullPanel || Panel == "confirm";
+    bool Revealed => reveal > 0f;
+    // Переход между меню и панелью ещё идёт: нажатия в это время не принимаются.
+    public bool Transitioning => FullPanel ? reveal < 1f : reveal > 0f;
+    float Veil => Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.3f, 0.7f, reveal)); // размытие фона и сама панель
     public bool InMainMenu => !M.Playing && (Panel == "menu" || OptionsOpen);
     public bool IntroDone => Time.unscaledTime - introStart >= IntroLength;
     public bool Departing => leaving >= 0;
@@ -61,7 +67,7 @@ public partial class GameUI
     // Нажатие кнопки меню: мышью, клавиатурой или из самопроверки.
     public void Press(int index)
     {
-        if (Panel != "menu" || Departing || (index == 1 && !hasSave)) return;
+        if (Panel != "menu" || Departing || Revealed || (index == 1 && !hasSave)) return;
         cursor = flashed = index;
         flashAt = Time.unscaledTime;
         M.Sounds.Press();
@@ -137,7 +143,8 @@ public partial class GameUI
         handAngle += dt * (0.07f + hurry * hurry * 11f);
         for (var i = 0; i < glow.Length; i++)
             glow[i] = Mathf.MoveTowards(glow[i], Panel == "menu" && cursor == i && IntroDone ? 1f : 0f, dt / 0.21f);
-        blend = Mathf.MoveTowards(blend, (Panel == "settings" || Panel == "controls") && !M.Playing ? 1f : 0f, dt / 0.3f);
+        if (FullPanel) overlay = Panel;
+        reveal = Mathf.MoveTowards(reveal, FullPanel ? 1f : 0f, dt / 0.5f);
         var mouse = Input.mousePosition;
         var aim = new Vector2(Mathf.Clamp(mouse.x / Screen.width * 2 - 1, -1, 1) * -5f, Mathf.Clamp(mouse.y / Screen.height * 2 - 1, -1, 1) * 3f);
         parallax = Vector2.Lerp(parallax, aim, 1f - Mathf.Exp(-3f * dt));
@@ -154,6 +161,7 @@ public partial class GameUI
         }
         if (arriving >= 0 && M.Busy) arriving = now; // чёрный экран держится, пока локация грузится
 
+        if (Transitioning) return;
         if (OptionsOpen)
         {
             UpdateOptions();
@@ -198,22 +206,26 @@ public partial class GameUI
     void DrawMenuLayer()
     {
         var old = GUI.matrix;
+        ReleaseSlider();
         if (InMainMenu)
         {
             GUI.matrix = Matrix4x4.identity;
             if (Event.current.type == EventType.Repaint) DrawScene();
-            if (blend < 1f)
+            // Сначала гаснут название и кнопки, потом размывается фон и проявляется панель.
+            var main = 1f - Mathf.InverseLerp(0f, 0.3f, reveal);
+            if (main > 0f)
             {
                 GUI.matrix = Fit(MenuLayout.Cover(Screen.width, Screen.height));
-                DrawMain((1f - blend) * (Departing ? 1f - Mathf.Clamp01((Time.unscaledTime - leaving) / 0.4f) : 1f));
+                DrawMain(main * (Departing ? 1f - Mathf.Clamp01((Time.unscaledTime - leaving) / 0.4f) : 1f));
             }
         }
-        if (OptionsOpen)
+        if (Revealed || Panel == "confirm")
         {
             GUI.matrix = Matrix4x4.identity;
-            if (M.Playing) Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.72f));
+            if (M.Playing) Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0, 0, 0, 0.72f * Veil));
             GUI.matrix = Fit(MenuLayout.Panels(Screen.width, Screen.height));
-            DrawOptions(M.Playing || Panel == "confirm" ? 1f : blend);
+            if (Revealed) DrawOptions(overlay, Veil, Mathf.InverseLerp(0.7f, 1f, reveal));
+            else DrawOptions("confirm", 1f, 1f);
         }
         GUI.matrix = old;
     }
@@ -252,18 +264,17 @@ public partial class GameUI
             scene.SetTexture("_Masks", MenuArt("masks"));
             scene.SetTexture("_Gear", MenuArt("gear"));
         }
-        if (blend < 1f) Pass("background", StreetLamps, true, 1f);
-        if (blend > 0f) Pass("settings_bg", BlurredLamps, false, blend);
+        if (Veil < 1f) Pass("background", StreetLamps, true, 1f);
+        if (Veil > 0f) Pass("settings_bg", BlurredLamps, false, Veil);
     }
 
     void Pass(string texture, Vector4[] lamps, bool mechanics, float alpha)
     {
-        var full = !GameSettings.ReducedAtmosphere;
         var image = Intro(0.5f, 1.5f);
         scene.SetVectorArray("_Lamps", lamps);
-        scene.SetVector("_State", new Vector4(Time.unscaledTime % 3600f, Intro(0.7f, 1.8f), image * (full ? 1f : 0.6f), image));
+        scene.SetVector("_State", new Vector4(Time.unscaledTime % 3600f, Intro(0.7f, 1.8f), image, image));
         scene.SetVector("_Move", new Vector4(parallax.x, parallax.y, gearAngle, handAngle));
-        scene.SetVector("_Reveal", new Vector4(image, Intro(1.5f, 2.3f), mechanics ? 1 : 0, full ? 1 : 0));
+        scene.SetVector("_Reveal", new Vector4(image, Intro(1.5f, 2.3f), mechanics ? 1 : 0, 0));
         scene.SetFloat("_Alpha", alpha);
         Graphics.DrawTexture(mechanics ? MenuLayout.Cover(Screen.width, Screen.height) : MenuLayout.Centred(Screen.width, Screen.height), MenuArt(texture), scene);
     }
@@ -292,7 +303,7 @@ public partial class GameUI
         }
         Picture(MenuArt("subtitle"), MenuLayout.Subtitle, alpha * Intro(2.4f, 3f));
 
-        var ready = IntroDone && !Departing && Panel == "menu" && Time.unscaledTime - skippedAt > 0.3f;
+        var ready = IntroDone && !Departing && Panel == "menu" && !Revealed && Time.unscaledTime - skippedAt > 0.3f;
         for (var i = 0; i < MenuLayout.Buttons.Length; i++)
         {
             var rect = MenuLayout.Buttons[i];

@@ -13,6 +13,7 @@ public class Emitter : MonoBehaviour
         if (!clip || !Main.I) return;
         source = gameObject.AddComponent<AudioSource>();
         source.clip = clip;
+        source.outputAudioMixerGroup = Sounds.Place;
         source.loop = true;
         source.spatialBlend = 1f;
         source.rolloffMode = AudioRolloffMode.Linear;
@@ -26,7 +27,7 @@ public class Emitter : MonoBehaviour
     void Update()
     {
         if (!source) return;
-        source.volume = TimeController.Stopped || !Main.I.Playing ? 0f : volume * Main.I.Sounds.Ambience;
+        source.volume = TimeController.Stopped || !Main.I.Playing ? 0f : volume;
         source.pitch = WorldClock.Rewinding ? -1.8f : TimeController.Slowed ? 0.55f : 1f;
     }
 }
