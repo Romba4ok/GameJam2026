@@ -1381,7 +1381,8 @@ public class Autopilot : MonoBehaviour
         yield return Wait(0.3f);
         Check(M.Continue(), "продолжение из сохранения");
         yield return Ready();
-        Check(S.Board.Links.Contains(BoardNotes.Key("testimony_hale", "testimony_eleanor")) && S.Board.Seen.Contains("doc_chronology"), "нити доски пережили загрузку");
+        // Подтверждённая выводом нить не хранится среди предположений: после загрузки её рисует сам сюжет.
+        Check(S.Board.Threads(S.Inventory, S.Flags).Any(t => t.confirmed && BoardNotes.Key(t.a, t.b) == BoardNotes.Key("testimony_hale", "testimony_eleanor")) && S.Board.Seen.Contains("doc_chronology"), "нити доски пережили загрузку");
         Check(M.LoadedLocation == "Archive" && S.Has("apprentice_saved") && S.Has("first_launch_heard") && P.HasAbility("unlock_restore"),
             "сохранение восстанавливает место, решения и способности");
 
