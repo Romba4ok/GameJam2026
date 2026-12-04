@@ -98,7 +98,67 @@ def water():
     return np.ones((N, N)), h, 0.6
 
 
+def cells(count, jitter_seed):
+    """Бесшовная сетка Вороного: разница расстояний до двух ближайших точек (мала на границах ячеек)."""
+    r = np.random.default_rng(jitter_seed)
+    y, x = np.mgrid[0:N, 0:N] / N
+    d1 = np.full((N, N), 9.0)
+    d2 = np.full((N, N), 9.0)
+    for cx, cy in r.random((count, 2)):
+        dx = np.abs(x - cx); dx = np.minimum(dx, 1 - dx)
+        dy = np.abs(y - cy); dy = np.minimum(dy, 1 - dy)
+        d = np.sqrt(dx * dx + dy * dy)
+        d2 = np.minimum(d2, np.maximum(d1, d))
+        d1 = np.minimum(d1, d)
+    return d2 - d1
+
+
+def porcelain():
+    # Старый фарфор манекена: мелкое кракелюре, редкие крупные трещины, грязь в пятнах и потёртости.
+    warp = noise(0.05) * 0.004
+    fine = cells(90, 7) + warp
+    big = cells(14, 8) + warp * 2
+    craze = np.exp(-(fine / 0.0025) ** 2) * np.clip(0.6 + 0.6 * noise(0.1), 0, 1)
+    crack = np.exp(-(big / 0.0035) ** 2) * np.clip(0.3 + 0.8 * noise(0.15), 0, 1)
+    grime = np.clip(noise(0.12) * 0.6 + noise(0.03) * 0.3, -1, 2)
+    wear = np.clip(noise(0.02) - 1.4, 0, None)
+    shade = 0.9 + 0.05 * grime - 0.3 * craze - 0.6 * crack + 0.08 * wear + 0.015 * noise(0.002)
+    return shade, -craze * 0.8 - crack * 2.0 + 0.1 * noise(0.03), 0.4
+
+
+def rag():
+    # Грубая рваная ткань: толстое плетение, вертикальные потёки грязи, протёртости.
+    y, x = np.mgrid[0:N, 0:N]
+    weave = np.sin(x * 2 * np.pi / 5) * np.sin(y * 2 * np.pi / 5)
+    streak = noise(0.004, aniso=(1.0, 0.05))
+    stains = np.clip(noise(0.1) - 0.6, 0, None)
+    worn = np.clip(noise(0.03) - 1.5, 0, None)
+    shade = 0.82 + 0.06 * weave + 0.05 * streak - 0.12 * stains + 0.15 * worn + 0.03 * noise(0.002)
+    return shade, weave * 0.8 + streak * 0.4 - worn, 0.35
+
+
+def page():
+    # Старая бумага: рукописные строки, жёлтые пятна по краям и сгибы.
+    r = np.random.default_rng(21)
+    y, x = np.mgrid[0:N, 0:N] / N
+    ink = np.zeros((N, N))
+    for row in np.arange(0.1, 0.92, 0.075):
+        start, end = r.uniform(0.06, 0.14), r.uniform(0.6, 0.92)
+        # Буквы: петли синусоидой с разной высотой, промежутки между словами.
+        loops = np.sin(x * 2 * np.pi * 70 + r.uniform(0, 6)) * (0.008 + 0.004 * np.sin(x * 2 * np.pi * 23))
+        base = row + 0.004 * np.sin(x * 2 * np.pi * r.uniform(1, 3)) + loops
+        words = np.sin(x * 2 * np.pi * r.uniform(5, 8) + r.uniform(0, 6)) > -0.6
+        stroke = np.exp(-((y - base) / 0.0028) ** 2)
+        ink = np.maximum(ink, stroke * words * ((x > start) & (x < end)))
+    stains = np.clip(noise(0.08) - 0.5, 0, None)
+    fold = np.exp(-((x - 0.5) / 0.004) ** 2) * 0.5
+    shade = 0.95 + 0.02 * noise(0.01) - 0.12 * stains - 0.6 * ink - 0.08 * fold
+    return shade, noise(0.01) * 0.3 - fold, 0.2
+
+
 KINDS = {"Water": water, "Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather}
+# Новые виды идут после тумана: так шум старых текстур не меняется.
+LATE = {"Porcelain": porcelain, "TornCloth": rag, "Page": page}
 
 
 def fog_wall(out):
@@ -123,6 +183,10 @@ def main():
         save(out, name, shade, height, bump)
         print("TEXTURE", name)
     fog_wall(out)
+    for name, fn in LATE.items():
+        shade, height, bump = fn()
+        save(out, name, shade, height, bump)
+        print("TEXTURE", name)
 
 
 main()

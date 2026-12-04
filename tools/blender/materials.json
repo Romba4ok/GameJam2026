@@ -825,8 +825,8 @@
    "name": "EN_FacelessRag",
    "color": "1E1B19",
    "source": "enemies.py",
-   "texture": "Fabric",
-   "tile": 0.5
+   "texture": "TornCloth",
+   "tile": 0.4
   },
   {
    "metal": 0.0,
@@ -849,8 +849,8 @@
    "name": "EN_FacelessSkin",
    "color": "7A746C",
    "source": "enemies.py",
-   "texture": null,
-   "tile": 0
+   "texture": "Porcelain",
+   "tile": 0.45
   },
   {
    "metal": 0.0,
@@ -951,14 +951,14 @@
   {
    "metal": 0.0,
    "rough": 0.85,
-   "glow": "E0B070",
-   "strength": 0.5,
+   "glow": null,
+   "strength": 0.0,
    "alpha": 1.0,
    "name": "EN_Page",
-   "color": "D7C5A1",
+   "color": "D9C49A",
    "source": "enemies.py",
-   "texture": null,
-   "tile": 0
+   "texture": "Page",
+   "tile": 0.11
   },
   {
    "metal": 0.0,
@@ -969,8 +969,8 @@
    "name": "EN_Porcelain",
    "color": "CFC3B0",
    "source": "enemies.py",
-   "texture": null,
-   "tile": 0
+   "texture": "Porcelain",
+   "tile": 0.45
   },
   {
    "metal": 0.0,
@@ -981,8 +981,8 @@
    "name": "EN_PorcelainJoint",
    "color": "8E8474",
    "source": "enemies.py",
-   "texture": null,
-   "tile": 0
+   "texture": "Porcelain",
+   "tile": 0.45
   },
   {
    "metal": 0.0,
