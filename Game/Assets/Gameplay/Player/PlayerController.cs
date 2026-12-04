@@ -354,7 +354,8 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
 
     void Used(string id, Sfx sound, Color color, float ring)
     {
-        Model.WatchFlare(color);
+        Model.WatchFlare(color, id == "unlock_slow" ? PlayerModel.Gesture.Slow : id == "unlock_rewind" ? PlayerModel.Gesture.Rewind
+            : id == "sacrifice" ? PlayerModel.Gesture.Sacrifice : PlayerModel.Gesture.Stop);
         Sounds.Play(sound);
         Fx.Ring(transform.position + Vector3.up * 0.1f, ring, color, 0.7f);
         GameEvents.RaiseAbilityUsed(id);

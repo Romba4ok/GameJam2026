@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.cane", Cane), ("animation.pupil", Pupil), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold), ("mechanism.shutter", Shutter) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.cane", Cane), ("animation.hands", Hands), ("animation.pupil", Pupil), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold), ("mechanism.shutter", Shutter) };
 
     // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
     static void People()
@@ -137,6 +137,40 @@ public static class PlayerTests
         var jump = 0f;
         for (var i = 1; i <= 330; i++) jump = Mathf.Max(jump, Mathf.Abs(At(i / 330f) - At((i - 1) / 330f)));
         Check(jump < 4f && Mathf.Abs(At(1f)) < 0.5f, "движение без рывков и кончается у бедра");
+    }
+
+    // Часы, перезарядка и рывок различаются по фазам, а гильзы не падают раньше открытого барабана.
+    static void Hands()
+    {
+        float Up(PlayerModel.Gesture g, float k) => PlayerModel.WatchPose(g, k).share;
+        Check(Up(PlayerModel.Gesture.Stop, 0.15f) > 0.99f && Up(PlayerModel.Gesture.Slow, 0.15f) < 0.4f, "стоп сжимает часы сразу, замедление дожимает");
+        Check(PlayerModel.WatchPose(PlayerModel.Gesture.Sacrifice, 0.4f).elbow > PlayerModel.WatchPose(PlayerModel.Gesture.Look, 0.4f).elbow + 30f, "жертва ведёт часы к груди, эхо держит перед глазами");
+
+        var dips = 0;
+        var jump = 0f;
+        var last = PlayerModel.ReloadPose(0);
+        var down = false;
+        for (var i = 1; i <= 280; i++)
+        {
+            var now = PlayerModel.ReloadPose(i / 280f);
+            jump = Mathf.Max(jump, Mathf.Abs(now.pitch - last.pitch));
+            if (!down && now.pitch > -15f) dips++;
+            down = now.pitch > -15f;
+            last = now;
+        }
+        Check(dips == 3 && jump < 5f, "перезарядка: три захода за патронами без рывков, " + dips);
+        Check(PlayerModel.DashPose(0.12f).bend > 0.9f && PlayerModel.DashPose(0.5f).lean > 0.95f && PlayerModel.DashPose(0.84f).bend > 0.9f && PlayerModel.DashPose(1f).lean < 0.01f, "рывок: присед, толчок, приземление");
+
+        var p = TestWorld.Create();
+        var c = GameplayConfig.Current;
+        TestWorld.Shoot(p, new Vector3(0, 1.4f, 20));
+        p.Reload();
+        p.Gun.Tick(0.05f);
+        p.Model.Animate(false, false, false, p.Gun, 0.05f);
+        Check(p.Model.Spilling == 1, "в начале перезарядки гильзы ещё в барабане");
+        p.Gun.Tick(c.reloadTime * 0.3f);
+        p.Model.Animate(false, false, false, p.Gun, 0.05f);
+        Check(p.Model.Spilling == 0, "барабан открыт: гильзы ссыпались");
     }
 
     static void Hero()

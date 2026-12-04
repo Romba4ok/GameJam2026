@@ -166,10 +166,23 @@ public class PlayerModel : MonoBehaviour
     public void ShowRound(BulletKind kind) =>
         Cartridge(kind, transform.position + transform.right * 0.6f + Vector3.up * 1.45f, 6f, Vector3.up * 0.3f, 0f, 0.9f)?.SetParent(transform, true);
 
+    // Гильзы ссыпаются, когда барабан открыт; отменённая перезарядка их не роняет.
+    public int Spilling { get; private set; }
+    BulletKind spillKind;
+
     public void DropRounds(BulletKind kind, int count)
     {
+        spillKind = kind;
+        Spilling = count;
+    }
+
+    void Spill(Revolver gun)
+    {
+        if (Spilling == 0 || gun.Reloading && gun.ReloadShare < ReloadOpen) return;
+        var count = gun.Reloading ? Spilling : 0;
+        Spilling = 0;
         for (var i = 0; i < count; i++)
-            Cartridge(kind, Muzzle.position - Muzzle.forward * 0.2f, 2.5f, Random.insideUnitSphere + Vector3.up, 9f, 0.7f);
+            Cartridge(spillKind, Muzzle.position - Muzzle.forward * 0.2f, 2.5f, Random.insideUnitSphere + Vector3.up, 9f, 0.7f);
     }
 
     Transform Cartridge(BulletKind kind, Vector3 at, float scale, Vector3 velocity, float gravity, float life)
@@ -187,10 +200,68 @@ public class PlayerModel : MonoBehaviour
         return round.transform;
     }
 
-    public void WatchFlare(Color color)
+    public enum Gesture { Stop, Slow, Rewind, Look, Sacrifice }
+    Gesture gesture;
+
+    public void WatchFlare(Color color, Gesture kind = Gesture.Stop)
     {
         watch.color = color;
+        gesture = kind;
         glow = cast = 1f; // левая рука поднимает часы
+        if (kind != Gesture.Sacrifice || !Application.isPlaying) return;
+        // Жертва: короткий поток от тела к часам у груди.
+        var to = transform.position + transform.up * 1.25f + transform.forward * 0.3f;
+        for (var i = 0; i < 9; i++)
+        {
+            var from = to + Random.onUnitSphere * 0.7f;
+            var mote = Fx.Part(null, PrimitiveType.Sphere, from, Vector3.one * 0.045f, Fx.Mat(color, true), "Mote");
+            var fade = mote.AddComponent<FxFade>();
+            fade.life = 0.4f;
+            fade.velocity = (to - from) / 0.4f;
+        }
+    }
+
+    // Левая рука с часами на доле жеста: насколько поднята, угол плеча и локтя. Начало общее, итог у каждого свой.
+    public static (float share, float pitch, float elbow) WatchPose(Gesture kind, float k)
+    {
+        float Hold(float up, float down) => k < up ? Mathf.SmoothStep(0, 1, k / up) : k > down ? Mathf.SmoothStep(0, 1, (1f - k) / (1f - down)) : 1f;
+        return kind switch
+        {
+            Gesture.Stop => (Hold(0.12f, 0.7f), -58f, 112f), // сжал и замер
+            Gesture.Slow => (Hold(0.45f, 0.75f), Mathf.Lerp(-70f, -42f, k), Mathf.Lerp(84f, 116f, k)), // кисть дожимает
+            Gesture.Rewind => (Hold(0.08f, 0.4f), Mathf.Lerp(-108f, -48f, k * 1.8f), Mathf.Lerp(40f, 108f, k * 1.8f)), // подтягивает к себе уже на новом месте
+            Gesture.Look => (Hold(0.3f, 0.75f), -76f, 96f), // открыл крышку и смотрит
+            _ => (Hold(0.2f, 0.6f), -28f, 136f), // жертва: часы к груди
+        };
+    }
+
+    // Перезарядка 1,4 с: поднести барабан (до 0,25 с), открыть и ссыпать гильзы (до 0,62), трижды за патронами (до 1,12), закрыть.
+    public const float ReloadOpen = 0.18f, ReloadFeed = 0.44f, ReloadClose = 0.8f;
+
+    public static (float gun, float pitch, float elbow) ReloadPose(float s)
+    {
+        if (s < ReloadOpen) return (-30f, -42f, 78f);
+        if (s < ReloadFeed)
+        {
+            var open = Mathf.Sin(Mathf.PI * (s - ReloadOpen) / (ReloadFeed - ReloadOpen)); // ствол вверх: гильзы выпадают
+            return (-30f - 26f * open, -42f, 78f - 10f * open);
+        }
+        if (s < ReloadClose)
+        {
+            var dip = Mathf.Abs(Mathf.Sin(3f * Mathf.PI * (s - ReloadFeed) / (ReloadClose - ReloadFeed))); // рука к поясу и обратно
+            return (-30f, Mathf.Lerp(-42f, -4f, dip), Mathf.Lerp(78f, 48f, dip));
+        }
+        var shut = Mathf.Sin(Mathf.PI * Mathf.Clamp01((s - ReloadClose) / (1f - ReloadClose)));
+        return (-30f + 8f * shut, -42f - 12f * shut, 78f + 16f * shut);
+    }
+
+    // Рывок 0,28 с: присел на опорной, толчок, приземление. lean — наклон корпуса и ног, bend — присед.
+    public static (float lean, float bend) DashPose(float s)
+    {
+        if (s < 0.25f) return (0.35f * Mathf.Clamp01(s / 0.25f), Mathf.Sin(Mathf.PI * Mathf.Clamp01(s / 0.25f)));
+        if (s < 0.68f) return (Mathf.Lerp(0.35f, 1f, Mathf.SmoothStep(0, 1, (s - 0.25f) / 0.15f)), 0f);
+        var land = Mathf.Clamp01((s - 0.68f) / 0.32f);
+        return (1f - Mathf.SmoothStep(0, 1, land), Mathf.Sin(Mathf.PI * land));
     }
 
     // Перенос, загрузка, личная перемотка: шаг начинается с новой точки.
@@ -207,6 +278,7 @@ public class PlayerModel : MonoBehaviour
     public void Recoil(float rise = 0f)
     {
         raise = 1.25f;
+        swap = 0f; // выстрел сразу получает кисть
         spinTo += 60f;
         cock = 35f;
         lift = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(rise, -1f, 1f)) * Mathf.Rad2Deg, -30f, 35f);
@@ -216,7 +288,7 @@ public class PlayerModel : MonoBehaviour
     public void Animate(bool aiming, bool dodging, bool dead, Revolver gun, float dt)
     {
         // Барабан проворачивается на камору за выстрел и крутится при перезарядке.
-        spinTo = gun.Reloading ? spinTo + dt * 540f : Mathf.Round(spinTo / 60f) * 60f;
+        spinTo = gun.Reloading && gun.ReloadShare > ReloadFeed && gun.ReloadShare < ReloadClose ? spinTo + dt * 540f : Mathf.Round(spinTo / 60f) * 60f;
         spin = Mathf.MoveTowards(spin, spinTo, dt * 720f);
         cock = Mathf.MoveTowards(cock, 0, dt * 220f);
         if (cylinder) cylinder.localRotation = cylinderRest * Quaternion.Euler(0, 0, spin);
@@ -244,14 +316,17 @@ public class PlayerModel : MonoBehaviour
         swap = Mathf.MoveTowards(swap, 0, dt * 2.8f);
         reload = Mathf.MoveTowards(reload, gun.Reloading ? 1f : 0f, dt * 5f);
         var reach = Mathf.Sin(Mathf.PI * (1f - use)) * (use > 0 ? 1 : 0);
-        var lifted = Mathf.Sin(Mathf.PI * (1f - cast)) * (cast > 0 ? 1 : 0);
+        var raised = cast > 0 ? WatchPose(gesture, 1f - cast) : default;
+        var peering = gesture == Gesture.Look ? raised.share : 0f;
+        var giving = gesture == Gesture.Sacrifice ? raised.share : 0f;
         var holster = Mathf.Sin(Mathf.PI * (1f - swap)) * (swap > 0 ? 1 : 0);
 
         var elbow = run * stride * 70f;
         var rightPitch = Mathf.Lerp(swing * 0.6f + Mathf.Sin(time * 1.3f) * 2f * still, -AimPitch - lift, aim) - Mathf.Max(0, raise - 1f) * 32f;
         var rightAim = aim;
         var rightElbow = elbow * (1f - aim);
-        rightPitch = Mathf.Lerp(rightPitch, -30f, reload) + holster * 38f;
+        var hands = ReloadPose(gun.Reloading ? gun.ReloadShare : 1f);
+        rightPitch = Mathf.Lerp(rightPitch, hands.gun, reload) + holster * 38f;
         rightAim = Mathf.Lerp(rightAim, 0.3f, reload);
         rightElbow = Mathf.Lerp(rightElbow, 55f, reload) + holster * 60f;
         Arm(armRight, rightPitch, rightAim, rightElbow);
@@ -265,9 +340,9 @@ public class PlayerModel : MonoBehaviour
             leftElbow = Mathf.Lerp(leftElbow, bent, share);
         }
         Left(aim * 0.8f, -48f - lift * 0.6f, 55f);
-        Left(reload, -42f, 78f + Mathf.Sin(time * 19f) * 7f);
+        Left(reload, hands.pitch, hands.elbow);
         Left(reach, -72f, 18f);
-        Left(lifted, -55f, 105f);
+        Left(raised.share, raised.pitch, raised.elbow);
         Arm(armLeft, Mathf.Lerp(leftPitch, -72f, Reach), Reach, leftElbow * (1f - Reach));
 
         var turn = 0f;
@@ -281,8 +356,8 @@ public class PlayerModel : MonoBehaviour
         // Дыхание, взгляд по сторонам, плечи в противоход шагу, корпус за стволом.
         var breath = Mathf.Sin(time * 1.9f) * (1.1f + run * 1.4f);
         var glance = (Mathf.PerlinNoise(time * 0.17f, 0.3f) - 0.5f) * 70f * still * (1f - aim);
-        chest.Turn(Quaternion.Euler(breath * 0.8f - lift * 0.3f * aim + reload * 8f - flinch * 6f, -gait.Swing * 7f * (1f - aim), 0));
-        head.Turn(Quaternion.Euler(-breath * 0.4f - lift * 0.4f * aim + reload * 16f + reach * 8f - flinch * 14f, glance + gait.Swing * 4f, 0));
+        chest.Turn(Quaternion.Euler(breath * 0.8f - lift * 0.3f * aim + reload * 8f + giving * 7f - flinch * 6f, -gait.Swing * 7f * (1f - aim), 0));
+        head.Turn(Quaternion.Euler(-breath * 0.4f - lift * 0.4f * aim + reload * 16f + peering * 16f + reach * 8f - flinch * 14f, glance + gait.Swing * 4f, 0));
 
         // Корпус кренится в повороте, подаётся вперёд при разгоне и назад при остановке.
         var yaw = transform.eulerAngles.y;
@@ -295,16 +370,17 @@ public class PlayerModel : MonoBehaviour
         }
 
         // Рывок: корпус плавно ложится в сторону движения, ноги поджимаются, и всё так же плавно возвращается.
-        var dash = dodging && !dead ? Mathf.Sin(Mathf.PI * Mathf.Clamp01(dashShare)) : 0f;
+        var rush = dodging && !dead ? DashPose(dashShare) : default;
+        var dash = Mathf.Max(rush.lean, rush.bend);
         if (dash > 0)
         {
-            Leg(legLeft, -45f * dash, 70f * dash);
-            Leg(legRight, 30f * dash, 35f * dash);
-            Arm(armLeft, 55f * dash, 0);
+            Leg(legLeft, -45f * rush.lean - 22f * rush.bend, 70f * rush.lean + 38f * rush.bend);
+            Leg(legRight, 30f * rush.lean - 22f * rush.bend, 35f * rush.lean + 38f * rush.bend);
+            Arm(armLeft, 55f * rush.lean, 0);
         }
         var lean = run * stride * 12f + surge + reach * 11f - flinch * 9f;
-        var pose = Quaternion.AngleAxis(34f * dash, Vector3.Cross(Vector3.up, dashWay)) * Quaternion.Euler(lean * (1f - dash), turn, bank * (1f - dash));
-        var rise = dodging ? -0.22f * dash : Mathf.Abs(Mathf.Sin(gait.Phase * Mathf.PI * 2f)) * 0.045f * run * stride; // на бегу — короткий подлёт
+        var pose = Quaternion.AngleAxis(34f * rush.lean, Vector3.Cross(Vector3.up, dashWay)) * Quaternion.Euler(lean * (1f - dash), turn, bank * (1f - dash));
+        var rise = dodging ? -0.22f * rush.lean - 0.1f * rush.bend : Mathf.Abs(Mathf.Sin(gait.Phase * Mathf.PI * 2f)) * 0.045f * run * stride; // на бегу — короткий подлёт
         if (dead)
         {
             // Сначала подкашиваются колени, потом тело валится на спину.
@@ -330,6 +406,7 @@ public class PlayerModel : MonoBehaviour
             body.localPosition += Vector3.down * (gait.Drop(dt) * (1f - dash));
             gait.Pose(1f - dash);
         }
+        Spill(gun);
         glow = Mathf.MoveTowards(glow, 0, dt * 1.2f);
         watch.intensity = 0.35f + glow * 5f;
         watch.range = 1.8f + glow * 4.5f;

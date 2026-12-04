@@ -1192,6 +1192,16 @@ public partial class Autopilot : MonoBehaviour
         yield return Series("hero_use", self, new Vector3(2.2f, 0.4f, 0.8f), 0.22f);
         P.Model.WatchFlare(Fx.Past);
         yield return Series("hero_watch", self, new Vector3(1.2f, 0.4f, 2.1f), 0.33f);
+        foreach (var gesture in new[] { PlayerModel.Gesture.Slow, PlayerModel.Gesture.Rewind, PlayerModel.Gesture.Sacrifice })
+        {
+            yield return Wait(0.8f);
+            P.Model.WatchFlare(Fx.Past, gesture);
+            yield return Series("hero_watch_" + gesture, self, new Vector3(1.2f, 0.4f, 2.1f), 0.08f, 0.35f);
+        }
+        P.Fire(hero.position + new Vector3(0, 1.4f, 20f));
+        yield return Wait(0.6f);
+        Check(P.Reload(), "перезарядка начата");
+        yield return Series("hero_reload", self, new Vector3(1.8f, 0.3f, 1.4f), 0.12f, 0.45f, 0.72f, 0.95f, 1.25f);
         P.Model.Flinch();
         yield return Series("hero_flinch", self, new Vector3(2.4f, 0.4f, 0.4f), 0.05f);
 

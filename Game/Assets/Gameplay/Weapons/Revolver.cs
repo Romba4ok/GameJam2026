@@ -6,6 +6,7 @@ public class Revolver
     public int Ammo { get; private set; }
     public int Reserve { get; private set; }
     public bool Reloading => reload > 0;
+    public float ReloadShare => Reloading ? 1f - reload / C.reloadTime : 0f;
     float cooldown, reload;
     static GameplayConfig C => GameplayConfig.Current;
 

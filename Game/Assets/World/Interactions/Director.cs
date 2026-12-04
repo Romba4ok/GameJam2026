@@ -20,7 +20,13 @@ public static class Director
 
         if (it.kind == Interactable.Kind.Door) Sounds.Play(Sfx.Door);
         else if (it.kind == Interactable.Kind.Inspect) Sounds.Play(Sfx.Paper);
-        if (PlayerController.Current) PlayerController.Current.Model.Use();
+        var hero = PlayerController.Current;
+        if (hero)
+        {
+            // Эхо слушают по часам, остального касаются рукой.
+            if (it.kind == Interactable.Kind.Echo) hero.Model.WatchFlare(Fx.Future, PlayerModel.Gesture.Look);
+            else hero.Model.Use();
+        }
         Animate(it, state);
 
         switch (it.kind)
