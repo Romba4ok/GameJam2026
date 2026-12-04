@@ -261,34 +261,41 @@ public partial class GameUI
         GUI.matrix = old;
     }
 
-    void DrawScene()
+    bool SceneReady()
     {
-        if (!scene)
-        {
-            var shader = Resources.Load<Shader>("Menu/MenuScene");
-            if (!shader || !shader.isSupported)
-            {
-                Graphics.DrawTexture(MenuLayout.Cover(Screen.width, Screen.height), MenuArt("background"));
-                return;
-            }
-            scene = new Material(shader);
-            scene.SetTexture("_Noise", MenuArt("noise"));
-            scene.SetTexture("_Masks", MenuArt("masks"));
-            scene.SetTexture("_Gear", MenuArt("gear"));
-        }
-        if (Veil < 1f) Pass("background", StreetLamps, true, 1f);
-        if (Veil > 0f) Pass(ShowsControls ? "controls_bg" : "settings_bg", ShowsControls ? ControlLamps : BlurredLamps, false, Veil);
+        if (scene) return true;
+        var shader = Resources.Load<Shader>("Menu/MenuScene");
+        if (!shader || !shader.isSupported) return false;
+        scene = new Material(shader);
+        scene.SetTexture("_Noise", MenuArt("noise"));
+        scene.SetTexture("_Masks", MenuArt("masks"));
+        scene.SetTexture("_Gear", MenuArt("gear"));
+        scene.SetTexture("_CogTex", BookArt("gear"));
+        return true;
     }
 
-    void Pass(string texture, Vector4[] lamps, bool mechanics, float alpha)
+    void DrawScene()
     {
+        if (!SceneReady())
+        {
+            Graphics.DrawTexture(MenuLayout.Cover(Screen.width, Screen.height), MenuArt("background"));
+            return;
+        }
+        if (Veil < 1f) Pass(MenuArt("background"), StreetLamps, true, 1f);
+        if (Veil > 0f) Pass(MenuArt(ShowsControls ? "controls_bg" : "settings_bg"), ShowsControls ? ControlLamps : BlurredLamps, false, Veil);
+    }
+
+    // cog — малая шестерня инвентаря: центр, угол, включена ли.
+    void Pass(Texture2D texture, Vector4[] lamps, bool mechanics, float alpha, Vector4 cog = default)
+    {
+        scene.SetVector("_Cog", cog);
         var image = Intro(0.5f, 1.5f);
         scene.SetVectorArray("_Lamps", lamps);
         scene.SetVector("_State", new Vector4(Time.unscaledTime % 3600f, Intro(0.7f, 1.8f), image, image));
         scene.SetVector("_Move", new Vector4(parallax.x, parallax.y, gearAngle, handAngle));
         scene.SetVector("_Reveal", new Vector4(image, Intro(1.5f, 2.3f), mechanics ? 1 : 0, 0));
         scene.SetFloat("_Alpha", alpha);
-        Graphics.DrawTexture(mechanics ? MenuLayout.Cover(Screen.width, Screen.height) : MenuLayout.Centred(Screen.width, Screen.height), MenuArt(texture), scene);
+        Graphics.DrawTexture(mechanics ? MenuLayout.Cover(Screen.width, Screen.height) : MenuLayout.Centred(Screen.width, Screen.height), texture, scene);
     }
 
     static void Picture(Texture2D texture, Rect rect, float alpha, float light = 1f)

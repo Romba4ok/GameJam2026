@@ -6,7 +6,46 @@ using static TestRunner;
 
 public static class MenuTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite), ("inventory-ui", InventorySuite) };
+
+    static void InventorySuite()
+    {
+        var art = new[] { "background", "book", "gear", "line_left", "line_right", "tab", "tab_active", "back", "slot", "slot_hover", "slot_selected", "rule", "arrow", "sheet" };
+        var lost = art.Where(n => !Resources.Load<Texture2D>("Inventory/" + n)).ToList();
+        Check(lost.Count == 0, "все картинки инвентаря на месте: " + string.Join(", ", lost));
+        var bare = ItemDb.Items.Keys.Where(id => !Resources.Load<Texture2D>("Inventory/Icons/" + id)).ToList();
+        Check(bare.Count == 0 && Resources.Load<Texture2D>("Inventory/Icons/unknown"), "у каждого предмета своя картинка: " + string.Join(", ", bare));
+        var types = InventoryLayout.Categories.Select(c => c.type).ToList();
+        Check(ItemDb.Items.Values.All(i => types.Contains(i.type)), "каждый предмет попадает в одну из пяти вкладок");
+        var tabs = InventoryLayout.Categories.Select(c => c.tab).ToList();
+        Check(tabs.Zip(tabs.Skip(1), (a, b) => a.xMax < b.xMin).All(x => x), "вкладки не накладываются");
+        var slots = Enumerable.Range(0, 12).Select(InventoryLayout.Slot).ToList();
+        Check(slots.All(s => s.xMin >= 240 && s.xMax <= 850 && s.yMin >= 225 && s.yMax <= 765)
+            && slots.All(s => slots.Count(o => o.Overlaps(s)) == 1), "двенадцать ячеек на левой странице без наложений");
+
+        foreach (var (w, h) in new[] { (1280, 720), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160), (1280, 1024), (2560, 1080) })
+        {
+            var frame = InventoryLayout.Frame(w, h);
+            var scale = frame.width / MenuLayout.Width;
+            var screen = new Rect(-0.5f, -0.5f, w + 1, h + 1);
+            bool Visible(Rect r) => screen.Contains(frame.position + r.min * scale) && screen.Contains(frame.position + r.max * scale);
+            Check(tabs.All(Visible) && Visible(InventoryLayout.Back) && Visible(InventoryLayout.Sheet) && Visible(new Rect(155, 175, 1390, 680)),
+                $"{w}x{h}: вкладки, книга и «Назад» в кадре");
+        }
+
+        var bag = new Inventory();
+        bag.Add("photo_emily");
+        bag.Add("echo_alley");
+        bag.Add("doc_letter");
+        bag.Add("fragment", 3);
+        var evidence = InventoryLayout.Items(bag, "evidence");
+        Check(string.Join(",", evidence) == "echo_alley,photo_emily" && InventoryLayout.Items(bag, "key").Count == 0
+            && InventoryLayout.Items(bag, "memory").Count == 1, "вкладки показывают только свои предметы, порядок постоянный");
+        Check(InventoryLayout.Keep(evidence, "photo_emily") == "photo_emily" && InventoryLayout.Keep(evidence, "doc_letter") == "echo_alley"
+            && InventoryLayout.Keep(InventoryLayout.Items(bag, "key"), "photo_emily") == "", "выбор остаётся в своей категории");
+        Check(InventoryLayout.Pages(0) == 1 && InventoryLayout.Pages(12) == 1 && InventoryLayout.Pages(13) == 2 && InventoryLayout.Pages(25) == 3,
+            "по двенадцать предметов на странице");
+    }
 
     static void MenuSuite()
     {

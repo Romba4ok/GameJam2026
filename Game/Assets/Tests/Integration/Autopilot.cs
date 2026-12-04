@@ -472,6 +472,92 @@ public class Autopilot : MonoBehaviour
         Debug.Log($"AUTOTEST FPS {label}: среднее {frames / total:0}, худший кадр {worst * 1000:0} мс, {Screen.width}x{Screen.height}");
     }
 
+    // Инвентарь на настоящих предметах игрока: вкладки, выбор, документ, лист воспоминания, страницы, закрытие.
+    IEnumerator Notebook()
+    {
+        var ui = M.UI;
+        ui.Open("inventory");
+        yield return Wait(0.3f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "04a_inventory_opening.png"));
+        yield return Wait(0.6f);
+        Check(ui.InventorySettled && Time.timeScale == 0f && !P.ControlsEnabled, "инвентарь открыт: игра стоит, персонаж не слушает ввод");
+        Check(ui.InventoryCategory == 3 && ui.InventorySelected.StartsWith("testimony_"), "первой открыта вкладка улик с настоящим предметом");
+        ui.InventoryPick("echo_alley");
+        Check(ui.InventorySelected == "echo_alley", "щелчок по предмету выбирает его");
+        yield return Shot("04b_inventory");
+        ui.InventoryPick("key_workshop");
+        Check(ui.InventorySelected == "echo_alley", "предмет чужой категории не выбирается");
+        ui.InventoryTab(4);
+        ui.InventoryPick("pocket_watch");
+        Check(ui.InventorySelected == "pocket_watch", "магические предметы: часы и револьвер");
+        yield return Shot("04b_magic");
+        ui.InventoryAct();
+        Check(ui.InventorySheet == "", "у обычного предмета нет действий");
+        ui.InventoryTab(2);
+        Check(ui.InventorySelected == "key_workshop", "ключ констебля лежит во вкладке ключей");
+        yield return Shot("04b_keys");
+        ui.InventoryTab(1);
+        Check(ItemDb.Items[ui.InventorySelected].type == "document", "вкладка документов показывает документы");
+        yield return Shot("04b_documents");
+        var read = ui.InventorySelected;
+        ui.InventoryAct();
+        Check(ui.InventorySheet == "read", "«Прочитать» открывает лист документа");
+        yield return Shot("04b_read");
+        ui.InventoryTab(2);
+        ui.InventoryBack();
+        Check(ui.Panel == "inventory" && ui.InventorySheet == "" && ui.InventoryCategory == 1 && ui.InventorySelected == read, "«Назад» сначала закрывает лист и возвращает к тому же предмету");
+
+        // Пробные предметы только в памяти: без события изменения они не попадают в сохранение.
+        var fragments = S.Inventory.Count("fragment");
+        S.Inventory.Add("memory_lullaby");
+        S.Inventory.Add("doc_letter");
+        ui.InventoryPick("doc_letter");
+        yield return Shot("04b_long_text");
+        ui.InventoryTab(0);
+        ui.InventoryPick("memory_lullaby");
+        yield return Shot("04b_lullaby");
+        S.Inventory.Remove("memory_lullaby");
+        var had = S.Inventory.Count("memory_emily");
+        S.Inventory.Add("memory_emily");
+        ui.InventoryPick("memory_emily");
+        yield return Shot("04b_memory");
+        ui.InventoryAct();
+        Check(ui.InventorySheet == "memory", "у уникального воспоминания можно решить судьбу");
+        yield return Shot("04b_choice");
+        ui.InventoryBack();
+        Check(had == 0 && S.Inventory.Count("memory_emily") == 1 && S.Inventory.Fate("memory_emily") == "" && S.Inventory.Count("fragment") == fragments,
+            "просмотр ничего не тратит и не начисляет");
+        S.Inventory.Remove("memory_emily");
+        S.Inventory.Remove("doc_letter");
+        ui.InventoryTab(3);
+        ui.InventoryTab(0);
+        yield return Shot("04b_memories_now");
+
+        InventoryLayout.PerPage = 1;
+        ui.InventoryTab(3);
+        var first = ui.InventorySelected;
+        ui.InventoryFlip(1);
+        Check(ui.InventorySelected != first && ui.InventorySelected != "", "перелистывание открывает следующую страницу");
+        yield return Shot("04b_pages");
+        ui.InventoryFlip(-1);
+        Check(ui.InventorySelected == first, "и возвращает обратно");
+        InventoryLayout.PerPage = 12;
+
+        ui.InventoryBack();
+        Check(ui.Panel == "inventory", "закрытие плавное");
+        yield return Wait(0.5f);
+        Check(ui.Panel == "" && Time.timeScale == 1f && P.ControlsEnabled, "после закрытия управление и игра вернулись, пауза не открылась");
+        for (var i = 0; i < 6; i++)
+        {
+            ui.Open("inventory");
+            yield return null;
+            ui.InventoryTab(i % 5);
+            yield return null;
+            ui.Close();
+        }
+        Check(ui.Panel == "", "частое открытие и закрытие без сбоев");
+    }
+
     IEnumerator Start()
     {
         Directory.CreateDirectory(shots);
@@ -528,8 +614,7 @@ public class Autopilot : MonoBehaviour
         Check(M.UI.Panel == "board" && !S.Conclude(new[] { "testimony_constable", "echo_alley" }).ok, "неполный вывод отклонён");
         Check(S.Conclude(new[] { "testimony_constable", "testimony_eleanor", "echo_alley" }).ok, "ложное алиби раскрыто");
         yield return Shot("04_board");
-        M.UI.Open("inventory");
-        yield return Shot("04b_inventory");
+        yield return Notebook();
         M.UI.Open("journal");
         yield return Shot("04c_journal");
         M.UI.Close();
@@ -550,7 +635,12 @@ public class Autopilot : MonoBehaviour
         Check(!S.Has("mechanism_passed") && At.z < 19.5f, "без остановки времени механизм отбрасывает");
         yield return Walk(0, 17.8f);
         Check(P.TryStopTime(), "время остановлено");
-        yield return Wait(0.2f);
+        M.UI.Open("inventory");
+        yield return Wait(4f); // дольше самой остановки
+        M.UI.InventoryBack();
+        yield return Wait(0.35f);
+        Check(M.UI.Panel == "" && TimeController.Stopped, "открытый инвентарь не тратит остановку времени");
+        yield return Wait(0.1f);
         ScreenCapture.CaptureScreenshot(Path.Combine(shots, "06a_stop.png"));
         yield return null;
         P.WalkRun = true;

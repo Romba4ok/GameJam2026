@@ -16,7 +16,7 @@ public partial class GameUI : MonoBehaviour
 
     readonly List<(string text, float until)> notices = new List<(string, float)>();
     readonly HashSet<string> selected = new HashSet<string>();
-    string modalTitle = "", modalBody = "", boardMessage = "", returnTo = "menu", inspect = "";
+    string modalTitle = "", modalBody = "", boardMessage = "", returnTo = "menu";
     int tab, hours = 12, minutes, lostFragments;
     float echoUntil, width;
     Vector2 scroll;
@@ -36,10 +36,10 @@ public partial class GameUI : MonoBehaviour
         Panel = panel;
         scroll = Vector2.zero;
         tab = 0;
-        inspect = "";
         boardMessage = "";
         selected.Clear();
         if (panel == "menu") MenuOpened();
+        else if (panel == "inventory") InventoryOpened();
         else OptionsOpened(panel);
     }
 
@@ -105,10 +105,12 @@ public partial class GameUI : MonoBehaviour
         var item = ItemDb.Items[id];
         if (S.Inventory.ActionsFor(id).Count == 0) return;
         void Use(string action) => S.UseMemory(id, action);
-        Show(item.name,
-            item.description + $"\n\nПоглотить: +{item.value} фрагментов для улучшений, воспоминание исчезнет.\nВосстановить: новая улика, воспоминание исчезнет.\nСохранить: решить позже в инвентаре (Tab).\n\nЭто влияет на доступные концовки.",
+        Show(item.name, MemoryText(item),
             ("Поглотить", () => Use("absorb")), ("Восстановить", () => Use("restore")), ("Сохранить", () => Use("keep")));
     }
+
+    static string MemoryText(Item item) =>
+        item.description + $"\n\nПоглотить: +{item.value} фрагментов для улучшений, воспоминание исчезнет.\nВосстановить: новая улика, воспоминание исчезнет.\nСохранить: решить позже в инвентаре (Tab).\n\nЭто влияет на доступные концовки.";
 
     public void WitnessChoice(Interactable witness)
     {
@@ -168,6 +170,11 @@ public partial class GameUI : MonoBehaviour
         var options = OptionsOpen;
         UpdateMenu();
         if (options || OptionsOpen || Departing || Revealed || !M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
+        if (Panel == "inventory")
+        {
+            UpdateInventory(); // сама закрывается по Esc и Tab, поэтому то же нажатие не откроет паузу
+            return;
+        }
         if (Controls.Down("pause"))
         {
             if (Panel == "") Open("pause");
@@ -208,7 +215,7 @@ public partial class GameUI : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
         Overlays();
-        if (M.Playing && Panel != "death" && Panel != "ending") Hud();
+        if (M.Playing && Panel != "death" && Panel != "ending" && Panel != "inventory") Hud();
         var scaled = GUI.matrix;
         DrawMenuLayer();
         GUI.matrix = scaled;
@@ -217,7 +224,7 @@ public partial class GameUI : MonoBehaviour
         {
             case "pause": if (!Revealed) Pause(); break; // настройки ещё растворяются
             case "modal": Modal(); break;
-            case "inventory": InventoryPanel(); break;
+            case "inventory": DrawInventory(); break;
             case "journal": Journal(); break;
             case "quests": QuestPanel(); break;
             case "board": Board(); break;
@@ -257,34 +264,6 @@ public partial class GameUI : MonoBehaviour
                     Choose(i);
                     break;
                 }
-        });
-    }
-
-    void InventoryPanel()
-    {
-        var types = new[] { "memory", "document", "key", "evidence", "magic" };
-        Window("Записная книжка детектива", Leather, 900, 600, () =>
-        {
-            tab = GUILayout.Toolbar(tab, new[] { "Воспоминания", "Документы", "Ключи", "Улики", "Магические" }, button);
-            GUILayout.BeginHorizontal();
-            GUILayout.BeginVertical(GUILayout.Width(330));
-            foreach (var pair in S.Inventory.Items.Where(p => ItemDb.Items[p.Key].type == types[tab]).ToList())
-                if (Button($"◆ {ItemDb.Items[pair.Key].name} × {pair.Value}")) inspect = pair.Key;
-            GUILayout.EndVertical();
-            GUILayout.BeginVertical();
-            if (S.Inventory.Count(inspect) > 0 && ItemDb.Items[inspect].type == types[tab])
-            {
-                var item = ItemDb.Items[inspect];
-                GUILayout.Label(item.name, title);
-                GUILayout.Label(item.unique ? "Редкость: уникальное" : item.stack ? "Редкость: обычное" : "Редкость: сюжетное", small);
-                GUILayout.Label(item.description, label);
-                if (S.Inventory.ActionsFor(inspect).Count > 0 && Button("Действия с воспоминанием")) MemoryChoice(inspect);
-                if (item.sacrificable) GUILayout.Label("Судьбу этого воспоминания можно решить только у человека в петле.", small);
-            }
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
-            GUILayout.FlexibleSpace();
-            if (Button("Закрыть (Tab)")) Close();
         });
     }
 

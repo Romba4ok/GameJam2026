@@ -8,6 +8,7 @@ Shader "Hidden/ThirteenthHour/MenuScene"
         _Noise ("Дождь (RGB) и туман (A)", 2D) = "black" {}
         _Masks ("Туман, дорога, спокойная зона", 2D) = "black" {}
         _Gear ("Шестерня", 2D) = "black" {}
+        _CogTex ("Шестерня инвентаря", 2D) = "black" {}
         _FogColor ("Туман", Color) = (0.21, 0.30, 0.34, 1)
         _RainColor ("Дождь", Color) = (0.72, 0.80, 0.86, 1)
         _LampColor ("Фонари", Color) = (0.87, 0.64, 0.34, 1)
@@ -26,7 +27,8 @@ Shader "Hidden/ThirteenthHour/MenuScene"
             #pragma target 3.0
             #include "UnityCG.cginc"
 
-            sampler2D _MainTex, _Noise, _Masks, _Gear;
+            sampler2D _MainTex, _Noise, _Masks, _Gear, _CogTex;
+            float4 _Cog;         // шестерня инвентаря: x, y, поворот, включена
             float4 _FogColor, _RainColor, _LampColor;
             float4 _Lamps[10];   // x, y, радиус, сила
             float4 _State;       // время, зажигание фонарей, туман, дождь
@@ -97,6 +99,21 @@ Shader "Hidden/ThirteenthHour/MenuScene"
                                         Segment(face, float2(sin(hour), -cos(hour)) * 11, 1.2));
                         ink = max(ink, saturate(3 - length(face)));
                         colour = lerp(colour, float3(0.016, 0.011, 0.006), ink * 0.95);
+                    }
+                }
+
+                // Инвентарь: малая шестерня вращается за большим циферблатом (центр 64.5, 164.5, радиус 198).
+                if (_Cog.w > 0.5)
+                {
+                    float2 q = p - _Cog.xy;
+                    float beyond = length(p - float2(64.5, 164.5)) - 198;
+                    if (dot(q, q) < 4900 && beyond > 0)
+                    {
+                        float s, c;
+                        sincos(-_Cog.z, s, c);
+                        float2 r = float2(c * q.x - s * q.y, s * q.x + c * q.y);
+                        float4 cog = tex2D(_CogTex, float2(r.x / 144 + 0.5, 0.5 - r.y / 144));
+                        colour = lerp(colour, cog.rgb * lerp(0.55, 1.0, saturate(beyond / 24)), cog.a * saturate(beyond));
                     }
                 }
 

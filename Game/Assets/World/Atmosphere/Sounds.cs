@@ -3,7 +3,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Audio;
 
-public enum Sfx { Shot, Empty, Reload, Ricochet, Hit, Armor, Hurt, Death, Dodge, Stop, Rewind, Slow, Sacrifice, Pickup, Boss, Door, Paper, Creak }
+public enum Sfx { Shot, Empty, Reload, Ricochet, Hit, Armor, Hurt, Death, Dodge, Stop, Rewind, Slow, Sacrifice, Pickup, Boss, Door, Paper, Creak, BookOpen, BookClose, Metal, Mystic }
 
 // Все звуки синтезируются кодом: сторонних ассетов и лицензий нет.
 public class Sounds : MonoBehaviour
@@ -137,6 +137,11 @@ public class Sounds : MonoBehaviour
             Make("door", 1.1f, t => (Wave(140 + 60 * Wave(2.3f, t) + 90 * t, t) > 0.55f ? 0.2f : 0f) * Mathf.Sin(Mathf.PI * t / 1.1f) * (0.6f + 0.4f * Noise())),
             Make("paper", 0.45f, t => Noise() * Mathf.Max(0, Wave(11, t)) * Mathf.Exp(-5f * t) * 0.16f),
             Make("creak", 0.3f, t => (Wave(96 + 130 * t, t) > 0.7f ? 0.12f : 0f) * Mathf.Sin(Mathf.PI * t / 0.3f) * (0.5f + 0.5f * Noise())),
+            // Инвентарь: скрип кожи с шелестом, мягкий хлопок обложки, звон ключа и тихий аккорд магии.
+            Make("book-open", 0.55f, t => (Wave(70 + 45 * t, t) > 0.8f ? 0.07f : 0f) * Mathf.Sin(Mathf.PI * Mathf.Min(1f, t / 0.3f)) + Noise() * 0.11f * Mathf.Max(0, Wave(7, t)) * Mathf.Exp(-4f * t)),
+            Make("book-close", 0.35f, t => (Wave(85, t) * 0.8f + Noise() * 0.4f) * Mathf.Exp(-17f * t) * 0.35f),
+            Make("metal", 0.35f, t => (Wave(2140, t) + Wave(3170, t) * 0.6f + Wave(4490, t) * 0.3f) * Mathf.Exp(-17f * t) * 0.09f),
+            Make("mystic", 0.9f, t => (Wave(523.3f, t) + Wave(785.9f, t) * 0.7f + Wave(1052f, t) * 0.4f) * Mathf.Sin(Mathf.PI * t / 0.9f) * Mathf.Exp(-2f * t) * 0.09f),
         };
         effects = gameObject.AddComponent<AudioSource>();
         effects.outputAudioMixerGroup = sfxGroup;
