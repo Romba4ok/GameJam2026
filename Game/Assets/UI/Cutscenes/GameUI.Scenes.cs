@@ -229,11 +229,29 @@ public partial class GameUI
         if (her.umbrella) her.umbrella.gameObject.SetActive(false);
         Place(V(2.2f, 0.05f, 3.9f), V(4.6f, 0, 3.4f));
         var door = DoorLeaves("Дверь на улицу");
+        // В руке газета свёрнута трубкой и лежит поперёк ладони, на столике она развёрнута.
         var paper = Temporary("Paper", spot).transform;
-        Fx.Part(paper, PrimitiveType.Cube, Vector3.zero, new Vector3(0.3f, 0.012f, 0.4f), Fx.Mat(Hex("D8D0BC"), false));
+        var sheet = new GameObject("Sheet").transform;
+        var roll = new GameObject("Roll").transform;
+        sheet.SetParent(paper, false);
+        roll.SetParent(paper, false);
+        Material white = Fx.Mat(Hex("D8D0BC"), false), ink = Fx.Mat(Hex("3A342C"), false);
+        Fx.Part(sheet, PrimitiveType.Cube, Vector3.zero, new Vector3(0.3f, 0.012f, 0.4f), white);
         for (var i = 0; i < 4; i++)
-            Fx.Part(paper, PrimitiveType.Cube, new Vector3(0, 0.008f, 0.14f - i * 0.085f), new Vector3(0.25f, 0.004f, i == 0 ? 0.05f : 0.018f), Fx.Mat(Hex("3A342C"), false));
-        Vector3 Held() => her.Hand() + Vector3.up * 0.03f;
+            Fx.Part(sheet, PrimitiveType.Cube, new Vector3(0, 0.008f, 0.14f - i * 0.085f), new Vector3(0.25f, 0.004f, i == 0 ? 0.05f : 0.018f), ink);
+        Fx.Part(roll, PrimitiveType.Cylinder, Vector3.zero, new Vector3(0.05f, 0.16f, 0.05f), white);
+        foreach (var y in new[] { -0.09f, 0.07f }) Fx.Part(roll, PrimitiveType.Cylinder, new Vector3(0, y, 0), new Vector3(0.052f, 0.012f, 0.052f), ink);
+        var elbow = Fx.Find(her.root, "RightLowerArm");
+        Vector3 Along() => elbow ? (her.Hand() - elbow.position).normalized : her.body.forward;
+        Vector3 Held() => her.Hand() + Along() * 0.07f;
+        void Carry(bool rolled)
+        {
+            roll.gameObject.SetActive(rolled);
+            sheet.gameObject.SetActive(!rolled);
+            var across = Vector3.Cross(Vector3.up, Along());
+            if (across.sqrMagnitude > 0.01f) roll.rotation = Quaternion.FromToRotation(Vector3.up, across.normalized);
+        }
+        Carry(true);
         Sounds.Play(Sfx.Door);
         var table = V(3.2f, 0, 1.95f);
         yield return CutShot(V(0.4f, 2.1f, 6.4f), V(0.9f, 2f, 6.1f), V(4.2f, 1.2f, 3.6f), V(4f, 1.2f, 3.4f), "",
@@ -243,6 +261,7 @@ public partial class GameUI
                 door(t / 0.8f);
                 her.Walk((t - 0.5f) / 3f, t, V(6.9f, 0, 4f), V(4.6f, 0, 4f), V(3.3f, 0, 3.7f));
                 her.Offer(40f);
+                Carry(true);
                 paper.position = Held();
             });
         yield return CutShot(V(0.8f, 2.25f, 0.45f), V(1.3f, 2.05f, 0.35f), V(3.5f, 1.15f, 2.4f), V(3.05f, 1f, 1.6f), "Элеонора",
@@ -253,6 +272,7 @@ public partial class GameUI
                 her.Walk((t - 0.9f) / 2.4f, t, V(3.3f, 0, 3.7f), V(3.2f, 0, 2.6f), table);
                 if (t > 3.3f) her.Face(spot);
                 her.Offer(40f);
+                Carry(true);
                 paper.position = Held();
             });
         var placed = false;
@@ -263,6 +283,7 @@ public partial class GameUI
                 her.Face(spot);
                 her.Offer(40f + 25f * Span(t, 0.3f, 0.8f) - 65f * Span(t, 2.4f, 0.8f));
                 if (placed) return;
+                Carry(t < 1.5f); // разворачивает над столиком
                 paper.position = Vector3.Lerp(Held(), spot, Span(t, 0.8f, 1.4f));
                 if (t < 2.2f) return;
                 placed = true;
