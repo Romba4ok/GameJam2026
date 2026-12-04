@@ -470,6 +470,30 @@
   },
   {
    "metal": 0.0,
+   "rough": 0.55,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_Boots",
+   "color": "2C221E",
+   "source": "characters.py",
+   "texture": "WornLeather",
+   "tile": 0.9
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.35,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_Brass",
+   "color": "B07A30",
+   "source": "characters.py",
+   "texture": "AgedBrass",
+   "tile": 0.3
+  },
+  {
+   "metal": 0.0,
    "rough": 0.85,
    "glow": null,
    "strength": 0.0,
@@ -488,6 +512,66 @@
    "alpha": 1.0,
    "name": "BS_Dark",
    "color": "1C1013",
+   "source": "characters.py",
+   "texture": null,
+   "tile": 0
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "DDE8FF",
+   "strength": 5.0,
+   "alpha": 1.0,
+   "name": "BS_EyeGlow",
+   "color": "E4ECFF",
+   "source": "characters.py",
+   "texture": null,
+   "tile": 0
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_GloveLeather",
+   "color": "2F2622",
+   "source": "characters.py",
+   "texture": "WornLeather",
+   "tile": 0.9
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_HatFelt",
+   "color": "0E0B10",
+   "source": "characters.py",
+   "texture": "Felt",
+   "tile": 0.3
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_LeatherCoat",
+   "color": "4A1420",
+   "source": "characters.py",
+   "texture": "WornLeather",
+   "tile": 0.9
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.55,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_PaleSkin",
+   "color": "8C8EAA",
    "source": "characters.py",
    "texture": null,
    "tile": 0
@@ -515,6 +599,30 @@
    "source": "characters.py",
    "texture": null,
    "tile": 0
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_Strap",
+   "color": "3B2A22",
+   "source": "characters.py",
+   "texture": "WornLeather",
+   "tile": 0.9
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_Trousers",
+   "color": "2A2422",
+   "source": "characters.py",
+   "texture": "Fabric",
+   "tile": 0.5
   },
   {
    "metal": 0.0,

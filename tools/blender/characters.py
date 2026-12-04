@@ -155,6 +155,189 @@ def detective(K, name, boss=False):
     return hero(K, name, boss=boss)[0]
 
 
+# ---------- Первый Артур (босс) по эскизу «The Thirteenth Hour» ----------
+# Бордовое кожаное пальто до колен с высоким воротником-стойкой, портупея через плечо, пояс с латунной пряжкой,
+# латунная шестерня на груди и вторая, большая, парит у головы; цилиндр с широкой золотой лентой; бледное
+# серо-сиреневое лицо со светлыми глазами и «слезой»; длинные тёмные перчатки с латунными манжетами, высокие сапоги.
+FA_COAT = [(0.0, 0.46), (0.315, 0.46), (0.3, 0.62), (0.275, 0.85), (0.255, 1.0), (0.262, 1.1), (0.285, 1.28), (0.295, 1.42),
+           (0.24, 1.5), (0.0, 1.52)]
+FA_DEPTH = 0.72  # пальто сплюснуто спереди назад
+
+
+def fa_radius(h):
+    for (r0, h0), (r1, h1) in zip(FA_COAT[1:], FA_COAT[2:]):
+        if h0 <= h <= h1:
+            return r0 + (r1 - r0) * (h - h0) / (h1 - h0)
+    return 0.0
+
+
+def fa_on(x, h, side=1, out=0.01):
+    """Точка на пальто: x — вправо, side=1 спереди, -1 сзади; out — насколько выйти над поверхностью."""
+    R = fa_radius(h)
+    z = side * FA_DEPTH * math.sqrt(max(R * R - x * x, 0.0))
+    h, z = fa_tail(h, z)
+    return (x, h, z + side * out)
+
+
+def fa_tail(h, z):
+    """Задние полы ниже переда и отходят назад: сдвиг точки пальто ниже пояса тем больше, чем она дальше сзади и ниже."""
+    if z >= 0 or h >= 0.75:
+        return h, z
+    t = (0.75 - h) / 0.29
+    b = min(-z / 0.2, 1.0)
+    return h - 0.09 * t * b, z - 0.07 * t * b
+
+
+def fa_ribbon(part, pts, w, t, m, up=None):
+    """Ремень по точкам на поверхности пальто: ширина w, толщина t. Нормаль — от оси пальто (или up для точек сверху)."""
+    P = [V(*q) for q in pts]
+    bm = bmesh.new()
+    rings = []
+    for i, (q, c) in enumerate(zip(pts, P)):
+        tg = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        if up and i in up:
+            n = V(0, 1, 0)
+        else:
+            n = (V(q[0], 0, q[2] / FA_DEPTH) - V(0, 0, 0)).normalized()
+        sd = tg.cross(n).normalized()
+        n = sd.cross(tg).normalized()
+        rings.append([bm.verts.new(c + sd * a * w / 2 + n * b * t / 2) for a, b in ((1, 1), (-1, 1), (-1, -1), (1, -1))])
+    for a, b in zip(rings, rings[1:]):
+        for j in range(4):
+            bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    part.add(bm, m)
+
+
+def first_artur(K):
+    coat = material("BS_LeatherCoat", "4A1420", rough=0.5)
+    strap = material("BS_Strap", "3B2A22", rough=0.6)
+    boots = material("BS_Boots", "2C221E", rough=0.55)
+    glove = material("BS_GloveLeather", "2F2622", rough=0.5)
+    trousers = material("BS_Trousers", "2A2422", rough=0.9)
+    brass = material("BS_Brass", "B07A30", metal=1.0, rough=0.35)
+    felt = material("BS_HatFelt", "0E0B10", rough=0.7)
+    eye = material("BS_EyeGlow", "E4ECFF", glow="DDE8FF", strength=5.0)
+    skin = material("BS_PaleSkin", "8C8EAA", rough=0.55)
+    dark = K.boss_dark
+    rt = root("FirstArtur")
+    B = Part("Body")
+    # Пальто: широкие прямые плечи, талия под поясом, полы до колен, сзади длиннее.
+    C = Part("tmp")
+    C.lathe((0, 0, 0), FA_COAT, coat, n=24, s=(1, 1, FA_DEPTH))
+    for v in C.bm.verts:
+        h, z = fa_tail(v.co.z, -v.co.y)  # Blender: z — вверх, -y — вперёд
+        v.co.z, v.co.y = h, -z
+    B.add(C.bm, coat)
+    # Высокий воротник-стойка трубкой вокруг шеи и латунная застёжка.
+    B.lathe((0, 0, 0), [(0.1, 1.46), (0.128, 1.47), (0.134, 1.63), (0.122, 1.645), (0.104, 1.61), (0.098, 1.48)], coat, n=20,
+            s=(1, 1, 0.95))
+    B.box((0, 1.6, 0.13), (0.05, 0.022, 0.02), brass)
+    B.box((0, 1.52, 0.132), (0.03, 0.018, 0.02), brass)
+    # Застёжка пальто по центру и латунные планки на груди.
+    B.box((0, 0.95, fa_on(0, 0.95)[2] - 0.004), (0.012, 1.0, 0.012), dark)
+    for x, h, ln, sp in ((-0.08, 1.3, 0.08, 0), (-0.2, 1.17, 0.1, -25), (0.07, 0.8, 0.07, 0)):
+        B.box(fa_on(x, h, out=0.008), (0.012, ln, 0.008), brass, spin=sp)
+    # Портупея: с левого плеча через грудь к правому бедру, сзади так же.
+    sx = -0.15
+    front = [fa_on(sx + (0.22 - sx) * k / 9, 1.45 - (1.45 - 1.02) * k / 9, out=0.014) for k in range(10)]
+    back = [fa_on(sx + (0.22 - sx) * k / 9, 1.45 - (1.45 - 1.02) * k / 9, side=-1, out=0.014) for k in range(10)]
+    top = [(sx, 1.505, 0.155), (sx, 1.535, 0.0), (sx, 1.505, -0.155)]
+    path = list(reversed(front)) + top + back
+    fa_ribbon(B, path, 0.06, 0.012, strap, up={10, 11, 12})
+    for k in (2, 5, 8):
+        p = front[k]
+        B.box((p[0], p[1], p[2] + 0.008), (0.014, 0.014, 0.01), brass)
+    p = front[3]
+    B.box((p[0], p[1], p[2] + 0.01), (0.075, 0.055, 0.01), brass, spin=-46)
+    B.box((p[0], p[1], p[2] + 0.014), (0.05, 0.03, 0.01), strap, spin=-46)
+    # Пояс с латунной пряжкой.
+    B.lathe((0, 0, 0), [(0.258, 0.975), (0.266, 0.99), (0.266, 1.045), (0.258, 1.06)], strap, n=24, s=(1.04, 1, FA_DEPTH * 1.04))
+    bz = fa_on(0, 1.017, out=0.02)[2]
+    for dx, dy, sw, sh in ((0, 0.035, 0.1, 0.014), (0, -0.035, 0.1, 0.014), (-0.043, 0, 0.014, 0.084), (0.043, 0, 0.014, 0.084)):
+        B.box((dx, 1.017 + dy, bz), (sw, sh, 0.014), brass)
+    B.box((0, 1.017, bz + 0.002), (0.006, 0.07, 0.01), brass)
+    # Подсумок справа, кармашек слева, клапаны карманов.
+    p = fa_on(0.17, 0.93, out=0.03)
+    B.box(p, (0.085, 0.1, 0.05), strap, yaw=33)
+    B.box((p[0], p[1] + 0.035, p[2] + 0.01), (0.09, 0.035, 0.05), strap, yaw=33)
+    B.box((p[0], p[1] + 0.02, p[2] + 0.03), (0.016, 0.016, 0.012), brass, yaw=33)
+    for s in (-1, 1):
+        p = fa_on(s * 0.16, 0.74, out=0.01)
+        B.box(p, (0.13, 0.03, 0.02), strap, yaw=s * 30)
+        B.box((p[0], p[1] - 0.005, p[2] + 0.008), (0.012, 0.012, 0.01), brass, yaw=s * 30)
+    # Карманные часы на цепочке у левого бедра.
+    w = fa_on(-0.16, 0.9, out=0.03)
+    B.cyl(w, 0.045, 0.02, brass, axis="f", n=24, yaw=-30)
+    B.cyl((w[0], w[1], w[2] + 0.011), 0.037, 0.004, K.dial, axis="f", n=24, yaw=-30)
+    B.cyl((w[0], w[1] + 0.052, w[2]), 0.008, 0.012, brass, n=8)
+    B.tube([(w[0], w[1] + 0.058, w[2]), fa_on(-0.12, 0.99, out=0.03), fa_on(-0.06, 1.0, out=0.035)], 0.004, brass, k=6)
+    # Маленькая шестерня на поле пальто.
+    B.gear(fa_on(-0.17, 0.62, out=0.012), 0.055, 8, 0.016, brass, axis="f", yaw=-32, spokes=6)
+    # Сзади: шлица и ряды латунных заклёпок.
+    fa_ribbon(B, [fa_on(0, 0.47 + k * 0.05, side=-1, out=0.003) for k in range(9)], 0.014, 0.012, dark)
+    for s in (-1, 1):
+        for i in range(6):
+            h = 0.52 + i * 0.075
+            B.box(fa_on(s * 0.06, h, side=-1, out=0.006), (0.016, 0.016, 0.012), brass)
+    for s in (-1, 1):
+        for i in range(3):
+            B.box(fa_on(s * (0.2 - i * 0.04), 0.88 + i * 0.03, side=-1, out=0.006), (0.016, 0.016, 0.012), brass)
+    # Шея и голова: вытянутая, бледная, плоское лицо.
+    B.cyl((0, 1.6, 0), 0.068, 0.14, skin, n=12)
+    B.sphere((0, 1.735, 0.0), 0.12, skin, n=18, s=(0.95, 1.2, 0.92))
+    B.box((0, 1.645, 0.01), (0.17, 0.07, 0.12), skin)  # углы челюсти выступают только по бокам снизу
+    B.sphere((0, 1.765, -0.03), 0.122, K.hair, n=14, s=(1.0, 0.86, 0.95))
+    B.sphere((0, 1.68, -0.045), 0.1, K.hair, n=12, s=(1.08, 0.9, 0.85))  # затылок до воротника
+    B.sphere((0, 1.71, 0.118), 0.018, skin, n=8, s=(0.8, 1.4, 1.0))
+    for s in (-1, 1):
+        B.box((s * 0.042, 1.745, 0.108), (0.03, 0.009, 0.01), eye, yaw=s * 14)
+        B.box((s * 0.044, 1.77, 0.11), (0.036, 0.006, 0.008), K.hair, yaw=s * 14, spin=s * 6)
+    B.box((0, 1.668, 0.112), (0.04, 0.006, 0.008), dark)
+    # «Слеза»: светлая трещина из правого глаза вниз по щеке.
+    B.tube([(0.05, 1.738, 0.106), (0.056, 1.71, 0.103), (0.06, 1.675, 0.094)], 0.0028, eye, k=5)
+    # Цилиндр: широкие поля, широкая золотая лента.
+    B.lathe((0, 0, 0), [(0.0, 1.835), (0.25, 1.835), (0.258, 1.848), (0.24, 1.854), (0.15, 1.85), (0.0, 1.85)], felt, n=28)
+    B.lathe((0, 0, 0), [(0.15, 1.848), (0.142, 1.96), (0.152, 2.1), (0.142, 2.115), (0.0, 2.115)], felt, n=28)
+    B.lathe((0, 0, 0), [(0.151, 1.85), (0.152, 1.855), (0.149, 1.91), (0.146, 1.915), (0.0, 1.915)], brass, n=28)
+    objs = {"Body": B.obj(parent=rt)}
+    for s, side in ((-1, "L"), (1, "R")):
+        G = Part("Leg_" + side)
+        x = s * 0.12
+        G.box((x, 0.6, 0), (0.13, 0.42, 0.15), trousers)
+        G.box((x, 0.24, 0.0), (0.15, 0.3, 0.165), boots)
+        G.box((x, 0.36, 0.0), (0.178, 0.09, 0.192), boots)
+        G.box((x, 0.31, 0.0), (0.172, 0.012, 0.186), strap)
+        G.box((x, 0.055, 0.04), (0.17, 0.11, 0.27), boots)
+        G.box((x, 0.06, 0.17), (0.172, 0.1, 0.07), boots)
+        G.box((x, 0.012, 0.055), (0.18, 0.024, 0.33), dark)
+        objs["Leg_" + side] = G.obj(pivot=(x, 0.8, 0), parent=rt)
+        A = Part("Arm_" + side)
+        x = s * 0.34
+        A.lathe((x, 0, 0), [(0.0, 0.9), (0.068, 0.9), (0.074, 1.2), (0.084, 1.36), (0.0, 1.42)], coat, n=14)
+        A.sphere((x - s * 0.01, 1.4, 0), 0.098, coat, n=14, s=(0.95, 0.85, 1.0))
+        A.lathe((x, 0, 0), [(0.0, 0.905), (0.08, 0.905), (0.082, 0.945), (0.0, 0.945)], brass, n=14)
+        # Перчатка: широкий раструб, ремешок с пряжкой на запястье, ладонь и пальцы.
+        A.lathe((x, 0, 0), [(0.0, 0.8), (0.058, 0.8), (0.07, 0.84), (0.092, 0.9), (0.094, 0.915), (0.0, 0.915)], glove, n=14)
+        A.lathe((x, 0, 0), [(0.0, 0.82), (0.066, 0.82), (0.068, 0.845), (0.0, 0.845)], strap, n=14)
+        A.box((x + s * 0.0, 0.832, 0.068), (0.026, 0.026, 0.008), brass)
+        A.box((x, 0.75, 0.005), (0.06, 0.1, 0.105), glove)
+        for k in range(4):
+            A.box((x, 0.665 - abs(k - 1.5) * 0.008, -0.036 + k * 0.024), (0.05, 0.085, 0.022), glove, tilt=-6)
+        A.box((x - s * 0.03, 0.73, 0.06), (0.024, 0.075, 0.026), glove, spin=-s * 14, tilt=20)
+        objs["Arm_" + side] = A.obj(pivot=(x, 1.38, 0), parent=rt)
+    # Шестерни крутит Doppelganger.cs: Gear_1 у головы, Gear_2 на груди.
+    gz = fa_on(0.14, 1.3, out=0.03)
+    for i, (p, R, t) in enumerate((((-0.44, 1.9, -0.05), 0.17, 0.035), (gz, 0.13, 0.028))):
+        G = Part("Gear_%d" % (i + 1))
+        G.gear(p, R, 10, t, brass, axis="f", rim=0.8, hub=0.17, spokes=6)
+        G.obj(pivot=p, parent=rt)
+    light_mark(rt, (0.14, 1.3, 0.4), "Magic")
+    return rt
+
+
 # ---------- Пожиратель времени ----------
 def time_eater(K):
     rt = root("TimeEater")
@@ -298,7 +481,7 @@ def main():
     kit.COLL = bpy.context.scene.collection
     K = make_materials()
     extra_materials(K)
-    items = [("Characters/Artur", detective(K, "Artur")), ("Characters/Bosses", detective(K, "FirstArtur", boss=True)),
+    items = [("Characters/Artur", detective(K, "Artur")), ("Characters/Bosses", first_artur(K)),
              ("Characters/Enemies", time_eater(K)), ("Props", magic_watch(K)), ("Props", clock_door(K)), ("Props", time_anchor(K))]
     boss = items[1][1]
     boss.scale = (1.07, 1.07, 1.07)  # 2.2 м, как в Doppelganger.cs
