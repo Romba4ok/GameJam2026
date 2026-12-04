@@ -287,7 +287,7 @@ public class Autopilot : MonoBehaviour
             }
             else
             {
-                if (Vector2.Distance(new Vector2(At.x, At.z), new Vector2(3.2f, 21f)) > 0.6f) yield return Route(At.x, 20.5f, 3.2f, 21f);
+                if (Vector2.Distance(new Vector2(At.x, At.z), new Vector2(3.2f, 21f)) > 0.6f) yield return Route(At.x, 15.5f, 3.2f, 15.5f, 3.2f, 21f); // мимо колонн, статуи и упавшей колонны
                 if (anchor.ShieldOpen) P.Fire(aim);
             }
             yield return Wait(0.1f);
