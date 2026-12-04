@@ -243,24 +243,25 @@ public partial class Autopilot
         Time.captureFramerate = 0;
         P.Push = null;
         P.View.enabled = true;
-        // Опора: щиколотка два кадра подряд не выше 3 см над самой низкой за запись. Сколько она при этом проехала по полу.
+        // Опора: стопа у пола движется медленнее 15% хода героя. Считается по позициям щиколоток, без знания о самой анимации.
         var floor = track.Min(t => Mathf.Min(t.left.y - t.root.y, t.right.y - t.root.y));
-        float slip = 0, travel = 0;
+        int moving = 0, standing = 0;
         for (var i = 1; i < track.Count; i++)
         {
             var step = track[i].root - track[i - 1].root;
             step.y = 0;
             if (step.magnitude < 0.002f) continue;
+            moving++;
             foreach (var (now, before) in new[] { (track[i].left, track[i - 1].left), (track[i].right, track[i - 1].right) })
             {
-                if (now.y - track[i].root.y - floor > 0.03f || before.y - track[i - 1].root.y - floor > 0.03f) continue;
                 var drift = now - before;
                 drift.y = 0;
-                slip += drift.magnitude;
-                travel += step.magnitude;
+                if (now.y - track[i].root.y - floor > 0.12f || drift.magnitude > step.magnitude * 0.15f) continue;
+                standing++;
+                break;
             }
         }
-        if (travel > 0.5f) Debug.Log($"AUTOTEST SLIP {name} ({fps} к/с): опорная стопа проехала {slip:0.00} м на {travel:0.00} м пути — {slip / travel:P0}");
+        if (moving > 5) Debug.Log($"AUTOTEST SLIP {name} ({fps} к/с): опорная стопа стоит на месте {standing / (float)moving:P0} времени хода ({standing} из {moving} кадров)");
     }
 
     IEnumerator Records(Func<string, IEnumerator> go, Action open)
