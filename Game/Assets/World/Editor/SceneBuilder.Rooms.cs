@@ -332,21 +332,11 @@ public static partial class SceneBuilder
 
     static Action<Transform> PocketWatch => item =>
     {
+        // Модель стоит в рост с открытой крышкой: кладём её циферблатом вверх, крышкой от игрока.
         var floor = -item.GetComponent<BoxCollider>().size.y / 2;
-        var watch = Node("Watch", item.position, 0, item);
-        watch.localPosition = new Vector3(0, floor + 0.004f, 0);
-        L(watch, Vector3.zero, brass, 24, P(0, 0), P(0.095f, 0), P(0.11f, 0.016f), P(0.108f, 0.03f), P(0.092f, 0.036f), P(0.088f, 0.028f));
-        Quad(watch, new Vector3(0, 0.031f, 0), 0.176f, 0.176f, Overlay("ClockDial", "clockface", new Color(0.92f, 0.88f, 0.8f), true), Rot(-90, 180, 0));
-        B(watch, new Vector3(0.004f, 0.035f, -0.028f), new Vector3(0.006f, 0.003f, 0.06f), soot, null, 0);
-        B(watch, new Vector3(0.018f, 0.037f, 0.004f), new Vector3(0.045f, 0.003f, 0.006f), soot, null, 0);
-        L(watch, new Vector3(0, 0.016f, 0.125f), brass, 10, P(0, -0.014f), P(0.016f, -0.01f), P(0.016f, 0.012f), P(0, 0.016f));
-        // Открытая крышка и цепочка.
-        L(watch, new Vector3(0, 0.1f, -0.15f), brass, 24, P(0, 0), P(0.104f, 0), P(0.092f, 0.016f), P(0, 0.02f)).transform.localRotation = Rot(-62, 0, 0);
-        for (var i = 0; i < 14; i++)
-        {
-            var a = i * 0.34f;
-            B(watch, new Vector3(Mathf.Sin(a) * 0.2f, 0.008f, 0.16f + (1 - Mathf.Cos(a)) * 0.06f - i * 0.019f), new Vector3(0.026f, 0.007f, 0.012f), brass, Rot(0, a * 70 + (i % 2) * 40, 0), 0.003f);
-        }
+        var watch = Model(item, "Props/MagicPocketWatch", Vector3.one * 1.25f);
+        watch.localRotation = Rot(-90, 0, 0);
+        watch.localPosition = new Vector3(0, floor + 0.03f, 0.13f);
     };
 
     static Action<Transform> RevolverOnCloth => item =>
@@ -485,29 +475,12 @@ public static partial class SceneBuilder
     static void Anchor(Vector3 floor, string flag = "")
     {
         var root = Group("Anchor", floor);
-        var stand = Node("Base", floor + Vector3.up * 0.15f, 0, root.transform);
-        Solid(stand, Vector3.zero, new Vector3(0.9f, 0.3f, 0.9f));
-        var n = Node("Frame", floor, 0, root.transform);
-        L(n, Vector3.zero, stone, 12, P(0, 0), P(0.52f, 0), P(0.5f, 0.1f), P(0.38f, 0.14f), P(0.34f, 0.28f), P(0.22f, 0.32f), P(0, 0.32f));
-        L(n, Vector3.zero, brass, 24, P(0.39f, 0.13f), P(0.4f, 0.17f), P(0.36f, 0.19f));
-        for (var i = 0; i < 3; i++)
-        {
-            var a = i * Mathf.PI * 2 / 3;
-            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-            var tilt = Quaternion.AngleAxis(14, new Vector3(d.z, 0, -d.x));
-            Rod(n, d * 0.3f + Vector3.up * 0.62f, 0.022f, 0.66f, brass, tilt);
-            Rod(n, d * 0.29f + Vector3.up * 1.18f, 0.018f, 0.54f, brass, Quaternion.AngleAxis(-17, new Vector3(d.z, 0, -d.x)));
-        }
-        L(n, Vector3.zero, brass, 24, P(0.39f, 0.93f), P(0.41f, 0.955f), P(0.39f, 0.98f), P(0.37f, 0.955f), P(0.39f, 0.93f));
-        L(n, Vector3.zero, brass, 16, P(0.2f, 1.42f), P(0.22f, 1.45f), P(0.05f, 1.52f), P(0, 1.57f));
-        var crystal = Node("Crystal", floor + Vector3.up * 1.2f, 0, root.transform);
-        Solid(crystal, Vector3.zero, Vector3.one * 0.4f);
-        L(crystal, Vector3.zero, blue, 6, P(0, -0.24f), P(0.13f, 0), P(0, 0.24f));
-        crystal.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 60, 0);
-        var ring = Node("Ring", floor + Vector3.up * 1.2f, 0, root.transform);
-        for (var i = 0; i < 12; i++) B(ring, Rot(0, i * 30, 0) * new Vector3(0, 0, 0.27f), new Vector3(0.1f, 0.014f, 0.014f), brass, Rot(0, i * 30, 0), 0.002f);
-        ring.localRotation = Rot(18, 0, 10);
-        ring.gameObject.AddComponent<Spinner>().speed = new Vector3(0, -35, 0);
+        Solid(Node("Base", floor + Vector3.up * 0.15f, 0, root.transform), Vector3.zero, new Vector3(0.9f, 0.3f, 0.9f));
+        Solid(Node("Crystal", floor + Vector3.up * 1.1f, 0, root.transform), Vector3.zero, Vector3.one * 0.4f);
+        var model = Model(root.transform, "Props/TimeAnchor", yaw: 0);
+        Fx.Find(model, "TimeAnchor_Crystal").gameObject.AddComponent<Spinner>().speed = new Vector3(0, 60, 0);
+        var spins = new[] { new Vector3(25, 0, 0), new Vector3(0, -35, 12), new Vector3(12, 0, -45) };
+        for (var i = 0; i < 3; i++) Fx.Find(model, "TimeAnchor_Ring_" + (i + 1)).gameObject.AddComponent<Spinner>().speed = spins[i];
         var light = Point(root.transform, Vector3.up * 1.35f, "62C8F0", 6.5f, 1.6f);
         light.gameObject.AddComponent<Flicker>().speed = 2f;
         Particles("Anchor motes", floor + Vector3.up * 1.1f, new Vector3(0.7f, 1.2f, 0.7f), 22, 3f, 0.018f, 0.04f, new Vector3(0, 0.22f, 0), spark).transform.SetParent(root.transform, true);
@@ -520,15 +493,7 @@ public static partial class SceneBuilder
 
     // ---------- утварь, нужная только отдельным локациям ----------
 
-    static void CoatStand(Vector3 floor)
-    {
-        var n = Node("Coat stand", floor);
-        L(n, Vector3.zero, darkwood, 10, P(0, 0), P(0.24f, 0), P(0.2f, 0.04f), P(0.032f, 0.09f), P(0.028f, 1.7f), P(0.05f, 1.74f), P(0, 1.8f));
-        for (var i = 0; i < 4; i++) Rod(n, Rot(0, i * 90, 0) * new Vector3(0.09f, 1.66f, 0), 0.012f, 0.2f, brass, Rot(0, i * 90, 0) * Rot(0, 0, -62));
-        var coat = Surface("HungCoat", "fabric", "3C342C", 0.5f, 0.15f);
-        L(n, new Vector3(0.11f, 0, 0), coat, 12, P(0.2f, 0.62f), P(0.19f, 0.9f), P(0.15f, 1.38f), P(0.09f, 1.56f), P(0, 1.62f)).transform.localScale = new Vector3(0.65f, 1, 1);
-        L(n, new Vector3(-0.13f, 1.69f, 0.02f), soot, 16, P(0.15f, 0), P(0.15f, 0.012f), P(0.082f, 0.016f), P(0.078f, 0.12f), P(0, 0.125f)).transform.localRotation = Rot(0, 0, 24);
-    }
+    static void CoatStand(Vector3 floor) => Model(Node("Coat stand", floor), "Locations/Office/Props/CoatRack");
 
     static void Mirror(Vector3 centre, Vector3 inward, float w, float h, bool cracked)
     {
@@ -541,22 +506,15 @@ public static partial class SceneBuilder
     static void Screen(Vector3 floor, float yaw)
     {
         var n = Node("Screen", floor, yaw);
-        for (var i = -1; i <= 1; i++)
-        {
-            var leaf = Node("Leaf", n.TransformPoint(new Vector3(i * 0.56f, 0, Mathf.Abs(i) * 0.09f)), yaw - i * 18, n);
-            foreach (var s in new[] { -1, 1 }) Rod(leaf, new Vector3(s * 0.27f, 0.85f, 0), 0.016f, 1.7f, iron);
-            Rod(leaf, new Vector3(0, 1.66f, 0), 0.012f, 0.54f, iron, Rot(0, 0, 90));
-            Shapes.Make(leaf, "Cloth", Shapes.Folds(0.52f, 1.38f, 3, 0.03f), linen, new Vector3(0, 1.64f, 0));
-        }
+        Model(n, "Locations/Asylum/Props/FoldingScreen", new Vector3(1f, 0.92f, 1f));
         Decal(floor + new Vector3(0, 0.9f, 0) + n.forward * 0.06f, n.forward, 0.5f, 0.7f, "stain");
     }
 
     static void Banner(Vector3 top, Vector3 inward, float w, float h)
     {
-        var n = OnWall("Banner", top, inward);
-        Rod(n, new Vector3(0, 0.03f, 0.08f), 0.03f, w + 0.3f, brass, Rot(0, 0, 90));
-        var cloth = Shapes.Make(n, "Cloth", Shapes.Folds(w, h, 3, 0.05f), velvet, new Vector3(0, 0, 0.09f));
-        var sway = cloth.AddComponent<Sway>();
+        var cloth = Model(OnWall("Banner", top, inward), "Locations/Cathedral/Props/PillarBanner", new Vector3(w / 1.66f, h / 4.31f, 1f));
+        cloth.localPosition = new Vector3(0, 0, 0.09f);
+        var sway = cloth.gameObject.AddComponent<Sway>();
         sway.axis = Vector3.right;
         sway.angle = 1.2f;
         sway.speed = 0.6f;
