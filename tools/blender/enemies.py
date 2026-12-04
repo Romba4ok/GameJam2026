@@ -1,7 +1,7 @@
 """Строит врагов: Часовой, Безликий, Забытый. Экспорт FBX и превью.
 
 Запуск:
-  blender -b --factory-startup --python enemies.py -- <папка FBX> [<папка превью и .blend>] [--fast]
+  blender -b --factory-startup --python enemies.py -- <папка FBX> [<папка превью и .blend>] [--fast] [--forgotten]
 
 В отличие от предметов локаций, персонажи смотрят лицом вперёд, в +f (в Unity +Z).
 Начало координат на полу между ступнями. Части, которые игра двигает, отдельные объекты
@@ -25,10 +25,18 @@ def extra_materials(K):
     K.pale_dark = material("EN_FacelessShadow", "5A5F66", rough=0.7)
     K.rag = material("EN_Rag", "34383F", rough=0.95)
     K.crack = material("EN_TimeCrack", "5CAFCF", glow="5CAFCF", strength=6.0)
-    K.mist = material("EN_Mist", "6F7A9E", rough=0.6, glow="8966B5", strength=0.8, alpha=0.35)
-    K.mist_dark = material("EN_MistDark", "0E0B16", rough=0.9)
-    K.eye = material("EN_GhostEye", "B9A0E8", glow="B9A0E8", strength=8.0)
-    K.photo = material("EN_Photo", "8A8274", rough=0.6, glow="D7C5A1", strength=0.4)
+    K.mist = material("EN_Mist", "9E93AE", rough=0.75, glow="7A5CB8", strength=0.25, alpha=0.22)
+    K.mist_hem = material("EN_MistHem", "B3A3D6", rough=0.75, glow="9C78F0", strength=0.8, alpha=0.3)
+    K.mist_core = material("EN_MistCore", "6E6680", rough=0.8, glow="6A4CA8", strength=0.3, alpha=0.18)
+    K.mist_dark = material("EN_MistDark", "0E0B12", rough=0.9)
+    K.eye = material("EN_GhostEye", "F6F0FF", glow="F2E6FF", strength=12.0)
+    K.porcelain = material("EN_Porcelain", "CFC3B0", rough=0.55)
+    K.porcelain_dark = material("EN_PorcelainJoint", "8E8474", rough=0.6)
+    K.helm_crack = material("EN_HelmCrack", "2A221E", rough=0.9)
+    K.cuff = material("EN_Cuff", "2B2629", metal=0.7, rough=0.45)
+    K.soul = material("EN_SoulGlow", "C8A8FF", glow="C8A8FF", strength=8.0)
+    K.wisp = material("EN_Wisp", "E4D6FF", glow="D2BCFF", strength=6.0, alpha=0.8)
+    K.letter = material("EN_Letter", "C8B27E", rough=0.85, glow="C8B27E", strength=0.15)
 
 
 # ---------- Часовой ----------
@@ -162,44 +170,208 @@ def faceless(K):
 
 
 # ---------- Забытый ----------
+# Профиль фарфорового шлема-колокола: (радиус, высота) от края вниз до макушки.
+GHOST_HELM = [(0.19, 1.84), (0.186, 1.92), (0.178, 2.06), (0.168, 2.18), (0.145, 2.27), (0.1, 2.33), (0.05, 2.355), (0.0, 2.362)]
+
+
+def helm_at(a, y, out=0.0):
+    """Точка на шлеме Забытого: угол a от фронта (градусы, вправо), высота y; и наклон поверхности."""
+    for (r0, y0), (r1, y1) in zip(GHOST_HELM, GHOST_HELM[1:]):
+        if y0 <= y <= y1:
+            k = (y - y0) / (y1 - y0)
+            r = r0 + (r1 - r0) * k + out
+            return (math.sin(rad(a)) * r, y, math.cos(rad(a)) * r), -math.degrees(math.atan2(r0 - r1, y1 - y0))
+    r = GHOST_HELM[0][0] + out
+    return (math.sin(rad(a)) * r, y, math.cos(rad(a)) * r), 0.0
+
+
+def skirt(P, y0, r0, y1, r1, m, n=24, ny=8, jag=0.4, seed=0, wave=0.018):
+    """Рваный подол вокруг оси: сверху кольцо r0 на y0, книзу расширяется к r1 на y1; низ острыми клиньями. Двусторонний."""
+    rnd = random.Random(seed)
+    full = y0 - y1
+    drop = []
+    for i in range(n):
+        d = full * (1 - jag * rnd.random())
+        if i % 2:
+            d *= 1 - jag * (0.25 + 0.5 * rnd.random())
+        drop.append(d)
+    turn = [360.0 * (i + 0.3 * (rnd.random() - 0.5)) / n for i in range(n)]
+    bm = bmesh.new()
+    outer, inner = [], []
+    for j in range(ny + 1):
+        t = j / ny
+        ro, ri = [], []
+        for i in range(n):
+            a = rad(turn[i])
+            d = drop[i] * t
+            r = r0 + (r1 - r0) * d / full + wave * (math.sin(a * 7 + seed + t * 3) + 0.5 * math.sin(a * 13 - seed)) * min(1, t * 2)
+            y = y0 - d
+            ro.append(bm.verts.new(V(math.sin(a) * r, y, math.cos(a) * r)))
+            ri.append(bm.verts.new(V(math.sin(a) * (r - 0.004), y, math.cos(a) * (r - 0.004))))
+        outer.append(ro)
+        inner.append(ri)
+    for j in range(ny):
+        for i in range(n):
+            k = (i + 1) % n
+            bm.faces.new((outer[j][i], outer[j][k], outer[j + 1][k], outer[j + 1][i]))
+            bm.faces.new((inner[j + 1][i], inner[j + 1][k], inner[j][k], inner[j][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    P.add(bm, m)
+
+
+def letter(P, p, K, yaw=0.0, tilt=0.0, spin=0.0, w=0.17, h=0.22, seed=0, clock=False):
+    """Старое письмо: лист с рядами строк с обеих сторон; clock рисует циферблат вместо части строк."""
+    base = M(p, yaw=yaw, tilt=tilt, spin=spin)
+    rnd = random.Random(seed)
+
+    def piece(c, s, m, turn=0.0):
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.0)
+        P.add(bm, m, base @ Matrix.Translation(V(*c)) @ Matrix.Rotation(rad(-turn), 4, "Y")
+              @ Matrix.Diagonal((s[0], s[2], s[1], 1.0)))
+
+    piece((0, 0, 0), (w, h, 0.004), K.letter)
+    rows = int((h - 0.05) / 0.022)
+    for side in (-1, 1):
+        for i in range(rows):
+            y = h / 2 - 0.03 - i * 0.022
+            if clock and side == 1 and y < 0.02:
+                break
+            L = (w - 0.04) * (0.55 + 0.45 * rnd.random())
+            piece((-(w - 0.04) / 2 + L / 2, y, side * 0.0025), (L, 0.004, 0.001), K.ink)
+    if clock:
+        c, R = (0, -h * 0.22, 0.0025), min(w, h) * 0.28
+        for k in range(24):
+            a = rad(15 * k)
+            piece((c[0] + math.sin(a) * R, c[1] + math.cos(a) * R, c[2]), (0.012 if k % 2 else 0.007, 0.003, 0.001), K.ink, turn=-15 * k + 90)
+        piece((c[0] + 0.25 * R * 0.7, c[1] + 0.43 * R * 0.7, c[2]), (0.003, R * 0.9, 0.001), K.ink, turn=30)
+        piece((c[0] - 0.4 * R * 0.5, c[1] + 0.2 * R * 0.5, c[2]), (0.003, R * 0.55, 0.001), K.ink, turn=-63)
+
+
 def forgotten(K):
-    """Призрак лечебницы из выцветших воспоминаний: парит, полупрозрачный, вокруг кружат фотографии."""
+    """Призрак из забытых писем: фарфоровый колокол-шлем с маской из ромбов, под ним фиолетовое кольцо души,
+    длинный рваный полупрозрачный балахон, тонкие руки на шарнирах с пальцами-спицами, вокруг кружат письма."""
     rt = root("Forgotten")
+    random.seed(13)
     B = Part("Body")
-    B.lathe((0, 0, 0), [(0.02, 0.12), (0.4, 0.35), (0.3, 0.7), (0.24, 0.95), (0.32, 1.45), (0.33, 1.6), (0.2, 1.8), (0.0, 1.84)],
-            K.mist, n=20)
-    B.lathe((0, 0, -0.04), [(0.0, 1.76), (0.26, 1.8), (0.25, 2.12), (0.14, 2.3), (0.0, 2.36)], K.mist, n=18)
-    B.sphere((0, 2.05, 0.12), 0.16, K.mist_dark, n=12, s=(1, 1.25, 0.6))
-    for s in (-1, 1):
-        B.sphere((s * 0.055, 2.08, 0.2), 0.02, K.eye, n=8, s=(1, 0.6, 0.5))
-    for i in range(10):
-        a = 360 * i / 10
-        B.sheet((math.sin(rad(a)) * 0.36, 0.4, math.cos(rad(a)) * 0.36), 0.25, random.uniform(0.3, 0.55), K.mist, seed=i * 1.7,
-                wave=0.04, tatter=0.5, nx=3, ny=6, yaw=-a + 180)
-    # Оковы на шее: память о лечебнице.
-    B.torus((0, 1.8, 0), 0.2, 0.025, K.rust, axis="u", n=20, k=6)
+    # Шлем-колокол, губа по краю и трещины.
+    B.lathe((0, 0, 0), GHOST_HELM, K.porcelain, n=28)
+    B.torus((0, 1.846, 0), 0.19, 0.011, K.porcelain_dark, axis="u", n=28, k=6)
+    rnd = random.Random(7)
+    for a0, y0, dy in ((-150, 2.3, -1), (35, 1.85, 1), (-40, 1.86, 1), (120, 1.85, 1), (175, 2.33, -1), (70, 2.28, -1), (-95, 1.85, 1)):
+        pts, a, y = [], a0, y0
+        for _ in range(5):
+            pts.append(helm_at(a, y, 0.002)[0])
+            a += rnd.uniform(-12, 12)
+            y += dy * rnd.uniform(0.03, 0.06)
+            y = min(max(y, 1.85), 2.34)
+        B.tube(pts, 0.0035, K.helm_crack, k=4)
+    # Маска: верхний ряд из трёх ромбов, нижний из двух; в нижних горят глаза.
+    for x, y, s in ((-0.07, 2.2, 0.07), (0.0, 2.205, 0.07), (0.07, 2.2, 0.07), (-0.048, 2.12, 0.086), (0.048, 2.12, 0.086)):
+        a = math.degrees(math.asin(x / 0.17))
+        p, tl = helm_at(a, y, 0.002)
+        B.box(p, (s, s, 0.012), K.mist_dark, yaw=a, tilt=tl, spin=45)
+    for x in (-0.048, 0.048):
+        a = math.degrees(math.asin(x / 0.17))
+        p, tl = helm_at(a, 2.116, 0.008)
+        B.sphere(p, 0.018, K.eye, n=10, s=(1, 0.8, 0.5))
+    # Кольцо души под шлемом.
+    B.torus((0, 1.826, 0), 0.165, 0.018, K.soul, axis="u", n=32, k=8)
+    B.cyl((0, 1.832, 0), 0.168, 0.008, K.soul, n=28)
+    # Полупрозрачное тело и слои рваного балахона.
+    # Все слои растут от плеч, поэтому видны только рваные края разной длины, без ступенек.
+    B.lathe((0, 0, 0), [(0.0, 0.9), (0.2, 0.95), (0.21, 1.4), (0.2, 1.64), (0.15, 1.77), (0.0, 1.82)], K.mist_core, n=18)
+    skirt(B, 1.8, 0.15, 0.0, 0.32, K.mist_hem, n=26, ny=12, jag=0.42, seed=3, wave=0.03)
+    skirt(B, 1.79, 0.165, 0.3, 0.33, K.mist, n=22, ny=10, jag=0.5, seed=1, wave=0.03)
+    skirt(B, 1.78, 0.18, 0.72, 0.31, K.mist, n=18, ny=8, jag=0.55, seed=2, wave=0.025)
+    skirt(B, 1.77, 0.19, 1.25, 0.27, K.mist, n=14, ny=5, jag=0.5, seed=4, wave=0.02)
     B.obj(parent=rt)
     for s, name in ((-1, "L"), (1, "R")):
         A = Part("Arm_" + name)
-        x = s * 0.36
-        A.tube([(x, 1.62, 0.02), (x + s * 0.12, 1.2, 0.12), (x + s * 0.14, 0.85, 0.2)], 0.05, K.mist, k=8)
-        for i in (-1, 0, 1):
-            A.tube([(x + s * 0.14, 0.85, 0.2), (x + s * 0.14 + i * 0.03, 0.68, 0.25), (x + s * 0.14 + i * 0.05, 0.6, 0.28)], 0.01,
-                   K.mist, k=5)
-        A.torus((x + s * 0.13, 0.95, 0.18), 0.07, 0.015, K.rust, axis="u", n=14, k=5)
-        for k in range(5):
-            A.torus((x + s * 0.13, 0.86 - k * 0.07, 0.18), 0.025, 0.007, K.rust, axis="f" if k % 2 else "r", n=8, k=4)
-        A.obj(pivot=(x, 1.62, 0.02), parent=rt)
-    M = root("Memories", (0, 0, 0), rt)
+        x = s * 0.25
+        # Плечевой шарнир со светящимся ободком.
+        A.sphere((x, 1.7, 0), 0.05, K.porcelain_dark, n=12)
+        A.torus((x + s * 0.012, 1.7, 0), 0.055, 0.007, K.soul, axis="r", n=18, k=5)
+        # Плечо, локоть, предплечье.
+        A.tube([(x + s * 0.02, 1.68, 0), (x + s * 0.1, 1.4, 0.02)], 0.034, K.porcelain, k=10)
+        A.sphere((x + s * 0.105, 1.375, 0.022), 0.04, K.porcelain_dark, n=10)
+        A.torus((x + s * 0.105, 1.375, 0.022), 0.04, 0.006, K.cuff, axis="u", n=14, k=4)
+        A.tube([(x + s * 0.11, 1.35, 0.025), (x + s * 0.15, 1.09, 0.05)], 0.031, K.porcelain, k=10)
+        # Манжета и кисть: пять длинных пальцев-спиц веером.
+        w = (x + s * 0.152, 1.07, 0.052)
+        A.torus(w, 0.038, 0.013, K.cuff, axis="u", n=16, k=5)
+        A.cyl((w[0], 1.06, w[2]), 0.035, 0.035, K.cuff, n=14)
+        A.cyl((w[0], 1.03, w[2]), 0.028, 0.04, K.porcelain_dark, n=12)
+        for j in range(5):
+            ang = rad(-70 + 35 * j)
+            dx, dz = math.sin(ang) * 0.02 * s, math.cos(ang) * 0.02
+            base = (w[0] + dx, 1.01, w[2] + dz)
+            A.tube([base, (w[0] + dx * 2.2, 0.88, w[2] + dz * 2.2 + 0.01), (w[0] + dx * 2.6, 0.73, w[2] + dz * 1.8 + 0.015)], 0.0055,
+                   K.porcelain, k=5)
+            A.sphere((w[0] + dx * 2.2, 0.88, w[2] + dz * 2.2 + 0.01), 0.008, K.porcelain_dark, n=6)
+        if s > 0:
+            # Медное кольцо, подвешенное к правому плечу.
+            A.torus((x - 0.03, 1.66, 0.13), 0.032, 0.006, K.brass, axis="f", n=18, k=5)
+        A.obj(pivot=(x, 1.7, 0), parent=rt)
+    # Кружат вокруг: шесть писем (одно с часами), клочки бумаги и световые росчерки.
+    M_ = root("Memories", (0, 0, 0), rt)
+    heights = (1.85, 1.15, 1.6, 0.95, 1.95, 1.35)
     for k in range(6):
-        a = rad(60 * k)
+        a = 60 * k + 15
+        p = (math.sin(rad(a)) * 0.72, heights[k], math.cos(rad(a)) * 0.72)
         P = Part("Memory_%d" % (k + 1))
-        p = (math.sin(a) * 0.75, 1.3 + 0.35 * math.sin(a * 2), math.cos(a) * 0.75)
-        P.box(p, (0.16, 0.2, 0.006), K.paper, yaw=math.degrees(a) + 90, spin=random.uniform(-20, 20))
-        P.box((p[0], p[1] + 0.015, p[2]), (0.13, 0.13, 0.008), K.photo, yaw=math.degrees(a) + 90, spin=random.uniform(-20, 20))
-        P.obj(pivot=p, parent=M)
-    light_mark(rt, (0, 1.4, 0), "Magic")
+        letter(P, p, K, yaw=a + 90 + random.uniform(-30, 30), tilt=random.uniform(-25, 25), spin=random.uniform(-35, 35),
+               w=0.15 + 0.04 * random.random(), h=0.2 + 0.04 * random.random(), seed=k, clock=k == 1)
+        P.obj(pivot=p, parent=M_)
+    Pg = Part("Pages")
+    for k in range(7):
+        a = 51 * k + 40
+        r = random.uniform(0.6, 0.95)
+        Pg.box((math.sin(rad(a)) * r, random.uniform(0.6, 1.75), math.cos(rad(a)) * r), (0.07, 0.09, 0.003), K.letter,
+               yaw=random.uniform(0, 180), tilt=random.uniform(-40, 40), spin=random.uniform(0, 90))
+    Pg.obj(pivot=(0, 1.4, 0), parent=M_)
+    Wi = Part("Wisps")
+    for k in range(9):
+        R = random.uniform(0.4, 0.62)
+        y = random.uniform(0.8, 2.1)
+        a0, span, rise = random.uniform(0, 360), random.uniform(30, 70), random.choice((-1, 1)) * random.uniform(0.25, 0.6)
+        pts = [(math.sin(rad(a0 + span * t / 9)) * R, y + rise * t / 9, math.cos(rad(a0 + span * t / 9)) * R) for t in range(10)]
+        Wi.tube(pts, 0.0025, K.wisp, k=4)
+    Wi.obj(pivot=(0, 1.4, 0), parent=M_)
+    light_mark(rt, (0, 1.8, 0), "Magic")
     return rt
+
+
+def preview_forgotten(out, enemies, K):
+    """Снимки одного Забытого спереди, сбоку, сзади и крупно, как на эскизе."""
+    os.makedirs(out, exist_ok=True)
+    top = root("Stage")
+    for e in enemies[:2]:
+        for o in [e, *e.children_recursive]:
+            o.hide_render = True
+    ghost = enemies[2]
+    ghost.parent = top
+    ghost.location = V(0, 0.25, 0)
+    Fl = Part("Floor")
+    Fl.box((0, -0.05, 0), (12, 0.1, 12), K.stone_dark)
+    Fl.box((0, 4, -3.5), (12, 8, 0.2), K.stone_dark)
+    Fl.obj(parent=top)
+    cfg = {
+        "world": (0.012, 0.008, 0.009),
+        "fog": ((0, 1.5, 0), (8, 4, 8), 0.004),
+        "fog_color": (0.85, 0.75, 0.9),
+        "areas": [((-2.5, 3.2, 3.5), (0, 1.4, 0), 320, (1.0, 0.85, 0.7), 2.5),
+                  ((2.8, 2.2, 2.5), (0, 1.3, 0), 140, (0.75, 0.65, 1.0), 2.5),
+                  ((0, 3.0, -3.0), (0, 1.6, 0), 450, (0.7, 0.6, 1.0), 3.0)],
+        "points": [((0, 1.85, 0.0), 6, (0.75, 0.6, 1.0), 0.1), ((0, 0.6, 0.0), 12, (0.75, 0.6, 1.0), 0.2)],
+        "magic": 0, "exposure": 0.0, "samples": 64,
+        "shots": [("forgotten_front", (0, 1.45, 5.4), (0, 1.3, 0), 36),
+                  ("forgotten_side", (5.4, 1.45, 0), (0, 1.3, 0), 36),
+                  ("forgotten_back", (0, 1.45, -3.25), (0, 1.3, 0), 22),
+                  ("forgotten_head", (0.55, 2.5, 1.8), (0, 2.3, 0), 50)],
+    }
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "forgotten.blend"))
+    render(out, top, {}, cfg, fast="--fast" in sys.argv)
 
 
 def main():
@@ -215,7 +387,9 @@ def main():
     for e in enemies:
         export(os.path.join(fbx, e.name + ".fbx"), e)
         print("ENEMY", e.name, count_tris(e))
-    if len(args) > 1:
+    if len(args) > 1 and "--forgotten" in sys.argv:
+        preview_forgotten(os.path.abspath(args[1]), enemies, K)
+    elif len(args) > 1:
         out = os.path.abspath(args[1])
         os.makedirs(out, exist_ok=True)
         top = root("Lineup")
