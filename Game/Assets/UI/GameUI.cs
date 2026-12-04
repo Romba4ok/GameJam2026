@@ -209,6 +209,7 @@ public partial class GameUI : MonoBehaviour
         if (M.PlayerObject == null) return;
         UpdateDebug();
         PollCutscenes();
+        UpdateGuides();
         if (Panel == "cutscene")
         {
             UpdateCutscene();
@@ -253,6 +254,7 @@ public partial class GameUI : MonoBehaviour
         }
         if (Panel == "pause") UpdatePause();
         else if (Panel == "upgrades") UpdateUpgrades();
+        else if (Panel == "sync") UpdateSync();
         if (Controls.Down("pause"))
         {
             if (Panel == "") Open("pause");
@@ -300,6 +302,7 @@ public partial class GameUI : MonoBehaviour
         Overlays();
         if (M.Playing && Panel == "")
         {
+            DrawGuides();
             Hud();
             DrawPickups();
         }

@@ -327,6 +327,7 @@ public partial class GameUI
         HudObjective();
         HudAbilities();
         if (Hero.Armed) HudAmmo(stats);
+        HudWeapon();
         HudFragments();
         HudKeys();
         HudTargetBar();
@@ -518,6 +519,14 @@ public partial class GameUI
         Tinted(HudIcon(slot.icon), Around(centre.x, centre.y - (counting ? 13 : 0), counting ? 40 : 50), counting ? new Color(0.62f, 0.62f, 0.6f, 1f) : HudTint(slot));
         if (counting) HudWords(Around(centre.x, centre.y + 21, 90, 30), slot.countdown, 27, Cream);
         HudLock(slot, centre, 30);
+    }
+
+    // Что сейчас в руке и чем переключить.
+    void HudWeapon()
+    {
+        var panel = HudLayout.Ammo(hudW, hudH);
+        var line = new Rect(panel.x - 150, panel.y - 70, panel.width + 160, 28);
+        HudWords(line, Hero.Gunning ? "1 ● револьвер    2 ○ трость" : "1 ○ револьвер    2 ● трость", 18, Cream);
     }
 
     void HudAmmo(PlayerStats stats)

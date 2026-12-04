@@ -123,6 +123,7 @@ public static partial class SceneBuilder
         m.lockable = lockable;
         m.pingPong = pingPong;
         m.angles = angles ?? new float[0];
+        if (angles != null) m.tolerance = 0.28f; // шестерне хватает ±25°: просвет всё ещё внизу
         root.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
         return m;
     }
@@ -177,6 +178,34 @@ public static partial class SceneBuilder
         var angles = new[] { 0f, 90f, 180f, 270f, 360f };
         var zero = new[] { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero };
         return Loop(root, id, hub, zero, new[] { 0f, 0f, 0f, 0f, 0f }, new[] { speed, speed, speed, speed, 0f }, 2, false, angles);
+    }
+
+    // Стул, которым подпёрта дверь камеры: без коллизий, чтобы не загораживать проход.
+    static void PropChair(Vector3 floor)
+    {
+        var root = Group("Стул у двери камеры", floor);
+        var holder = Node("Chair", floor, 0, root.transform);
+        foreach (var s in new[] { -1, 1 })
+        {
+            B(holder, new Vector3(s * 0.2f, 0.24f, -0.16f), new Vector3(0.05f, 0.48f, 0.05f), darkwood);
+            B(holder, new Vector3(s * 0.2f, 0.5f, 0.17f), new Vector3(0.05f, 1.0f, 0.05f), darkwood);
+        }
+        B(holder, new Vector3(0, 0.49f, 0), new Vector3(0.46f, 0.05f, 0.4f), wood);
+        foreach (var y in new[] { 0.72f, 0.94f }) B(holder, new Vector3(0, y, 0.17f), new Vector3(0.42f, 0.07f, 0.04f), wood);
+        holder.localRotation = Rot(-14, 0, 0); // спинкой в дверь
+        When(root, "cell_door_held");
+    }
+
+    // Упавший поднос: латунное блюдо с бортом, опрокинутые чашки и лужа.
+    static void FallenTray(Transform parent, Vector3 at)
+    {
+        var n = Node("Tray", at, 18, parent);
+        L(n, Vector3.up * 0.01f, brass, 28, P(0, 0), P(0.42f, 0), P(0.46f, 0.07f), P(0.43f, 0.075f), P(0.4f, 0.025f), P(0, 0.025f));
+        var china = Plain("China", "D9D4C6", 0.55f);
+        foreach (var (x, z, tip) in new[] { (0.62f, 0.1f, 90f), (-0.18f, 0.52f, 74f), (0.12f, -0.08f, 0f) })
+            L(n, new Vector3(x, tip > 0 ? 0.07f : 0.04f, z), china, 14, P(0, 0), P(0.05f, 0), P(0.075f, 0.13f), P(0.065f, 0.13f), P(0.04f, 0.015f)).transform.localRotation = Rot(tip, x * 300, 0);
+        L(n, new Vector3(0.5f, 0.006f, 0.34f), Mat("Saline", "6C8A86", 0.9f), 18, P(0, 0.002f), P(0.27f, 0), P(0, 0.003f));
+        Point(n, new Vector3(0, 0.7f, 0), "E3C27E", 2.2f, 1.1f);
     }
 
     static void Chain(Transform parent, Vector3 top, float length)

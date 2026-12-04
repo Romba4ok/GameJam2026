@@ -16,6 +16,7 @@ public class LoopMechanism : MonoBehaviour
     public bool pingPong = true;                                // 0→1→2→1→0… или 0→1→2→0
     public float rewindSpeed = 0.4f, historyKeep = 8f;
     public int lockable = -1;                                   // какое положение можно закрепить
+    public bool waits;                                          // сам не ходит: стоит, пока не запустят
     public float tolerance = 0.12f;                             // доля перехода, считающаяся «у положения»
 
     public TimeAffected Clock { get; private set; }
@@ -23,6 +24,12 @@ public class LoopMechanism : MonoBehaviour
     public int Locked { get; private set; } = -1;
     public bool Reversing => reverseLeft > 0;
     public bool Frozen => Clock != null && Clock.Frozen;
+    public bool Driving { get; private set; }                   // идёт к положению по команде (цепь, привод)
+    public bool Parked => parked >= 0;                          // привёден приводом и удерживается, но не закреплён
+
+    float driveFrom, driveShare, driveTime;
+    int driveTo, parked = -1;
+    bool driveLocks;
 
     readonly List<float> history = new List<float>(); // прожитые значения Cycle, от старых к новым
     float reverseLeft, sampleWait, total;
@@ -66,6 +73,8 @@ public class LoopMechanism : MonoBehaviour
         get
         {
             if (Locked >= 0) return Locked;
+            if (Driving) return Mathf.Lerp(driveFrom, driveTo, Mathf.SmoothStep(0, 1, driveShare));
+            if (Parked) return parked;
             var t = Mathf.Repeat(Cycle, total);
             foreach (var s in Segments())
             {
@@ -90,6 +99,19 @@ public class LoopMechanism : MonoBehaviour
         if (!ready) Init();
         var own = Clock.Step(dt);
         if (Locked >= 0 || own <= 0) return;
+        if (Driving)
+        {
+            driveShare = Mathf.Min(1f, driveShare + own / driveTime);
+            if (driveShare >= 1f)
+            {
+                Driving = false;
+                if (driveLocks) ForceLock(driveTo);
+                else parked = driveTo;
+            }
+            Apply();
+            return;
+        }
+        if (Parked || waits) return;
         if (reverseLeft > 0)
         {
             reverseLeft -= dt;
@@ -116,6 +138,22 @@ public class LoopMechanism : MonoBehaviour
 
     public int HistoryCount => history.Count;
 
+    // Привод или цепь ведут деталь в положение pose; там она закрепляется (locks) или ждёт защёлки.
+    public bool Drive(int pose, float seconds, bool locks)
+    {
+        if (!ready) Init();
+        if (Locked >= 0 || Driving || parked == pose) return false;
+        driveFrom = Pose;
+        driveTo = pose;
+        driveTime = seconds;
+        driveShare = 0;
+        driveLocks = locks;
+        reverseLeft = 0;
+        Driving = true;
+        Sounds.Play(Sfx.Metal);
+        return true;
+    }
+
     // Локальная перемотка: механизм идёт назад, мир — вперёд.
     public bool StartLocalRewind(float seconds)
     {
@@ -132,7 +170,7 @@ public class LoopMechanism : MonoBehaviour
     {
         if (!ready) Init();
         if (Locked >= 0) return Locked == pose;
-        if (pose != lockable || !Near(pose) || !(Frozen || Reversing)) return false;
+        if (pose != lockable || !Near(pose) || !(Frozen || Reversing || Parked)) return false;
         ForceLock(pose);
         GameEvents.RaiseTemporalObjectChanged(objectId, "locked_" + pose);
         return true;
@@ -144,12 +182,15 @@ public class LoopMechanism : MonoBehaviour
         if (!ready) Init();
         Locked = pose;
         reverseLeft = 0;
+        Driving = false;
+        parked = -1;
         Apply();
     }
 
     public void Release()
     {
-        Locked = -1;
+        Locked = parked = -1;
+        Driving = false;
         Apply();
     }
 

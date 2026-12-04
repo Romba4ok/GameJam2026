@@ -106,6 +106,18 @@ public static class EnemyTests
         });
         Check(chased && attacked && recovered && p.Health < 100f, "преследует, атакует и восстанавливается");
 
+        // Взгляд: камера смотрит на Безликого — он стоит; отвернулся — подкрадывается.
+        p = TestWorld.Create();
+        var shy = TestWorld.Enemy<Faceless>("faceless", new Vector3(0, 0, 8));
+        shy.shy = true;
+        p.View.Apply(1f);
+        TestWorld.Run(p, 1.5f, dt => shy.Tick(dt, p));
+        Check(shy.Watched(p) && Mathf.Abs(shy.transform.position.z - 8f) < 0.01f && shy.Current == Enemy.State.Idle, "под взглядом Безликий замирает");
+        p.View.Yaw = 180;
+        p.View.Apply(5f);
+        TestWorld.Run(p, 1.5f, dt => shy.Tick(dt, p));
+        Check(!shy.Watched(p) && shy.transform.position.z < 7.5f, "за спиной Безликий подкрадывается: " + shy.transform.position.z);
+
         p = TestWorld.Create("unlock_stop");
         enemy = TestWorld.Enemy<Faceless>("faceless", new Vector3(0, 0, 1.4f));
         for (var i = 0; i < 100 && enemy.Current != Enemy.State.Attack; i++) enemy.Tick(TestWorld.Dt, p);

@@ -25,6 +25,8 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     public bool WalkRun;
     public bool Posing; // кат-сцена: герой поднимает револьвер
     public bool Armed = true; // false, пока по сюжету револьвер лежит на столе
+    public bool CaneOut { get; private set; }  // в руке трость, а не револьвер
+    public bool Gunning => Armed && !CaneOut;
 
     static GameplayConfig C => GameplayConfig.Current;
     CharacterController body;
@@ -70,10 +72,10 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
             speedNow = 0;
         }
         Tick(dt);
-        Model.Cane(Striking ? 1f - strikeLeft / C.caneTime : 0f);
-        Model.Holding(Armed && !Striking);
+        Model.Cane(Striking ? 1f - strikeLeft / C.caneTime : 0f, CaneOut);
+        Model.Holding(Gunning && !Striking);
         Model.Dash(transform.InverseTransformDirection(dodgeDirection), Dodging ? DodgeShare : 0f);
-        Model.Animate(speedNow, Armed && (View.Aiming || aimHold > 0 || Posing), Dodging, IsDead, Gun, dt);
+        Model.Animate(speedNow, Gunning && (View.Aiming || aimHold > 0 || Posing), Dodging, IsDead, Gun, dt);
     }
 
     // Всё, что идёт само по себе: часы мира, перезарядка, история перемотки.
@@ -103,7 +105,10 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     void ReadInput(float dt)
     {
         View.Look(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
-        View.Aiming = Armed && Controls.Held("aim");
+        if (Controls.Down("weapon_gun")) SelectCane(false);
+        else if (Controls.Down("weapon_cane")) SelectCane(true);
+        else if (Input.mouseScrollDelta.y != 0) SelectCane(!CaneOut);
+        View.Aiming = Gunning && Controls.Held("aim");
         var input = new Vector3(
             (Controls.Held("move_right") ? 1 : 0) - (Controls.Held("move_left") ? 1 : 0), 0,
             (Controls.Held("move_forward") ? 1 : 0) - (Controls.Held("move_backward") ? 1 : 0));
@@ -124,7 +129,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         if (Controls.Down("melee")) Strike();
         if (Controls.Down("attack"))
         {
-            if (!Armed || Gun.Ammo == 0 && Gun.Reserve == 0) Strike();
+            if (!Gunning || Gun.Ammo == 0 && Gun.Reserve == 0) Strike();
             else Fire(View.AimPoint(C.range));
         }
         if (Controls.Down("reload")) Reload();
@@ -168,6 +173,20 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     float strikeLeft, strikeWait;
     bool struck;
     public bool Striking => strikeLeft > 0;
+
+    public void SelectCane(bool cane)
+    {
+        if (IsDead || CaneOut == cane) return;
+        if (!cane && !Armed)
+        {
+            GameEvents.RaiseHint("Револьвер ещё не у вас.");
+            return;
+        }
+        CaneOut = cane;
+        if (cane) Gun.CancelReload();
+        Sounds.Play(Sfx.Reload);
+        GameEvents.RaiseHint(cane ? "В руке трость: ЛКМ — удар. 1 — вернуть револьвер." : "В руке револьвер. 2 — трость.");
+    }
 
     public bool Strike()
     {
@@ -369,6 +388,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     public Ballistics.Result Fire(Vector3 aimPoint)
     {
         if (IsDead || !Armed || Striking) return null;
+        CaneOut = false;
         if (!Gun.TryShoot())
         {
             if (Gun.Ammo == 0 && !Gun.Reloading && !Reload())
@@ -475,6 +495,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         abilities.Add("unlock_echo");
         upgrades.Clear();
         AmmoMode = BulletKind.Normal;
+        CaneOut = false;
         Gun.Reset();
         ClearEffects();
         IsDead = false;

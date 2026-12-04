@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-3603270114013127145
+--- !u!114 &-8390166051096384881
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,9 +41,9 @@ MonoBehaviour:
   m_Name: Stop
   m_EditorClassIdentifier: 
   components:
-  - {fileID: -3603270114013127145}
-  - {fileID: 997774059381595338}
---- !u!114 &997774059381595338
+  - {fileID: -8390166051096384881}
+  - {fileID: 3026648396415922295}
+--- !u!114 &3026648396415922295
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

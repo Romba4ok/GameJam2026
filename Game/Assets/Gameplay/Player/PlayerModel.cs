@@ -69,11 +69,11 @@ public class PlayerModel : MonoBehaviour
     GameObject held, cane;
     float swingShare;
 
-    // share — пройденная доля удара тростью; 0 — не бьёт.
-    public void Cane(float share)
+    // share — пройденная доля удара тростью; 0 — не бьёт. held — трость взята в руку вместо револьвера.
+    public void Cane(float share, bool held = false)
     {
         swingShare = share;
-        if (cane && cane.activeSelf != share > 0) cane.SetActive(share > 0);
+        if (cane && cane.activeSelf != (held || share > 0)) cane.SetActive(held || share > 0);
     }
 
     // Трость берётся в правую руку на время удара: древко вдоль руки, рукоять крюком вперёд.

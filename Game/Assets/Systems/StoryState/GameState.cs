@@ -21,6 +21,7 @@ public class GameState
     public readonly HashSet<string> Restored = new HashSet<string>();
     public readonly HashSet<string> Unlocked = new HashSet<string>(); // достижения: переживают циклы
     public int Cycles;
+    public readonly List<string> Deaths = new List<string>();
     public string Location = "Office";
     public string Ending = "";
     public string Message = "";    // записка, оставленная следующей версии
@@ -280,6 +281,9 @@ public class GameState
 
     // ---------- смерть ----------
 
+    static string Place(string location) => location == "Office" ? "кабинет" : location == "London" ? "улица" : location == "Clockmaker" ? "мастерская"
+        : location == "Asylum" ? "лечебница" : location == "Archive" ? "архив" : location == "Cathedral" ? "собор" : "испытание";
+
     // Смерть не сбрасывает ночь: возвращает к последней точке, сюжет и решения остаются.
     public int Inherit()
     {
@@ -287,6 +291,7 @@ public class GameState
         Dead = true;
         var lost = Inventory.Count("fragment") * (Progression.Upgrades.Contains("inheritance_1") ? 10 : 30) / 100;
         if (lost > 0) Inventory.Remove("fragment", lost);
+        Deaths.Add($"Ночь {Cycles + 1}, {Place(Location)}: гибель, потеряно фрагментов — {lost}");
         Touch();
         return lost;
     }
@@ -332,8 +337,10 @@ public class GameState
         var upgrades = Progression.Upgrades.ToList();
         var cycles = Cycles + 1;
         var unlocked = Unlocked.ToList();
+        var deaths = Deaths.ToList();
         Reset();
         Cycles = cycles;
+        Deaths.AddRange(deaths);
         Unlocked.UnionWith(unlocked);
         foreach (var a in abilities) Progression.Grant(a, Player);
         foreach (var u in upgrades)
@@ -372,6 +379,7 @@ public class GameState
         Flags.Clear();
         Claimed.Clear();
         Restored.Clear();
+        Deaths.Clear();
         Cycles = 0;
         Location = "Office";
         Ending = "";
@@ -395,6 +403,7 @@ public class GameState
         d.abilities.AddRange(Progression.Abilities);
         d.upgrades.AddRange(Progression.Upgrades);
         d.achievements.AddRange(Unlocked);
+        d.deaths.AddRange(Deaths);
         foreach (var p in Inventory.Items) { d.itemIds.Add(p.Key); d.itemCounts.Add(p.Value); }
         foreach (var p in Inventory.Fates) { d.fateIds.Add(p.Key); d.fates.Add(p.Value); }
         Board.Write(d);
@@ -413,6 +422,7 @@ public class GameState
         Claimed.UnionWith(d.claimed ?? new List<string>());
         Restored.UnionWith(d.restored ?? new List<string>());
         Unlocked.UnionWith(d.achievements ?? new List<string>());
+        Deaths.AddRange(d.deaths ?? new List<string>());
         Quests.Completed.UnionWith(d.completed ?? new List<string>());
         foreach (var a in d.abilities ?? new List<string>())
             if (!Progression.Abilities.Contains(a)) Progression.Abilities.Add(a);

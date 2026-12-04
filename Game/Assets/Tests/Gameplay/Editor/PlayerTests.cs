@@ -114,6 +114,6 @@ public static class PlayerTests
         p.ResetRun();
         Check(p.Health == 100f && p.Energy == 60f && p.Gun.Ammo == 6 && p.Gun.Reserve == 12 && !p.HasUpgrade("capacity_1")
               && !p.HasAbility("unlock_stop") && p.HasAbility("unlock_echo") && p.AmmoMode == BulletKind.Normal, "новая игра сбрасывает всё");
-        Check(Controls.Map.Count == 23 && Controls.Map.Values.Distinct().Count() == 23, "23 действия без повторяющихся клавиш");
+        Check(Controls.Map.Count == 25 && Controls.Map.Values.Distinct().Count() == 25, "25 действий без повторяющихся клавиш");
     }
 }

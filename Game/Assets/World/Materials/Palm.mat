@@ -46,7 +46,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: a0b9b649845b99c4bb36ec1118b1a621, type: 3}
+        m_Texture: {fileID: 2800000, guid: 93a2531da2f271145aea7fb93306ec73, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -68,6 +68,6 @@ Material:
     - _ZWrite: 0
     m_Colors:
     - _BaseColor: {r: 0.82, g: 0.94, b: 1, a: 0.9}
-    - _Color: {r: 0.54999995, g: 0.85, b: 1, a: 0.55}
+    - _Color: {r: 0.82, g: 0.94, b: 1, a: 0.9}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

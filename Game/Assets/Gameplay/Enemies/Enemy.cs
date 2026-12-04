@@ -61,7 +61,7 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         if (IsDead) return;
         var own = Clock.Step(dt);
         // Остановленный враг не двигается и не атакует, а после продолжает с того же места.
-        if (own <= 0) return;
+        if (own <= 0 || player != null && Held(player)) return;
         Advance(own);
         var from = transform.position;
         if (player != null && player.InPlay)
@@ -71,6 +71,9 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         }
         if (!IsDead) Pose(own, Flat(transform.position - from).magnitude);
     }
+
+    // Что ещё, кроме остановленного времени, держит врага неподвижным.
+    protected virtual bool Held(PlayerController player) => false;
 
     // Поза после хода: moved — сколько пройдено. Идёт по времени врага, поэтому остановка времени её держит.
     protected virtual void Pose(float own, float moved) { }

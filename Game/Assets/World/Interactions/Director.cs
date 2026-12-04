@@ -156,13 +156,24 @@ public static class Director
         var parts = it.target.Split(':');
         var m = LoopMechanism.Find(parts[1]);
         if (m == null) return;
-        if (parts[0] == "rewind")
+        if (parts[0] == "raise")
         {
-            if (m.Locked >= 0) ui.Notify("Механизм уже закреплён.");
+            if (m.Locked >= 0 || m.Driving || state.Has(it.flag)) ui.Notify("Уже сделано.");
+            else if (m.Drive(m.lockable, 2.2f, true))
+            {
+                // Окно здесь не открываем: оно закрыло бы саму анимацию.
+                state.SetFlag(m.objectId + "_locked");
+                state.SetFlag(it.flag);
+                ui.Notify(it.text);
+            }
+        }
+        else if (parts[0] == "park")
+        {
+            if (m.Locked >= 0) ui.Notify("Платформа уже закреплена.");
+            else if (m.Driving || m.Parked) ui.Notify("Привод держит платформу. Закрепите её средним фиксатором (E).");
             else if (!main.Player.HasAbility("unlock_restore")) ui.Show(it.title, it.lockedText);
             else if (!state.PayLocalRewind()) ui.Notify("Не хватает временной энергии. Якорь рядом восстановит её.");
-            else if (m.StartLocalRewind(RewindSeconds)) ui.Notify("Привод идёт назад. Остановите время (Q) у среднего положения и закрепите (E).");
-            else ui.Notify("Механизм ещё не прожил ни мгновения: подождите.");
+            else if (m.Drive(m.lockable, RewindSeconds, false)) ui.Notify("Привод поднимает платформу к фиксатору. Подойдите к фиксатору и нажмите E.");
         }
         else if (parts[0] == "lock")
         {

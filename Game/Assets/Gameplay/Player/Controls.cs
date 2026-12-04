@@ -10,14 +10,14 @@ public static class Controls
         ["sprint"] = KeyCode.LeftShift, ["dodge"] = KeyCode.Space, ["attack"] = KeyCode.Mouse0, ["aim"] = KeyCode.Mouse1,
         ["reload"] = KeyCode.R, ["time_stop"] = KeyCode.Q, ["time_rewind"] = KeyCode.F, ["time_slow"] = KeyCode.C,
         ["time_echo"] = KeyCode.T, ["interact"] = KeyCode.E, ["sacrifice"] = KeyCode.G, ["temporal_ammo"] = KeyCode.V,
-        ["echo_shot"] = KeyCode.X, ["melee"] = KeyCode.Z, ["inventory"] = KeyCode.Tab, ["journal"] = KeyCode.J, ["quest_log"] = KeyCode.K,
+        ["echo_shot"] = KeyCode.X, ["melee"] = KeyCode.Z, ["weapon_gun"] = KeyCode.Alpha1, ["weapon_cane"] = KeyCode.Alpha2, ["inventory"] = KeyCode.Tab, ["journal"] = KeyCode.J, ["quest_log"] = KeyCode.K,
         ["pause"] = KeyCode.Escape, ["debug_menu"] = KeyCode.F10,
     };
 
     public static bool Down(string action) => Input.GetKeyDown(Map[action]);
     public static bool Held(string action) => Input.GetKey(Map[action]);
 
-    public const string Help = "WASD — движение, Shift — бег, Space — уклонение\nМышь — камера, ПКМ — прицел, ЛКМ — выстрел, R — перезарядка, Z — удар тростью\n" +
+    public const string Help = "WASD — движение, Shift — бег, Space — уклонение\nМышь — камера, ПКМ — прицел, ЛКМ — атака, R — перезарядка, Z — удар тростью, 1/2 или колесо — револьвер/трость\n" +
         "Q — остановка времени, F — перемотка, C — замедление\nG — жертва: здоровье в энергию времени\n" +
         "V — временные пули, X — эхо выстрела\nE — взаимодействие, T — эхо прошлого\nTab — инвентарь, J — журнал, K — квесты, Esc — пауза";
 }

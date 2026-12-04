@@ -14,10 +14,9 @@ public class ChainHint : MonoBehaviour
     {
         var main = Main.I;
         if (main == null || !main.Playing || main.Busy) return;
-        chain.prompt = gate.Locked >= 0 ? "Решётка закреплена"
+        chain.prompt = gate.Locked >= 0 ? "Решётка поднята"
+            : gate.Driving ? "Решётка поднимается…"
             : !main.State.Has(needFlag) ? "Осмотреть цепь (сначала вывод об алиби)"
-            : !gate.Frozen ? "Решётка вверху? Нажмите Q, затем E"
-            : gate.Near(gate.lockable) ? "Закрепить решётку цепью — сейчас!"
-            : "Решётка не наверху: дождитесь подъёма";
+            : "Поднять решётку";
     }
 }

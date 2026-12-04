@@ -12,6 +12,7 @@ public class SaveData
         completed = new List<string>(), abilities = new List<string>(), upgrades = new List<string>(),
         itemIds = new List<string>(), fateIds = new List<string>(), fates = new List<string>(), achievements = new List<string>();
     public List<int> itemCounts = new List<int>();
+    public List<string> deaths = new List<string>(); // история гибелей, переживает новые ночи
     // Доска расследования: нити, переставленные карточки и уже показанные улики.
     public List<string> links = new List<string>(), pinned = new List<string>(), seen = new List<string>();
     public List<float> pinX = new List<float>(), pinY = new List<float>();

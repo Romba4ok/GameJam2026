@@ -399,7 +399,7 @@ public partial class GameUI
     List<string> JournalLines() => tab == 3 ? Chronology()
         : tab == 4 ? S.Inventory.Fates.Select(f => $"{ItemDb.Items.GetValueOrDefault(f.Key)?.name ?? f.Key}: {FateName(f.Value)}")
             .Concat(S.Inventory.Items.Keys.Where(id => ItemDb.Items[id].type == "memory").Select(id => $"{ItemDb.Items[id].name} × {S.Inventory.Count(id)}")).ToList()
-        : Achievements.All.Select(a => (S.Unlocked.Contains(a.flag) ? "★ " : "☆ ") + $"<b>{a.title}</b> — {a.description}").ToList();
+        : Achievements.All.Select(a => (S.Unlocked.Contains(a.flag) ? "<b>● " + a.title + "</b>" : "○ " + a.title) + " — " + a.description).ToList();
 
     void DrawJournal()
     {
@@ -424,10 +424,10 @@ public partial class GameUI
         var left = new Rect(232, 212, 560, 590);
         var right = new Rect(896, 212, 575, 590);
         if (tab < 3) JournalShelf(left, right);
-        else JournalText(JournalLines(), new Rect(left.x, left.y, right.xMax - left.x, left.height));
+        else JournalText(JournalLines(), left, right);
         if (tab == 3)
         {
-            GUILayout.BeginArea(new Rect(left.x, left.yMax - 52, right.xMax - left.x, 52));
+            GUILayout.BeginArea(new Rect(left.x, left.yMax - 52, left.width, 52));
             ChronologyButtons();
             GUILayout.EndArea();
         }
@@ -471,18 +471,25 @@ public partial class GameUI
         if (item.type == "document" || journalPick.StartsWith("testimony_")) BookButton(new Rect(right.center.x - 130, right.yMax - 54, 260, 50), "Развернуть лист", 29, 1f, true, () => Read(journalPick, item.name, item.description));
     }
 
-    void JournalText(List<string> lines, Rect area)
+    // Две страницы книги — две колонки: строка не пересекает корешок. Не поместилось — обе листаются вместе.
+    void JournalText(List<string> lines, Rect left, Rect right)
     {
         if (lines.Count == 0) lines = new List<string> { "Пока пусто." };
-        var column = area.width - 30;
-        var total = lines.Sum(l => TextHeight(l, 27, column) + 12);
-        scroll = GUI.BeginScrollView(new Rect(area.x, area.y, area.width, area.height - 66), scroll, new Rect(0, 0, column, total));
-        var y = 0f;
-        foreach (var line in lines)
+        var column = Mathf.Min(left.width, right.width) - 34;
+        var heights = lines.Select(l => TextHeight(l, 25, column) + 12).ToList();
+        var half = Mathf.Max(left.height - 66, heights.Sum() / 2f);
+        var split = 0;
+        for (var filled = 0f; split < lines.Count && filled + heights[split] <= half; split++) filled += heights[split];
+        split = Mathf.Max(split, 1);
+        var tall = Mathf.Max(heights.Take(split).Sum(), heights.Skip(split).Sum());
+        var view = new Rect(left.x, left.y, right.xMax - left.x, left.height - 66);
+        scroll = GUI.BeginScrollView(view, scroll, new Rect(0, 0, view.width - 22, tall));
+        float x = 0, y = 0;
+        for (var i = 0; i < lines.Count; i++)
         {
-            var height = TextHeight(line, 27, column);
-            Typeset(new Rect(0, y, column, height), line, 27, Print, 1f, false, TextAnchor.UpperLeft, true);
-            y += height + 12;
+            if (i == split) (x, y) = (right.x - left.x, 0);
+            Typeset(new Rect(x, y, column, heights[i] - 12), lines[i], 25, Print, 1f, false, TextAnchor.UpperLeft, true);
+            y += heights[i];
         }
         GUI.EndScrollView();
     }

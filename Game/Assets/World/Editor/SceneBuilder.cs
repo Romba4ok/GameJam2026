@@ -185,7 +185,8 @@ public static partial class SceneBuilder
     {
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
-                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>())
+                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>()
+                || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>()) // деталь, склеенная в общий батч, на экране не шевелится
                 return true;
         return false;
     }
@@ -462,17 +463,17 @@ public static partial class SceneBuilder
         Anchor(new Vector3(-3.3f, 0, 23));
         var gate = Portcullis("north_gate", 27, 7, 3.6f);
         Crossing(gate.gameObject, gate, new Vector3(0, 0.05f, 24.5f), 26.3f, 27.7f, 1, true, "gate_passed",
-            "Решётка с грохотом падает перед вами. Понаблюдайте за ней: сбоку висит аварийная цепь.");
+            "Решётка закрыта. Сбоку висит аварийная цепь: потяните за неё (E).");
+        gate.waits = true; // сама не ходит: поднимает её цепь
         var chain = Zone("Аварийная цепь", new Vector3(2.3f, 0, 26.2f), new Vector3(0.8f, 2.4f, 0.6f), "D9B66A");
         Chain(chain.transform, new Vector3(0, 3.2f, 0.25f), 2.6f);
-        Use(chain, Kind.Mechanism, "Аварийная цепь", "Закрепить решётку цепью", "Цепь заклинила зубец. Решётка остаётся поднятой.", flag: "gate_opened",
-            requires: Need("alibi_reconstructed"), locked: "Решётку держать пока незачем: сначала выясните, чьим показаниям верить. Соберите оба эха, совместите их и сделайте вывод об алиби: журнал (J), вкладка «Хронология».",
-            target: "lock:north_gate");
-        chain.GetComponent<Interactable>().failText = "Как открыть ворота:\n1. Встаньте у цепи и ждите, пока решётка поднимется.\n2. Как только она наверху, остановите время (Q).\n3. Пока время стоит, нажмите E у цепи.";
+        Use(chain, Kind.Mechanism, "Аварийная цепь", "Поднять решётку", "Цепь идёт тяжело. Решётка с грохотом поднимается и встаёт на зубец: путь открыт.", flag: "gate_opened",
+            requires: Need("alibi_reconstructed"), locked: "Поднимать решётку пока незачем: сначала выясните, чьим показаниям верить. Соберите оба эха, совместите их и сделайте вывод об алиби: журнал (J), вкладка «Хронология».",
+            target: "raise:north_gate");
         var hint = chain.AddComponent<ChainHint>();
         hint.gate = gate;
         hint.needFlag = "alibi_reconstructed";
-        Text("РЕШЁТКА ВВЕРХУ — Q, ЗАТЕМ E У ЦЕПИ", new Vector3(0, 4.55f, 26.6f), "D9B66A").transform.localScale = Vector3.one * 0.5f;
+        Text("ЦЕПЬ СПРАВА — E ПОДНИМЕТ РЕШЁТКУ", new Vector3(0, 4.55f, 26.6f), "D9B66A").transform.localScale = Vector3.one * 0.5f;
         When(Ghost("Двойник за решёткой", new Vector3(0.5f, 0, 31), 180), "alibi_reconstructed", "gate_opened");
         var keys = Thing("Связка ключей", new Vector3(-2.2f, 0, 31), new Vector3(0.3f, 0.06f, 0.2f), Shard("D9B66A"));
         Use(keys, Kind.Inspect, "Связка ключей", "Подобрать ключи",
@@ -642,7 +643,7 @@ public static partial class SceneBuilder
         bladesLine.flag = "blades_passed";
         Decor("Danger line", new Vector3(0, 0.012f, 16f), new Vector3(12, 0.024f, 0.2f), wine);
         Cross(24, 6, brick, 4.5f);
-        var wheel = Wheel("gear_wheel", new Vector3(0, 1.7f, 23.5f), 3.3f, 0.9f, iron);
+        var wheel = Wheel("gear_wheel", new Vector3(0, 1.7f, 23.5f), 3.3f, 1.3f, iron);
         Crossing(wheel.gameObject, wheel, new Vector3(0, 0.05f, 21.6f), 23f, 24.6f, 2, false, "gear_passed",
             "Спицы шестерни отбрасывают вас. Замедлите её (C), дождитесь просвета внизу и остановите время (Q).");
         Text("ПРОСВЕТ ВНИЗУ — ОСТАНОВИ ВРЕМЯ", new Vector3(0, 3.9f, 22.4f), "D9B66A");
@@ -677,12 +678,12 @@ public static partial class SceneBuilder
         var ledge = Box("Уступ", new Vector3(-3.6f, 0.6f, 51.1f), new Vector3(2.4f, 1.2f, 2.4f), stone);
         Decor("Ledge rail", new Vector3(-2.45f, 1.6f, 51.1f), new Vector3(0.08f, 0.8f, 2.4f), brass, ledge.transform);
         var drive = Thing("Привод противовеса", new Vector3(-0.6f, 0, 46.2f), new Vector3(0.6f, 0.5f, 0.4f), ClockCase, 1.0f);
-        Use(drive, Kind.Mechanism, "Привод противовеса", "Перемотать привод назад (локально)", target: "rewind:lift",
+        Use(drive, Kind.Mechanism, "Привод противовеса", "Запустить привод: поднять платформу", target: "park:lift",
             locked: "Часы пока не умеют перематывать отдельный механизм. Прочтите записку у привода.");
         var latch = Zone("Средний фиксатор", new Vector3(-1.6f, 0, 48.6f), new Vector3(0.8f, 1.6f, 0.8f), "D9B66A");
         Use(latch, Kind.Mechanism, "Средний фиксатор", "Закрепить платформу", "Защёлка входит в паз. Платформа встала вровень с уступом: путь к журналу открыт.",
             flag: "workshop_platform_fixed", target: "lock:lift",
-            locked: "Платформа не у среднего фиксатора или идёт слишком быстро. Перемотайте привод назад (E у привода) и остановите время (Q), когда платформа будет вровень с уступом.");
+            locked: "Платформа проскакивает фиксатор. Сначала запустите привод (E): он поднимет платформу вровень с уступом и удержит.");
         var journal = Paper("Журнал часовщика", new Vector3(-3.6f, 1.2f, 51.3f));
         Use(journal, Kind.Inspect, "Журнал часовщика", "Взять журнал", ItemDb.Items["doc_clockmaker_journal"].description, "doc_clockmaker_journal", "clockmaker_journal_found",
             Need("workshop_platform_fixed"), "Журнал лежит на уступе. Без платформы до него не добраться.");
@@ -707,7 +708,7 @@ public static partial class SceneBuilder
         Anomaly(new Vector3(-3.4f, 2.9f, 61.5f), 1.1f, "5CAFCF", true);
         var home = Door("Выход на улицу", new Vector3(0, 0, 75.7f), "exit");
         Use(home, Kind.Door, "К лечебнице", "Выйти на улицу", target: "London", requires: Need("doppel_plate_echo_seen"),
-            locked: "Здесь ещё есть что узнать: протокол привода и то, что с ним случилось.");
+            locked: "Здесь ещё есть что узнать: протокол привода и то, что с ним случилось.").arrive = "Asylum"; // этот ход выводит к лечебнице
     }
 
     static void Asylum()
@@ -813,8 +814,9 @@ public static partial class SceneBuilder
         var cell = Loop(cellRoot, "cell_door", slab, new[] { Vector3.zero, new Vector3(0, 0, 1.7f) }, new[] { 2.6f, 0.9f }, new[] { 0.35f, 0.35f }, 1);
         cell.tolerance = 0.15f;
         var hold = Zone("Подпереть дверь", new Vector3(-0.6f, 0, 36.8f), new Vector3(0.8f, 1.8f, 0.8f), "D9B66A");
-        Use(hold, Kind.Mechanism, "Дверь камеры", "Подпереть дверь", "Вы подпираете дверь стулом. Петля больше не захлопнет её.", flag: "cell_door_held",
-            requires: Need("apprentice_met"), locked: "Дверь ходит вместе с петлёй. Остановите время (Q), когда она откроется, и подоприте.", target: "lock:cell_door");
+        Use(hold, Kind.Mechanism, "Дверь камеры", "Подпереть дверь стулом", "Вы ловите дверь и подпираете её стулом. Петля больше не захлопнет её.", flag: "cell_door_held",
+            requires: Need("apprentice_met"), locked: "Дверь ходит вместе с петлёй. Сначала окликните ученика.", target: "raise:cell_door");
+        PropChair(new Vector3(-1.25f, 0, 35.55f));
 
         var apprentice = BedWitness("Ученик часовщика", new Vector3(-5f, 0, 37.9f), 90);
         Use(apprentice, Kind.Talk, "Ученик часовщика", "Поговорить с учеником", target: "apprentice");
@@ -831,7 +833,7 @@ public static partial class SceneBuilder
             "В стекле шкафа отражается та же минута с другой стороны. Звон подноса — и на миг в отражении виден рисунок на листке.",
             flag: "cell_echo_glass_seen", requires: Need("apprentice_met"), locked: "Сначала поговорите с учеником.", echo: "cell_glass");
         var tray = Zone("Упавший поднос", new Vector3(-2.6f, 0, 37.2f), new Vector3(0.9f, 0.8f, 0.9f), "9FD8C8");
-        Decor("Tray", new Vector3(-2.6f, 0.02f, 37.2f), new Vector3(0.5f, 0.02f, 0.35f), brass, tray.transform);
+        FallenTray(tray.transform, new Vector3(-2.6f, 0, 37.2f));
         Use(tray, Kind.Puzzle, "Упавший поднос", "Совместить эхо по звону подноса", target: "sync:tray",
             locked: "Нужны два эхо этой минуты: у матраса и в стекле шкафа.");
         var stove = Group("Печь", new Vector3(-5.2f, 0, 35.2f));
@@ -950,7 +952,7 @@ public static partial class SceneBuilder
         Use(exit, Kind.Door, "Архив", "Вернуться в архив", target: "Archive");
 
         // ---------- Финал: пробный запуск ----------
-        var gear = Wheel("trial_gear", new Vector3(-6.5f, 3.2f, 26.5f), 2.4f, 1.1f, soot);
+        var gear = Wheel("trial_gear", new Vector3(-6.5f, 3.2f, 26.5f), 2.4f, 1.4f, soot);
         Decor("Метка протокола", new Vector3(-6.5f, 0.5f, 26.2f), new Vector3(0.5f, 0.5f, 0.05f), Mat("ProtocolMark", "E3C27E", 0.3f, 0f, 1.2f));
         Text("ПЕСОЧНЫЕ ЧАСЫ", new Vector3(-6.5f, 0.15f, 26.1f), "E3C27E").transform.localScale = Vector3.one * 0.6f;
         var marks = Zone("Метки шестерён", new Vector3(-5f, 0, 24), new Vector3(1f, 1.6f, 1f), "E3C27E");

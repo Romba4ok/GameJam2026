@@ -127,8 +127,22 @@ public class Main : MonoBehaviour
     public void Travel(string location, Vector3? at = null, DoorSwing door = null)
     {
         if (Busy) return;
-        var enter = Enter(location, false, at == null ? (Action)null : () => Player.SpawnAt(at.Value, SpawnPoint.rotation, false));
+        // Через дверь выходят из двери: из той, что ведёт назад (или названной самой дверью).
+        var used = door ? door.GetComponent<Interactable>() : null;
+        var back = used == null ? "" : used.arrive != "" ? used.arrive : LoadedLocation;
+        var enter = Enter(location, false, at != null ? () => Player.SpawnAt(at.Value, SpawnPoint.rotation, false) : back != "" ? () => StepOut(back) : (Action)null);
         StartCoroutine(door ? Through(door, enter) : enter);
+    }
+
+    // Поставить героя перед дверью локации, ведущей в leadsTo, спиной к ней.
+    public bool StepOut(string leadsTo)
+    {
+        var door = Interactable.All.FirstOrDefault(i => i.kind == Interactable.Kind.Door && i.target == leadsTo && i.transform.Find("Frame"));
+        if (!door) return false;
+        var inward = door.transform.Find("Frame").forward;
+        Player.SpawnAt(door.transform.position + inward * 1.9f + Vector3.up * 0.08f, Quaternion.LookRotation(inward), false);
+        Physics.SyncTransforms();
+        return true;
     }
 
     IEnumerator Through(DoorSwing door, IEnumerator enter)
@@ -205,7 +219,7 @@ public class Main : MonoBehaviour
         foreach (var s in switches) s.Apply(State);
         foreach (var b in bridges) b.Apply(State.Restored.Contains(b.objectId) || b.startRestored && !State.Has(b.objectId + "_broken"));
         foreach (var m in mechanisms)
-            if (m.Locked < 0 && State.Has(m.objectId + "_locked")) m.ForceLock(m.lockable);
+            if (m.Locked < 0 && !m.Driving && State.Has(m.objectId + "_locked")) m.ForceLock(m.lockable);
         foreach (var s in spawns)
         {
             if (!Playing || !s.gameObject.activeInHierarchy || spawned.Contains(s.id)) continue;

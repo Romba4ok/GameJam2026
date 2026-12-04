@@ -65,6 +65,7 @@ public static class MenuLayout
         ("Стрельба", new[] { "attack" }),
         ("Перезарядка", new[] { "reload" }),
         ("Удар тростью", new[] { "melee" }),
+        ("Револьвер или трость в руку", new[] { "weapon_gun", "weapon_cane" }),
         ("Остановить время", new[] { "time_stop" }),
         ("Перемотать время", new[] { "time_rewind" }),
         ("Эхо прошлого", new[] { "time_echo" }),
@@ -88,7 +89,7 @@ public static class MenuLayout
 
     static readonly Dictionary<KeyCode, string> KeyNames = new Dictionary<KeyCode, string>
     {
-        [KeyCode.Mouse0] = "ЛКМ", [KeyCode.Mouse1] = "ПКМ", [KeyCode.LeftShift] = "Shift", [KeyCode.RightShift] = "Shift",
+        [KeyCode.Mouse0] = "ЛКМ", [KeyCode.Mouse1] = "ПКМ", [KeyCode.Alpha1] = "1", [KeyCode.Alpha2] = "2", [KeyCode.LeftShift] = "Shift", [KeyCode.RightShift] = "Shift",
         [KeyCode.LeftControl] = "Ctrl", [KeyCode.RightControl] = "Ctrl", [KeyCode.Escape] = "Esc", [KeyCode.Return] = "Enter",
     };
 }

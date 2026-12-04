@@ -1436,9 +1436,12 @@ public class Autopilot : MonoBehaviour
         yield return Route(0, 25.3f, 1.6f, 25.3f);
         var chain = Find("Аварийная цепь");
         yield return UseIt(chain, direct: true);
-        Check(!S.Has("gate_opened"), "цепь не закрепить, пока решётка движется");
-        yield return Freeze("north_gate", 1, chain, "gate_opened");
+        var raised = LoopMechanism.Find("north_gate");
+        Check(S.Has("gate_opened"), "цепь поднимает решётку по кнопке");
+        yield return Wait(1f);
         yield return Shot("05_gate");
+        yield return Wait(1.6f);
+        Check(raised.Locked == 1, "решётка дошла доверху и осталась там");
         yield return Route(0, 25.3f, 0, 30);
         Check(S.Has("gate_passed"), "решётка закреплена открытой: проход");
         yield return Use("Связка ключей");
@@ -1498,34 +1501,16 @@ public class Autopilot : MonoBehaviour
         yield return UseIt(latch);
         Check(!S.Has("workshop_platform_fixed"), "платформа проскакивает фиксатор");
         var energy = P.Energy;
-        for (var tries = 0; tries < 4 && !S.Has("workshop_platform_fixed"); tries++)
-        {
-            Sustain();
-            // Перематывать сразу после того, как платформа проскочила фиксатор: назад она пройдёт его снова.
-            var last = lift.Pose;
-            for (var t = Time.realtimeSinceStartup + 15f; Time.realtimeSinceStartup < t;)
-            {
-                yield return null;
-                var pose = lift.Pose;
-                var away = pose > last && pose > 1.3f && pose < 1.6f || pose < last && pose < 0.7f && pose > 0.4f;
-                last = pose;
-                if (away) break;
-            }
-            energy = P.Energy;
-            drive.Interact(M.PlayerObject);
-            yield return null;
-            Check(lift.Reversing && P.Energy < energy, "привод перематывается локально и стоит энергии");
-            var stand = At;
-            for (var t = Time.realtimeSinceStartup + 6f; Time.realtimeSinceStartup < t && !lift.Near(1) && lift.Reversing;) yield return null;
-            Check(Vector3.Distance(stand, At) < 0.3f, "мир и персонаж не перематываются вместе с приводом");
-            if (lift.Near(1) && P.TryStopTime())
-            {
-                latch.Interact(M.PlayerObject);
-                yield return Wait(0.2f);
-                CloseDialogs();
-            }
-            yield return Wait(4f);
-        }
+        Sustain();
+        energy = P.Energy;
+        drive.Interact(M.PlayerObject);
+        yield return null;
+        Check(lift.Driving && P.Energy < energy, "привод поднимает платформу и стоит энергии");
+        yield return Wait(Director.RewindSeconds + 0.4f);
+        Check(lift.Parked && lift.Near(1), "платформа ждёт у фиксатора");
+        latch.Interact(M.PlayerObject);
+        yield return Wait(0.2f);
+        CloseDialogs();
         Check(S.Has("workshop_platform_fixed") && lift.Locked == 1, "противовес закреплён у среднего фиксатора");
         yield return Shot("07_lift");
         yield return Route(0.6f, 47, 0.6f, 43.4f, -3.6f, 43.4f, -3.6f, 48.6f);
@@ -1573,8 +1558,11 @@ public class Autopilot : MonoBehaviour
         yield return Use("Ученик часовщика", direct: true);
         Check(S.Has("apprentice_met"), "ученик в минутной петле");
         yield return Route(0, 36.8f);
-        yield return Freeze("cell_door", 1, Find("Дверь камеры"), "cell_door_held");
+        Find("Дверь камеры").Interact(M.PlayerObject);
+        yield return Wait(0.6f);
         yield return Shot("12_cell");
+        yield return Wait(1.9f);
+        Check(S.Has("cell_door_held") && LoopMechanism.Find("cell_door").Locked == 1, "дверь камеры подперта и открыта");
         yield return Route(0, 38.4f);
         yield return Use("Ученик часовщика", "Пожертвовать", direct: true);
         Check(S.Has("apprentice_saved") && S.Has("rare_memory_sacrificed") && S.Inventory.Count("memory_lullaby") == 0, "ученик спасён ценой воспоминания");

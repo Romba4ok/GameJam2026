@@ -23,7 +23,7 @@ public partial class GameUI
     public void ExpiredOpen(int lost)
     {
         expiredCycle = S.Cycles + 1; // гибель не начинает новую ночь
-        expiredDeaths++;
+        expiredDeaths = S.Deaths.Count;
         expiredLost = lost;
         expiredStart = Time.unscaledTime;
         expiredPressed = expiredHover = -1f;
