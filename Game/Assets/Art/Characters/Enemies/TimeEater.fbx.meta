@@ -12,8 +12,33 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: TE_ChainBronze
+    second: {fileID: 2100000, guid: 8c3b5a8d89e80244192d31cb06eff756, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: TE_Eye
     second: {fileID: 2100000, guid: e393446f52235b74eadf157639226ddc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Fur
+    second: {fileID: 2100000, guid: 6b52f513b190bce468d0e09d7dc7975e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_FurCards
+    second: {fileID: 2100000, guid: 3991b2a41724f3a4abbdb05a9b177581, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_FurDark
+    second: {fileID: 2100000, guid: b51df76555b61a44eb38dc28365ec9cb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Gum
+    second: {fileID: 2100000, guid: 4972e3f0565fd5048b547bb35c811c46, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -27,8 +52,28 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: TE_HornBone
+    second: {fileID: 2100000, guid: 10bd597ba52349a41ab894a784fca1b2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: TE_Maw
     second: {fileID: 2100000, guid: b79e8cd14d8193a4b9b42928aa801f3d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Pupil
+    second: {fileID: 2100000, guid: d82c6ddd509d6b141a10c76e8df4665a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Vortex
+    second: {fileID: 2100000, guid: 7b29ad70780e9fe4f92d1635f8d2c31a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_VortexCore
+    second: {fileID: 2100000, guid: a12340ea87342cd4880387fa3cd05f8a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -39,6 +84,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: WS_Dial
     second: {fileID: 2100000, guid: 28b62b0257e39d648bec69f33f7ae267, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Ink
+    second: {fileID: 2100000, guid: 7efc738671c372a4dbcbbe0ba674e546, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

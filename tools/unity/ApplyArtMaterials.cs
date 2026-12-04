@@ -16,6 +16,8 @@ public static class ApplyArtMaterials
     // В сценах игры нет своих отражений, и гладкая вода под углом отражает серое небо по умолчанию. Лужам его
     // отключаем: остаются только блики от фонарей и окон, вода чёрная, как ночью.
     static readonly HashSet<string> NoSkyReflection = new HashSet<string> { "WS_Puddle", "WS_WetEdge", "WS_Ripple" };
+    // Пряди-карточки (шерсть Пожирателя): своя картинка волосков с прозрачностью, Alpha Clip, видны с обеих сторон.
+    static readonly Dictionary<string, string> Cards = new Dictionary<string, string> { ["TE_FurCards"] = "Assets/Art/Characters/Enemies/TE_FurStrands.png" };
     static readonly string[] ModelFolders = { "Assets/Art/Locations", "Assets/Art/Characters", "Assets/Art/Props" };
 
     public static void Run()
@@ -129,5 +131,31 @@ public static class ApplyArtMaterials
         m.renderQueue = transparent ? (int)UnityEngine.Rendering.RenderQueue.Transparent : -1;
         m.SetShaderPassEnabled("DepthOnly", !transparent);
         m.SetShaderPassEnabled("ShadowCaster", !transparent);
+        m.SetFloat("_Cull", 2);
+        m.SetFloat("_AlphaClip", 0);
+        m.DisableKeyword("_ALPHATEST_ON");
+        if (Cards.TryGetValue(e.name, out var cardsPath)) SetupCards(m, cardsPath);
+    }
+
+    static void SetupCards(Material m, string path)
+    {
+        if (AssetImporter.GetAtPath(path) is TextureImporter ti && (!ti.alphaIsTransparency || ti.wrapMode != TextureWrapMode.Clamp || !ti.mipmapEnabled))
+        {
+            ti.alphaIsTransparency = true;
+            ti.wrapMode = TextureWrapMode.Clamp;
+            ti.mipmapEnabled = true;
+            ti.mipMapsPreserveCoverage = true; // волоски не тают вдали
+            ti.alphaTestReferenceValue = 0.35f;
+            ti.SaveAndReimport();
+        }
+        m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(path));
+        m.SetTextureScale("_BaseMap", Vector2.one);
+        m.SetColor("_BaseColor", Color.white);
+        m.SetFloat("_AlphaClip", 1);
+        m.SetFloat("_Cutoff", 0.35f);
+        m.EnableKeyword("_ALPHATEST_ON");
+        m.SetFloat("_Cull", 0);
+        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        m.SetOverrideTag("RenderType", "TransparentCutout");
     }
 }
