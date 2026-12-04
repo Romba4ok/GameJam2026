@@ -1589,6 +1589,21 @@ public partial class Autopilot : MonoBehaviour
                 CloseDialogs();
                 yield return Wait(0.3f);
                 yield return Watch(id, () => M.UI.PlayCutscene(id));
+                // Пропуск посреди сцены: камера вернулась, вещи видны как прежде, временных копий не осталось.
+                CloseDialogs();
+                yield return Wait(0.6f);
+                var things = FindObjectsByType<Transform>(FindObjectsSortMode.None).Select(x => x.GetInstanceID()).ToHashSet();
+                // враги сами то видны, то нет: их не считаем
+                var visible = FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && !r.GetComponentInParent<Enemy>()).ToArray();
+                M.UI.PlayCutscene(id);
+                yield return Wait(2.5f);
+                M.UI.SkipCutscene();
+                yield return Wait(1.5f); // искры и кольца догорают сами
+                var left = FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(x => !things.Contains(x.GetInstanceID())).Select(x => x.name).Distinct().Take(6).ToArray();
+                var gone = visible.Where(r => r && !r.enabled).Select(r => r.transform.root.name + "/" + r.name).Take(6).ToArray();
+                Check(P.View.enabled && !M.Frozen && !P.Posing && left.Length == 0 && gone.Length == 0,
+                    $"пропуск сцены {id}: лишнее [{string.Join(", ", left)}], пропало [{string.Join(", ", gone)}]");
+                CloseDialogs();
             }
             yield return Scene("visit", "");
             yield return Scene("news", "", "letter_read", "eleanor_met");
