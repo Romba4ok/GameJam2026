@@ -122,7 +122,8 @@ def porcelain():
     crack = np.exp(-(big / 0.0035) ** 2) * np.clip(0.3 + 0.8 * noise(0.15), 0, 1)
     grime = np.clip(noise(0.12) * 0.6 + noise(0.03) * 0.3, -1, 2)
     wear = np.clip(noise(0.02) - 1.4, 0, None)
-    shade = 0.9 + 0.05 * grime - 0.3 * craze - 0.6 * crack + 0.08 * wear + 0.015 * noise(0.002)
+    drips = np.clip(noise(0.006, aniso=(1.0, 0.06)) - 1.2, 0, None)  # потёки грязи сверху вниз
+    shade = 0.86 + 0.09 * grime - 0.38 * craze - 0.65 * crack + 0.06 * wear - 0.22 * drips + 0.015 * noise(0.002)
     return shade, -craze * 0.8 - crack * 2.0 + 0.1 * noise(0.03), 0.4
 
 

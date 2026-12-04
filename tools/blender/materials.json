@@ -926,6 +926,30 @@
   },
   {
    "metal": 0.0,
+   "rough": 0.5,
+   "glow": "C2303C",
+   "strength": 4.0,
+   "alpha": 1.0,
+   "name": "EN_FacelessEmber",
+   "color": "752E35",
+   "source": "enemies.py",
+   "texture": null,
+   "tile": 0
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.12,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_FacelessOoze",
+   "color": "0B0908",
+   "source": "enemies.py",
+   "texture": null,
+   "tile": 0
+  },
+  {
+   "metal": 0.0,
    "rough": 0.95,
    "glow": null,
    "strength": 0.0,
