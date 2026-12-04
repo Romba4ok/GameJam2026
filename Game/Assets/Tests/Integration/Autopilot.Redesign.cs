@@ -284,6 +284,75 @@ public partial class Autopilot
             P.View.enabled = true;
         }
 
+        // Этап 4: документы и сейф архива, заслонки и рычаги собора.
+        if (Wanted("vault"))
+        {
+            yield return Go("archive");
+            foreach (var (name, x, z) in new[] { ("news_dead", -3.5f, 5.5f), ("news_fire", 3.5f, 7f), ("news_dawn", -3.5f, 8.5f) })
+                yield return Free(name, new Vector3(x * 0.72f, 1.75f, z - 0.35f), new Vector3(x, 0.9f, z));
+            yield return Free("safe_close", new Vector3(2.35f, 1.65f, 14.5f), new Vector3(3.4f, 1.36f, 15f));
+            yield return Free("emily_table", new Vector3(-2.55f, 1.9f, 12.2f), new Vector3(-3.45f, 0.95f, 12.9f));
+            yield return Free("guide", new Vector3(0, 2.4f, 1.6f), new Vector3(0, 1f, 12f));
+
+            yield return Go("cathedral");
+            Vector3 leftEye = new(-1f, 2f, 25.4f), left = new(-3.4f, 0.9f, 29.4f);
+            yield return Free("trial_closed", leftEye, left);
+            S.SetFlag("trial_gear_stopped");
+            yield return Wait(2f);
+            yield return Free("trial_open", leftEye, left);
+            yield return Free("lever_forged", new Vector3(5f, 2f, 25f), new Vector3(6.5f, 1.35f, 26f));
+            yield return Free("covers", new Vector3(0, 3.2f, 11f), new Vector3(0, 0.8f, 22f));
+            // Бой по-настоящему: якорь I закрыт и открыт, замах Первого Артура, заслонка III с Элеонорой.
+            S.SetFlag("true_brake_found");
+            yield return Wait(1f);
+            CloseDialogs();
+            var boss = FindFirstObjectByType<Doppelganger>();
+            if (boss == null) { Fail("Первый Артур не появился"); }
+            else
+            {
+                boss.enabled = false;
+                boss.Tick(0.02f, null); // ставит три якоря
+                var first = boss.Anchors[0];
+                Vector3 shieldEye = first.transform.position + new Vector3(3.4f, 2f, -1.4f), core = first.transform.position + Vector3.up * 1.2f;
+                IEnumerator Shot(string name, bool open)
+                {
+                    P.View.enabled = false;
+                    P.View.Lens.fieldOfView = 55;
+                    P.View.transform.SetPositionAndRotation(shieldEye, Quaternion.LookRotation(core - shieldEye));
+                    for (var t = Time.realtimeSinceStartup + 10f; first.ShieldOpen == open && Time.realtimeSinceStartup < t;) yield return null;
+                    for (var t = Time.realtimeSinceStartup + 10f; first.ShieldOpen != open && Time.realtimeSinceStartup < t;) yield return null;
+                    yield return new WaitForSecondsRealtime(0.15f);
+                    yield return Save(name, open ? "якорь I: окно" : "якорь I: защита");
+                    P.View.enabled = true;
+                }
+                yield return Shot("anchor1_closed", false);
+                yield return Shot("anchor1_open", true);
+                Vector3 face = boss.transform.position + boss.transform.forward * 4f + new Vector3(1.4f, 1.7f, 0), chest = boss.transform.position + Vector3.up * 1.3f;
+                yield return Free("boss_rest", face, chest);
+                for (var i = 0; i < 600 && boss.Ready < 0.9f; i++) boss.Tick(0.02f, P);
+                Check(boss.Ready >= 0.9f, "ствол Первого Артура разгорается перед выстрелом");
+                face = boss.transform.position + boss.transform.forward * 4f + new Vector3(1.4f, 1.7f, 0);
+                yield return Free("boss_ready", face, boss.transform.position + Vector3.up * 1.3f);
+                Vector3 eye = new(2f, 2.4f, 20.6f), at = new(4f, 1.2f, 25.6f);
+                yield return Free("third_wait", eye, at);
+                boss.Anchors[0].Disable();
+                var second = boss.Anchors[1];
+                second.PlatformMode = true;
+                Check(second.Disable(), "якорь II отключён");
+                var third = boss.Anchors[2];
+                for (var i = 0; i < 60; i++) { boss.Tick(0.02f, null); yield return null; }
+                yield return Wait(1.5f);
+                var woman = FindFirstObjectByType<AnchorShutter>();
+                Check((woman.holder.position - woman.post).magnitude < 0.2f, "Элеонора у рычага третьего якоря");
+                yield return Free("third_ready", eye, at);
+                for (var i = 0; i < 900 && !third.ShieldOpen; i++) { boss.Tick(0.02f, null); yield return null; }
+                yield return Save("third_first_follow", "якорь III: первый кадр окна");
+                yield return Wait(0.8f);
+                yield return Free("third_open", eye, at);
+                Check(third.ShieldOpen && woman.slab.localPosition.y > 2f, "заслонка поднята, пока якорь III открыт");
+            }
+        }
+
         if (Wanted("records")) yield return Records(Go, Open);
 
         Atmosphere.LowQuality = kept;
