@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using Unity.AI.Navigation;
+using UnityEngine;
+using Kind = Interactable.Kind;
+
+// Объекты нового сценария: люди, эхо, временные механизмы, точки взаимодействия без мебели.
+public static partial class SceneBuilder
+{
+    // Невидимая точка взаимодействия (дверь, поднос, место эха). Подсвечена искрой, чтобы её было видно в темноте.
+    static GameObject Zone(string name, Vector3 floor, Vector3 size, string glint = "8FD6F0")
+    {
+        var go = Group(name, floor);
+        var box = go.AddComponent<BoxCollider>();
+        box.center = Vector3.up * size.y / 2;
+        box.size = size;
+        box.isTrigger = true;
+        if (glint != "") Glint(go.transform, floor + Vector3.up * (size.y + 0.15f), glint);
+        return go;
+    }
+
+    // Место эха прошлого: голубой круг на полу.
+    static GameObject EchoMark(string name, Vector3 floor)
+    {
+        var spot = Zone(name, floor, new Vector3(1f, 1.2f, 1f), "");
+        var mark = Node("Mark", floor + Vector3.up * 0.02f, 0, spot.transform);
+        L(mark, Vector3.zero, blue, 32, P(0.56f, 0), P(0.56f, 0.015f), P(0.6f, 0.015f), P(0.6f, 0));
+        var hours = Node("Hours", mark.position, 0, mark);
+        for (var i = 0; i < 12; i++) B(hours, Rot(0, i * 30, 0) * new Vector3(0, 0.012f, 0.45f), new Vector3(0.022f, 0.008f, 0.11f), blue, Rot(0, i * 30, 0), 0);
+        hours.gameObject.AddComponent<Spinner>().speed = new Vector3(0, -14, 0);
+        Point(mark, new Vector3(0, 0.5f, 0), "62C8F0", 3.5f, 1.2f).gameObject.AddComponent<Flicker>().speed = 2f;
+        Particles("Echo motes", floor + Vector3.up * 0.6f, new Vector3(0.9f, 1f, 0.9f), 24, 3f, 0.02f, 0.045f, new Vector3(0, 0.2f, 0), spark).transform.SetParent(spot.transform, true);
+        return spot;
+    }
+
+    static GameObject Eleanor(string name, Vector3 at, float yaw)
+    {
+        var eleanor = Person(name, at, Dressed("8A3440", "4A2A30", false), yaw, dress: true);
+        L(eleanor.transform.Find("Body"), Vector3.zero, velvet, 18, P(0, 1.8f), P(0.2f, 1.8f), P(0.21f, 1.815f), P(0.12f, 1.83f), P(0.11f, 1.9f), P(0, 1.915f));
+        return eleanor;
+    }
+
+    // Призрачная фигура прошлого: без коллизий, мерцает.
+    static GameObject Ghost(string name, Vector3 at, float yaw, bool dress = false, string show = "")
+    {
+        var ghostly = Person(name, at, Spectre, yaw, false, dress);
+        ghostly.transform.Find("Body").gameObject.AddComponent<Shimmer>();
+        Point(ghostly.transform, new Vector3(0, 1.3f, 0.3f), "6FC4EA", 3.5f, 0.9f).gameObject.AddComponent<Shimmer>();
+        if (show != "") When(ghostly, show);
+        return ghostly;
+    }
+
+    // Механизм с локальным временем. part — подвижная деталь; её коллизии движутся вместе с ней.
+    static LoopMechanism Loop(GameObject root, string id, Transform part, Vector3[] positions, float[] holds, float[] moves, int lockable, bool pingPong = true, float[] angles = null)
+    {
+        var m = root.AddComponent<LoopMechanism>();
+        m.objectId = id;
+        m.part = part;
+        m.positions = positions;
+        m.holds = holds;
+        m.moves = moves;
+        m.lockable = lockable;
+        m.pingPong = pingPong;
+        m.angles = angles ?? new float[0];
+        root.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
+        return m;
+    }
+
+    static MechanismGate Crossing(GameObject root, LoopMechanism m, Vector3 entry, float from, float to, int openPose, bool needLock, string passFlag, string fail)
+    {
+        var g = root.AddComponent<MechanismGate>();
+        g.mechanism = m;
+        g.entry = Group("Entry", entry).transform;
+        g.entry.SetParent(root.transform, true);
+        g.zoneStart = from;
+        g.zoneEnd = to;
+        g.openPose = openPose;
+        g.needLock = needLock;
+        g.passFlag = passFlag;
+        g.failText = fail;
+        return g;
+    }
+
+    // Решётка во всю ширину улицы: подъёмная часть посередине и неподвижные ограды по бокам.
+    static LoopMechanism Portcullis(string id, float z, float half, float height)
+    {
+        var root = Group("Северные ворота", new Vector3(0, 0, z));
+        foreach (var s in new[] { -1, 1 })
+        {
+            var fence = Box("Fence", new Vector3(s * (half + 1.6f) / 2, height / 2, z), new Vector3(half - 1.6f, height, 0.3f), stone, root.transform);
+            for (var x = 1.8f; x < half; x += 0.35f) Decor("Bar", new Vector3(s * x, height / 2, z), new Vector3(0.06f, height, 0.08f), iron, fence.transform);
+        }
+        Decor("Lintel", new Vector3(0, height + 0.2f, z), new Vector3(3.6f, 0.4f, 0.5f), stone, root.transform);
+        var bars = Node("Bars", new Vector3(0, 0, z), 0, root.transform);
+        Solid(bars, new Vector3(0, 1.6f, 0), new Vector3(3.2f, 3.2f, 0.25f));
+        for (var x = -1.4f; x <= 1.41f; x += 0.35f) L(bars, new Vector3(x, 0, 0), iron, 8, P(0.045f, 0), P(0.045f, 3.1f), P(0, 3.2f));
+        foreach (var y in new[] { 0.4f, 1.6f, 2.8f }) B(bars, new Vector3(0, y, 0), new Vector3(3.1f, 0.1f, 0.14f), iron);
+        // Закрыта долго, открыта на миг: бегом не успеть, остановкой времени — да.
+        return Loop(root, id, bars, new[] { Vector3.zero, new Vector3(0, 3.3f, 0) }, new[] { 3.2f, 0.6f }, new[] { 0.25f, 0.3f }, 1);
+    }
+
+    // Вертикальная шестерня-колесо со спицами; в одном месте спиц нет — это просвет.
+    static LoopMechanism Wheel(string id, Vector3 centre, float radius, float speed, Material mat)
+    {
+        var root = Group("Шестерня", centre);
+        var hub = Node("Hub", centre, 0, root.transform);
+        L(hub, Vector3.zero, brass, 24, P(0.4f, -0.2f), P(0.45f, 0), P(0.4f, 0.2f)).transform.localRotation = Rot(90, 0, 0);
+        for (var a = 0; a < 360; a += 20)
+        {
+            if (a <= 50 || a >= 310) continue; // просвет у верхней спицы: внизу, когда колесо повёрнуто на 180°
+            var spoke = Node("Spoke", centre, 0, hub);
+            spoke.localRotation = Rot(0, 0, a);
+            B(spoke, new Vector3(0, radius / 2, 0), new Vector3(0.22f, radius, 0.3f), mat);
+            B(spoke, new Vector3(0, radius, 0), new Vector3(0.6f, 0.35f, 0.4f), brass);
+        }
+        var angles = new[] { 0f, 90f, 180f, 270f, 360f };
+        var zero = new[] { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero };
+        return Loop(root, id, hub, zero, new[] { 0f, 0f, 0f, 0f, 0f }, new[] { speed, speed, speed, speed, 0f }, 2, false, angles);
+    }
+
+    static void Chain(Transform parent, Vector3 top, float length)
+    {
+        for (var y = 0f; y < length; y += 0.14f)
+            B(parent, top - new Vector3(0, y, 0), new Vector3(0.05f, 0.12f, y % 0.28f < 0.14f ? 0.1f : 0.03f), iron, null, 0.01f);
+    }
+
+    static GameObject Arch(Vector3 at, float half, float height)
+    {
+        var root = Group("Соборная арка", at);
+        foreach (var s in new[] { -1, 1 })
+        {
+            Box("Pier", at + new Vector3(s * half, height / 2, 0), new Vector3(0.9f, height, 0.9f), stone, root.transform);
+            Decor("Cap", at + new Vector3(s * half, height + 0.1f, 0), new Vector3(1.1f, 0.2f, 1.1f), stone, root.transform);
+        }
+        Decor("Lintel", at + new Vector3(0, height + 0.5f, 0), new Vector3(half * 2 + 1.2f, 0.8f, 0.9f), stone, root.transform);
+        Decor("Keystone", at + new Vector3(0, height + 0.5f, -0.48f), new Vector3(0.6f, 0.9f, 0.1f), brass, root.transform);
+        return root;
+    }
+
+    static void BrokenLamp(Vector3 floor)
+    {
+        var n = Node("Разбитый фонарь", floor);
+        Rod(n, Vector3.up * 1.7f, 0.06f, 3.4f, iron);
+        B(n, new Vector3(0, 3.5f, 0), new Vector3(0.45f, 0.5f, 0.45f), soot);
+        for (var i = 0; i < 7; i++)
+            B(n, new Vector3(Roll(-0.7f, 0.7f), 0.01f, Roll(-0.7f, 0.7f)), new Vector3(0.12f, 0.01f, 0.08f), GlassOf("9FD8C8"), Rot(0, Roll(0, 180), 0));
+    }
+}
