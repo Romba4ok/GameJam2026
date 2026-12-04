@@ -199,6 +199,9 @@ public class Main : MonoBehaviour
     public void RefreshWorld()
     {
         if (Busy) return;
+        // В прологе револьвер ещё на столе. Вне кабинета (и на аренах) Артур всегда вооружён.
+        var hero = PlayerController.Current;
+        if (hero) hero.Armed = LoadedLocation != "Office" || State.Has("revolver_taken");
         foreach (var s in switches) s.Apply(State);
         foreach (var b in bridges) b.Apply(State.Restored.Contains(b.objectId) || b.startRestored && !State.Has(b.objectId + "_broken"));
         foreach (var m in mechanisms)

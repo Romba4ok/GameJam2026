@@ -177,6 +177,8 @@ public class Autopilot : MonoBehaviour
         yield return Ready();
         CloseDialogs();
         yield return Wait(0.15f);
+        CloseDialogs(); // после показаний следом открывается досье свидетеля
+        yield return null;
     }
 
     // Подойти к столу, выбрать вещь в окне стола и закрыть всё.
@@ -215,6 +217,8 @@ public class Autopilot : MonoBehaviour
             M.UI.Choose(index);
             yield return Wait(0.15f);
         }
+        CloseDialogs();
+        yield return Wait(0.15f);
         CloseDialogs();
     }
 
@@ -302,7 +306,7 @@ public class Autopilot : MonoBehaviour
     {
         P.RestoreHealth(100);
         P.RestoreTime(100);
-        P.Resupply();
+        P.Gun.Take(100); // патроны в игре конечны, а проверяем мы механику
     }
 
     // Стреляет настоящим револьвером; перед Часовым и якорями пользуется остановкой времени.
@@ -868,6 +872,7 @@ public class Autopilot : MonoBehaviour
         }
         IEnumerator Snap(string name, Vector3 from, Vector3 look)
         {
+            if (keepAlive) Sustain(); // пока снимаем, враги бьют: смерть запустила бы вторую загрузку поверх нашей
             P.View.enabled = false;
             P.View.transform.SetPositionAndRotation(from, Quaternion.LookRotation(look - from));
             yield return Wait(0.8f);
@@ -879,8 +884,68 @@ public class Autopilot : MonoBehaviour
         M.NewGame();
         yield return Wait(1f);
         CloseDialogs();
+        IEnumerator Doors(string place)
+        {
+            foreach (var door in Interactable.All.Where(i => i.GetComponent<DoorSwing>()).ToArray())
+            {
+                var t = door.transform.Find("Frame");
+                yield return Snap($"door_{place}_{door.title}", t.position + t.forward * 4.4f + Vector3.up * 2.3f, t.position + Vector3.up * 2.9f);
+            }
+        }
+        // Модель действительно движется клипом художника, а не стоит в позе.
+        IEnumerator Moves(string id)
+        {
+            var foe = Foe(id);
+            if (!Check(foe != null, "враг на месте: " + id)) yield break;
+            var parts = foe.GetComponentsInChildren<Transform>().Where(t => !t.name.Contains("Gear")).ToArray();
+            var was = parts.Select(t => t.localRotation).ToArray();
+            var moved = 0;
+            // Часовой идёт только на шум: даём ему время заметить героя.
+            for (var until = Time.realtimeSinceStartup + 8f; moved < 2 && Time.realtimeSinceStartup < until;)
+            {
+                if (keepAlive) Sustain();
+                yield return Wait(0.35f);
+                moved = parts.Where((t, i) => Quaternion.Angle(t.localRotation, was[i]) > 0.5f).Count();
+            }
+            Check(moved >= 2, $"{id}: анимация в сборке двигает части модели ({moved})");
+            var at = foe.transform.position;
+            yield return Snap(id + "_a", at + foe.transform.forward * 3.4f + foe.transform.right * 1.2f + Vector3.up * 1.7f, at + Vector3.up * 1.1f);
+            yield return Wait(0.35f);
+            yield return Snap(id + "_b", foe.transform.position + foe.transform.forward * 3.4f + foe.transform.right * 1.2f + Vector3.up * 1.7f, foe.transform.position + Vector3.up * 1.1f);
+        }
+        // Ящики с патронами не утоплены в стены и мебель, и каждый виден на снимке.
+        IEnumerator Boxes(string place)
+        {
+            foreach (var box in FindObjectsByType<AmmoBox>(FindObjectsSortMode.None))
+            {
+                var at = box.transform.position;
+                var inside = Physics.OverlapBox(at + Vector3.up * 0.75f, new Vector3(0.3f, 0.45f, 0.3f), Quaternion.identity, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(c => !c.transform.IsChildOf(box.transform) && !c.transform.IsChildOf(M.PlayerObject.transform)).Select(c => c.name).ToArray();
+                Check(inside.Length == 0, $"ящик «{box.name}» стоит свободно {string.Join(", ", inside)}");
+                yield return Snap($"box_{place}_{box.rewardId.Substring(5)}", at + new Vector3(-Mathf.Sign(at.x) * 2f, 1.6f, -1.4f), at + Vector3.up * 0.2f);
+            }
+        }
+        yield return Go("prologue");
+        Check(!P.Armed, "в начале пролога руки Артура пусты");
+        yield return Snap("office_empty_hand", At + new Vector3(1.4f, 1.6f, 2.2f), At + Vector3.up * 1.1f);
+        yield return Snap("office_chair", new Vector3(-1.4f, 2.5f, 0.2f), new Vector3(0.8f, 0.7f, 3f));
+        yield return Snap("office_chair_top", new Vector3(0.4f, 4.4f, 1.2f), new Vector3(0.4f, 0.4f, 3.3f));
+        yield return Snap("office_window", new Vector3(0.5f, 2.2f, 4.5f), new Vector3(3.9f, 2.4f, 9.6f));
+        yield return Doors("office");
+        var exitDoor = Interactable.All.First(i => i.title == "Дверь на улицу").GetComponent<DoorSwing>();
+        exitDoor.Pose(0.6f);
+        var frame = exitDoor.transform.Find("Frame");
+        yield return Snap("door_opening", frame.position + frame.forward * 3.6f + Vector3.up * 2.2f, frame.position + Vector3.up * 2f);
+        exitDoor.Pose(0f);
+        P.View.Yaw = 90;
+        yield return Wait(0.8f);
+        Check(Quaternion.Angle(M.PlayerObject.transform.rotation, Quaternion.Euler(0, 90, 0)) < 6f, "герой повернулся туда, куда смотрит прицел");
+        P.View.Yaw = 0;
+
         yield return Go("street");
         yield return Wait(1f);
+        yield return Snap("north_gate", new Vector3(-0.8f, 2.6f, 21.5f), new Vector3(0.8f, 2.4f, 27f));
+        yield return Doors("street");
         ScreenCapture.CaptureScreenshot(Path.Combine(shots, "london_spawn.png"));
         yield return Wait(0.4f);
         yield return Snap("london_back", new Vector3(0, 2.6f, 1f), new Vector3(0, 1.2f, -20f));
@@ -903,9 +968,50 @@ public class Autopilot : MonoBehaviour
             for (var t = Time.realtimeSinceStartup + 8f; !guard.CoreOpen && Time.realtimeSinceStartup < t;) yield return null;
             yield return Snap("clockwork_open", at + guard.transform.forward * 3.4f + Vector3.up * 1.7f, at + Vector3.up * 1.2f);
             yield return Snap("clockwork_back", at - guard.transform.forward * 3.2f + guard.transform.right + Vector3.up * 2f, at + Vector3.up * 1.2f);
+            P.SpawnAt(at - Vector3.forward * 6f, Quaternion.identity, false);
+            P.WalkTo = at + new Vector3(0.5f, 0, -1.5f);
+            yield return Wait(0.8f);
+            yield return Moves("clockwork_1");
+            P.WalkTo = null;
         }
         yield return Snap("workshop", new Vector3(0, 3f, 2f), new Vector3(0, 0.8f, 14f));
+        yield return Go("workshop");
+        keepAlive = true;
+        P.SpawnAt(new Vector3(0, 0.05f, 4f), Quaternion.identity, false);
+        yield return Moves("faceless_1");
+        var lift = FindObjectsByType<GateLift>(FindObjectsSortMode.None).First(g => g.openWhen == "faceless_defeated");
+        S.SetFlag("faceless_defeated");
+        yield return Wait(0.2f);
+        CloseDialogs();
+        yield return Snap("gate_lifting", new Vector3(1.5f, 2.6f, 9.5f), new Vector3(0, 2.2f, 14f));
+        yield return Wait(1.5f);
+        Check(!lift.blocker.enabled && lift.bars.localPosition.y > 3f, "решётка поднялась и пропускает");
+        yield return Snap("gate_lifted", new Vector3(1.5f, 2.6f, 9.5f), new Vector3(0, 2.2f, 14f));
+        yield return Doors("workshop");
+        yield return Boxes("workshop");
+        var near = FindObjectsByType<AmmoBox>(FindObjectsSortMode.None).First(b => b.rewardId == "ammo:clockmaker_1");
+        P.ResetRun(); // Sustain набил карманы: начинаем с обычного запаса
+        var had = P.Gun.Reserve;
+        P.SpawnAt(near.transform.position + new Vector3(-0.6f, 0.05f, 0), Quaternion.identity, false);
+        yield return Wait(0.5f);
+        Check(!near.gameObject.activeSelf && P.Gun.Reserve == had + GameplayConfig.Current.boxRounds && S.Claimed.Contains(near.rewardId), "патроны подбираются на ходу и один раз");
+        P.View.enabled = false;
+        var stand = At;
+        P.View.transform.SetPositionAndRotation(stand + new Vector3(0.4f, 1.7f, 2.9f), Quaternion.LookRotation(new Vector3(-0.4f, -0.5f, -2.5f)));
+        yield return Wait(1f);
+        Check(P.Strike(), "Артур замахивается тростью");
+        for (var t = 0f; t < GameplayConfig.Current.caneTime * 0.55f; t += Time.deltaTime) yield return null;
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "cane.png"));
+        yield return Wait(0.5f);
+        P.View.enabled = true;
+        keepAlive = false;
         yield return Go("asylum");
+        yield return Snap("ward_bed", new Vector3(-3f, 2.5f, 36f), new Vector3(-5.2f, 0.7f, 38f));
+        yield return Snap("ward_bed_side", new Vector3(-3.2f, 2.2f, 38f), new Vector3(-5.4f, 0.7f, 37.8f));
+        yield return Snap("ward_south", new Vector3(0, 3.2f, 12.5f), new Vector3(0, 0.8f, 24f));
+        yield return Snap("ward_north", new Vector3(0, 3.2f, 24f), new Vector3(-1f, 0.8f, 37f));
+        yield return Doors("asylum");
+        yield return Boxes("asylum");
         yield return Snap("asylum", new Vector3(0, 3f, 2f), new Vector3(0, 0.8f, 16f));
         var ghost = Foe("forgotten_1") as Forgotten;
         Check(ghost != null, "Забытый стоит в палате");
@@ -913,6 +1019,8 @@ public class Autopilot : MonoBehaviour
         {
             for (var t = Time.realtimeSinceStartup + 8f; !ghost.Visible && Time.realtimeSinceStartup < t;) yield return null;
             yield return null;
+            yield return Moves("forgotten_1");
+            for (var t = Time.realtimeSinceStartup + 8f; !ghost.Visible && Time.realtimeSinceStartup < t;) yield return null;
             ghost.enabled = false; // замирает видимым, пока снимаем
             var at = ghost.transform.position;
             yield return Snap("forgotten_front", at + ghost.transform.forward * 3.2f + Vector3.up * 1.7f, at + Vector3.up * 1.3f);
@@ -920,6 +1028,16 @@ public class Autopilot : MonoBehaviour
         }
         yield return Go("boss");
         yield return Snap("cathedral", new Vector3(0, 4f, 2f), new Vector3(0, 2f, 22f));
+        var first = Doppelganger.Active;
+        if (first)
+        {
+            first.enabled = false; // стоит смирно, пока снимаем
+            yield return Snap("first_artur", first.transform.position + first.transform.forward * 2.4f - first.transform.right * 0.5f + Vector3.up * 1.7f, first.transform.position + Vector3.up * 1.2f);
+            first.enabled = true;
+        }
+        yield return Boxes("cathedral");
+        yield return Go("archive");
+        yield return Doors("archive");
         Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
         deadline = 0;
         SaveSystem.Erase();
@@ -955,6 +1073,10 @@ public class Autopilot : MonoBehaviour
         for (var t = Time.realtimeSinceStartup + 10f; M.UI.Panel != "modal" && Time.realtimeSinceStartup < t;) yield return null;
         CloseDialogs();
         yield return Ready();
+        yield return Walk(-2.2f, 1.9f);
+        yield return Walk(0.2f, 1.9f);
+        P.View.Yaw = 0;
+        yield return Snap("desk_focus");
         yield return Use("Стол", keepOpen: true);
         Check(M.UI.Panel == "desk" && M.UI.DeskThings().Count >= 6, "у стола одно действие, в окне все вещи: " + M.UI.DeskThings().Count);
         yield return Snap("desk");
@@ -976,6 +1098,7 @@ public class Autopilot : MonoBehaviour
             ("doc_order_arthur", "Заказ с вашей подписью", ItemDb.Items["doc_order_arthur"].description), ("История болезни", "История болезни", ""),
             ("Медицинская карта", "Медицинская карта", ""), ("Приказ о заключении", "Приказ о заключении", ""),
             ("doc_future_newspaper", "Газета", ItemDb.Items["doc_future_newspaper"].description), ("doc_clockmaker_journal", "Журнал", ItemDb.Items["doc_clockmaker_journal"].description),
+            ("note_inherited", "Записка", ItemDb.Items["note_inherited"].description), ("Письма самому себе", "Письма самому себе", "Три письма, и каждое короче предыдущего."),
         })
         {
             M.UI.Read(key, title, text);
@@ -983,6 +1106,12 @@ public class Autopilot : MonoBehaviour
             M.UI.CloseDocument();
         }
         foreach (var id in new[] { "doc_order_arthur", "doc_clockmaker_journal", "testimony_hale", "echo_lamp" }) S.Give(id);
+        for (var t = Time.realtimeSinceStartup + 3f; M.UI.Panel != "doc" && Time.realtimeSinceStartup < t;) yield return null;
+        Check(M.UI.Panel == "doc", "после получения показаний открывается досье свидетеля");
+        yield return Snap("dossier");
+        M.UI.CloseDocument();
+        yield return Wait(0.6f);
+        yield return Snap("toast_goal");
         M.UI.Open("journal");
         yield return Snap("journal");
         M.UI.JournalTab(5);
@@ -998,6 +1127,13 @@ public class Autopilot : MonoBehaviour
         M.UI.SkipCutscene();
         yield return Wait(0.5f);
         CloseDialogs();
+        yield return Use("Констебль Эдвард Хейл", keepOpen: true);
+        Check(M.UI.Panel == "modal", "разговор с констеблем открылся");
+        yield return Snap("talk");
+        CloseDialogs();
+        yield return Wait(0.3f);
+        CloseDialogs();
+        yield return Wait(0.3f);
         var walkers = FindObjectsByType<Patrol>(FindObjectsSortMode.None);
         var before = walkers.Select(w => w.transform.position).ToArray();
         P.SpawnAt(new Vector3(0, 0.2f, 1f), Quaternion.identity, false);
@@ -1145,7 +1281,9 @@ public class Autopilot : MonoBehaviour
         yield return Use("Эхо: отпечаток ладони");
         yield return Use("Эхо: карточка пропавшей");
         yield return FromDesk("Карманные часы");
+        Check(!P.Armed && P.Fire(At + Vector3.forward * 5f) == null, "пока револьвер на столе, стрелять нечем");
         yield return FromDesk("Револьвер");
+        Check(P.Armed, "взятый револьвер оказался в руке");
         Check(P.HasAbility("unlock_stop") && S.Has("corridor_echo_seen") && S.Has("missing_card_found"), "пролог: часы, эхо в коридоре, карточка пропавшей");
         yield return Door("Дверь на улицу", "London");
         Check(S.Quests.Completed.Contains("q_prologue"), "пролог завершён");

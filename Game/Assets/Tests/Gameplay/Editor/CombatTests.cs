@@ -42,10 +42,11 @@ public static class CombatTests
         p = TestWorld.Create();
         var far = new Vector3(0, 1.4f, 30);
         for (var i = 0; i < 6; i++) TestWorld.Shoot(p, far);
-        Check(p.Gun.Ammo == 0 && p.Gun.Reserve == 36, "барабан на шесть патронов");
+        var start = GameplayConfig.Current.reserve;
+        Check(p.Gun.Ammo == 0 && p.Gun.Reserve == start, "барабан на шесть патронов");
         Check(p.Reload() && p.Fire(far) == null, "во время перезарядки не стрелять");
         TestWorld.Run(p, 1.6f);
-        Check(p.Gun.Ammo == 6 && p.Gun.Reserve == 30, "перезарядка берёт из резерва");
+        Check(p.Gun.Ammo == 6 && p.Gun.Reserve == start - 6, "перезарядка берёт из резерва");
         for (var i = 0; i < 60; i++)
         {
             TestWorld.Shoot(p, far);
@@ -56,7 +57,21 @@ public static class CombatTests
         p.SpawnAt(p.transform.position, Quaternion.identity, true);
         Check(p.Gun.Ammo == 0 && p.Gun.Reserve == 0, "телепортация и возрождение не выдают патроны");
         p.Resupply();
-        Check(p.Gun.Reserve == 36, "якорь пополняет резерв");
+        Check(p.Gun.Reserve == 6, "якорь добирает только на один барабан");
+        p.Resupply();
+        Check(p.Gun.Reserve == 6, "повторно якорь патронов не копит");
+        Check(p.Gun.Take(100) == GameplayConfig.Current.reserveMax - 6 && p.Gun.Take(6) == 0, "найденные патроны помещаются только до предела");
+
+        // Трость: бьёт того, кто перед героем, в миг удара, а за спиной не достаёт.
+        p = TestWorld.Create();
+        var ahead = TestWorld.Enemy<Faceless>("faceless", new Vector3(0, 0, 1.5f));
+        var behind = TestWorld.Enemy<Faceless>("faceless", new Vector3(0, 0, -2.5f), "faceless_back");
+        var hp = ahead.Health;
+        p.Armed = false;
+        Check(p.Strike() && !p.Strike() && ahead.Health == hp, "замах тростью: урон не сразу и повторно не начать");
+        TestWorld.Run(p, 1f);
+        Check(ahead.Health == hp - GameplayConfig.Current.caneDamage && behind.Health == hp, "трость ранит переднего один раз, заднего не достаёт");
+        Check(!p.Striking && p.Fire(far) == null, "без револьвера трость есть, а выстрела нет");
     }
 
     static void Ricochet()

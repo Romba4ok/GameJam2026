@@ -36,6 +36,7 @@ public partial class GameUI
     Enemy aimed, hudTarget;
     float hudAlpha, hudRise = 0.5f, hudScale = 1f, hudW = 1600, hudH = 900;
     float healthShown = 100, healthGhost = 100, energyShown = 60, fragmentsShown, drumTurn, shotKick, promptAlpha, stopSince = -10, lastFrame;
+    bool goalPending;
     float energyWas, spentAt = -9f, gainedAt = -9f, fragmentAt = -9f, goalAt = -9f, goalHeight = 42;
     int lastAmmo = 6, fragmentsWas = -1, restoredWas = -1, goalKey = -1, goalSize = 29, targetState = -1;
     int healthValue = -1, energyValue = -1, fragmentValue = -1, ammoValue = -1, cycleValue = -1;
@@ -113,6 +114,12 @@ public partial class GameUI
         }
 
         HudGoalState(loading);
+        // Новую цель показываем, когда окно закрыто: иначе галочку никто не увидит.
+        if (goalPending)
+        {
+            if (Panel == "" && !loading) goalPending = false;
+            else goalAt = Time.unscaledTime;
+        }
         HudAbilityState(stats, loading);
         HudPromptState(dt);
     }
@@ -154,6 +161,7 @@ public partial class GameUI
         goalText = goal;
         goalIcon = HudLayout.ObjectiveIcon(step?[0]);
         goalAt = known ? Time.unscaledTime : -9f;
+        goalPending = known;
         if (known) Sounds.Play(Sfx.Paper);
         // Короткая цель — крупно в одну строку, длинная — мельче и с переносом.
         var content = new GUIContent(goal);
@@ -229,7 +237,7 @@ public partial class GameUI
                 promptSource = focus.prompt;
                 promptKey = key;
                 promptText = "[" + key + "] " + focus.prompt;
-                promptWidth = Serif(27, TextAnchor.MiddleCenter).CalcSize(new GUIContent(promptText)).x + 46;
+                promptWidth = Serif(27, TextAnchor.MiddleCenter).CalcSize(new GUIContent(focus.prompt)).x + 116;
                 promptFresh = true;
             }
             // Табличка стоит над предметом, но не залезает на панели по краям.
@@ -318,7 +326,7 @@ public partial class GameUI
         HudVitals(stats);
         HudObjective();
         HudAbilities();
-        HudAmmo(stats);
+        if (Hero.Armed) HudAmmo(stats);
         HudFragments();
         HudKeys();
         HudTargetBar();
@@ -385,8 +393,9 @@ public partial class GameUI
         var area = HudLayout.Objective(hudW);
         var middle = hudW - 195;
         var since = Time.unscaledTime - goalAt;
-        var leaving = since < 0.18f && oldGoalText != "";
-        var alpha = leaving ? 1f - since / 0.18f : Mathf.Clamp01((since - 0.18f) / 0.25f + (oldGoalText == "" ? 1f : 0f));
+        const float done = 1.6f; // выполненная цель держится с галочкой
+        var leaving = since < done && oldGoalText != "";
+        var alpha = leaving ? Mathf.Clamp01((done - since) / 0.18f) : Mathf.Clamp01((since - done) / 0.25f + (oldGoalText == "" ? 1f : 0f));
         var bottom = 71 + goalHeight + 9;
         Tinted(HudArt("backdrop"), new Rect(area.x - 95, -55, area.width + 190, bottom + 130), new Color(1, 1, 1, 0.85f));
         HudWords(new Rect(area.x, 13, area.width - 20, 40), "Текущая цель", 31, Cream);
@@ -397,6 +406,7 @@ public partial class GameUI
         HudWords(text, shown, goalSize, Cream, alpha, TextAnchor.MiddleCenter, true);
         Picture(HudIcon(leaving ? oldGoalIcon : goalIcon), Around(hudW - 340, 71 + goalHeight / 2, 44), alpha);
         HudRule(middle, bottom);
+        if (leaving) HudWords(new Rect(hudW - 36, 71, 32, goalHeight), "✓", 36, HudGold, alpha);
         if (questName != "") HudWords(new Rect(area.x - 30, bottom + 11, area.width + 40, 24), questName, 18, HudBronze, 0.75f * alpha);
         if (since < 1.1f) HudGlow(new Vector2(middle - 170 + Mathf.Clamp01(since / 0.9f) * 340f, 62), 70, HudGold, Mathf.Sin(Mathf.Clamp01(since / 1.1f) * Mathf.PI));
     }
@@ -600,7 +610,12 @@ public partial class GameUI
         var box = new Rect(promptAt.x - promptWidth / 2, promptAt.y - 24 + (1 - promptAlpha) * 8f, promptWidth, 48);
         for (var k = 3; k > 0; k--) Fill(new Rect(box.x - k * 2 + 4, box.y - k + 5, box.width + k * 4 - 8, box.height + k * 2 - 6), new Color(0, 0, 0, 0.09f * promptAlpha));
         HudNine("frame_interaction", box, promptAlpha);
-        HudWords(new Rect(box.x, box.y - 2, box.width, box.height), promptText, 27, Cream, promptAlpha);
+        // Клавиша в своей рамке, рядом действие; ромбы сверху и снизу, как в макете.
+        var cap = new Rect(box.x + 16, box.y + 8, 38, 32);
+        HudNine("frame_keycap", cap, promptAlpha);
+        HudWords(cap, promptKey, promptKey.Length > 2 ? 15 : 21, Cream, promptAlpha);
+        HudWords(new Rect(cap.xMax + 8, box.y - 2, box.xMax - cap.xMax - 20, box.height), promptSource, 27, Cream, promptAlpha);
+        foreach (var y in new[] { box.y, box.yMax }) Picture(HudArt("ornament_diamond"), Around(box.center.x, y, 18), promptAlpha);
     }
 
     // Уведомления и обучающие подсказки: под панелью цели, поверх игры и небольших окон.

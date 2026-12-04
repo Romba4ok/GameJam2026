@@ -157,7 +157,7 @@ public static partial class SceneBuilder
         for (var x = -1.4f; x <= 1.41f; x += 0.35f) L(bars, new Vector3(x, 0, 0), iron, 8, P(0.045f, 0), P(0.045f, 3.1f), P(0, 3.2f));
         foreach (var y in new[] { 0.4f, 1.6f, 2.8f }) B(bars, new Vector3(0, y, 0), new Vector3(3.1f, 0.1f, 0.14f), iron);
         // Закрыта долго, открыта на миг: бегом не успеть, остановкой времени — да.
-        return Loop(root, id, bars, new[] { Vector3.zero, new Vector3(0, 3.3f, 0) }, new[] { 3.2f, 0.6f }, new[] { 0.25f, 0.3f }, 1);
+        return Loop(root, id, bars, new[] { Vector3.zero, new Vector3(0, 3.3f, 0) }, new[] { 2.8f, 1.7f }, new[] { 0.35f, 0.4f }, 1);
     }
 
     // Вертикальная шестерня-колесо со спицами; в одном месте спиц нет — это просвет.

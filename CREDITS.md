@@ -13,4 +13,5 @@
 Модели героя, босса, врагов, людей из сюжета, мебели, предметов (`Game/Assets/Art/Characters/Artur`, `Bosses`, `Enemies`, `Game/Assets/Art/Props/`) и локаций с реквизитом (`Game/Assets/Art/Locations/`) построены скриптами из `tools/blender/` в Blender с помощью Claude (ИИ); локации по образцам дизайна (картинки от участника, в репозиторий не кладутся). Разрешает ли джем такие модели, нужно подтвердить.
 Модель персонажа Reginald Vanderbilt и трости (`Game/Assets/Art/Characters/Reginald/`) построена скриптом `tools/blender/reginald_character.py` в Blender с помощью Claude (ИИ) по концепт-листу «Reginald Vanderbilt».
 
+Вывески над дверями (`World/Placeholder/Textures/sign_*.png`) рисует `tools/visuals/gen_signs.py`, написанный с помощью Claude (ИИ), по образцу, присланному Romba4ok.
 - Окна документов (`Game/Assets/UI/Documents/Resources/Papers/`) вырезаны скриптом `tools/menu/prepare_papers.py` из макетов, предоставленного Romba4ok (разрешены ли джемом такие картинки, нужно подтвердить).

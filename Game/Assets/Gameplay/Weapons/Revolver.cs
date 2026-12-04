@@ -35,7 +35,16 @@ public class Revolver
 
     public void CancelReload() => reload = 0;
 
-    public void Resupply() => Reserve = Mathf.Max(Reserve, C.reserve);
+    // Якорь не склад: только добирает на один полный барабан, чтобы не остаться совсем ни с чем.
+    public void Resupply() => Reserve = Mathf.Max(Reserve, C.magazine - Ammo);
+
+    // Найденные патроны. Возвращает, сколько поместилось.
+    public int Take(int rounds)
+    {
+        var added = Mathf.Clamp(rounds, 0, C.reserveMax - Reserve);
+        Reserve += added;
+        return added;
+    }
 
     public void Tick(float dt)
     {

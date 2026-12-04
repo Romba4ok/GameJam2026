@@ -10,6 +10,7 @@ public class Interactable : MonoBehaviour
 
     public Kind kind;
     public string title = "", prompt = "", item = "", flag = "", echoId = "", target = "", lockedText = "";
+    public string failText = ""; // попытка не удалась, хотя требования выполнены; пусто — lockedText
     [TextArea(2, 8)] public string text = "";
     public string[] requires = new string[0];
 

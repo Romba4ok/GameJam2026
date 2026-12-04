@@ -374,12 +374,13 @@ public static class StoryTests
     {
         Check(ItemDb.Items.Where(p => p.Value.type == "document").All(p => Leaves.Of(p.Key, p.Value.name, p.Value.description).kind != LeafKind.Thing), "документы — это листы, а не вещи");
         var order = Leaves.Of("doc_order_arthur", "Заказ", ItemDb.Items["doc_order_arthur"].description);
-        Check(order.kind == LeafKind.Form && order.sign == "А. Блэквуд" && order.rows.Length > 2, "заказ на механизм — бланк с подписью");
+        Check(order.kind == LeafKind.Order && order.sign == "А. Блэквуд" && order.body.Contains("Подпись заказчика"), "заказ на механизм — бланк с подписью");
         var photo = Leaves.Of("Фотография", "Фотография", "");
         Check(photo.kind == LeafKind.Photo && photo.body.Contains("Девочка лет семи. Имя на обороте стёрто, но пальцы сами ищут это место"), "фотография с подписью");
-        Check(Leaves.Of("История болезни", "История болезни", "").kind == LeafKind.Form && Leaves.Of("doc_letter", "Письмо", "").kind == LeafKind.Letter, "история болезни и письмо");
+        Check(Leaves.Of("История болезни", "История болезни", "").kind == LeafKind.Case && Leaves.Of("doc_letter", "Письмо", "").kind == LeafKind.Letter, "история болезни и письмо");
+        Check(Leaves.Of("testimony_hale", "Показания", "").kind == LeafKind.Dossier, "показания свидетеля — досье");
         var news = Leaves.Of("doc_future_newspaper", "Газета", ItemDb.Items["doc_future_newspaper"].description);
-        Check(news.kind == LeafKind.News && news.fresh.StartsWith("Элеонора Уорд"), "газета с заголовком из некролога");
+        Check(news.kind == LeafKind.News && news.fresh.StartsWith("Элеонора Уорд") && !news.body.Contains("Некролог:") && news.body.Contains("Рядом снимок"), "газета с заголовком из некролога");
         Check(Leaves.Of("revolver", "Револьвер", "x").kind == LeafKind.Thing, "вещь показывается картинкой");
     }
 

@@ -217,6 +217,7 @@ public partial class GameUI
     {
         desk = table;
         deskAt = Time.unscaledTime;
+        deskPick = 0;
         Panel = "desk";
         Sounds.Play(Sfx.Paper);
     }
@@ -243,43 +244,86 @@ public partial class GameUI
         return true;
     }
 
+    int deskPick;
+
+    static readonly Dictionary<string, string> DeskAbout = new Dictionary<string, string>
+    {
+        ["Письмо"] = "Запечатанное письмо с вашим именем. Возможно, здесь есть ответы.",
+        ["Карманные часы"] = "Старые часы на цепочке. Стрелки идут назад.",
+        ["Револьвер"] = "Шестизарядный револьвер. Из одной каморы пахнет свежим порохом.",
+        ["Фотография"] = "Фотография девочки. Имя на обороте стёрто.",
+        ["Записная книжка"] = "Ваши записи: всё найденное попадает в журнал расследования.",
+        ["Папка с делом"] = "Дело о пропавшем ребёнке, закрытое вашей рукой.",
+    };
+
+    string DeskVerb(Interactable thing) => thing.target == "journal" ? "Открыть" : Taken(thing) ? "Рассмотреть" : "Взять";
+
+    // «E» и Enter берут выбранную вещь, стрелки и A/D переводят выбор.
+    void UpdateDesk()
+    {
+        bool Key(KeyCode a, KeyCode b) => Input.GetKeyDown(a) || Input.GetKeyDown(b);
+        var things = DeskThings();
+        if (things.Count == 0 || Time.unscaledTime - deskAt < 0.25f) return;
+        deskPick = Mathf.Clamp(deskPick, 0, things.Count - 1);
+        var step = Key(KeyCode.RightArrow, KeyCode.D) ? 1 : Key(KeyCode.LeftArrow, KeyCode.A) ? -1 : Key(KeyCode.DownArrow, KeyCode.S) ? 4 : Key(KeyCode.UpArrow, KeyCode.W) ? -4 : 0;
+        if (step != 0)
+        {
+            deskPick = Mathf.Clamp(deskPick + step, 0, things.Count - 1);
+            M.Sounds.Press();
+        }
+        if (Controls.Down("interact") || Key(KeyCode.Return, KeyCode.KeypadEnter)) DeskTake(things[deskPick].title);
+    }
+
     void DrawDesk()
     {
         var alpha = Mathf.Clamp01((Time.unscaledTime - deskAt) / 0.2f);
-        Fill(new Rect(0, 0, width, 720), new Color(0.02f, 0.02f, 0.03f, 0.84f * alpha));
+        Fill(new Rect(0, 0, width, 720), new Color(0.02f, 0.02f, 0.03f, 0.82f * alpha));
         var old = GUI.matrix;
         GUI.matrix = Fit(InventoryLayout.Frame(Screen.width, Screen.height));
-        var table = new Rect(150, 96, 1372, 752);
-        Fill(table, new Color(Wood.r, Wood.g, Wood.b, 0.97f * alpha));
-        Border(table, RailLight, alpha * 0.8f);
-        Border(new Rect(table.x + 12, table.y + 12, table.width - 24, table.height - 24), Rail, alpha * 0.6f);
-        Words(new Rect(table.x, 8, table.width, 90), "На столе", 70, Cream, alpha);
+        var window = new Rect(119, 66, 1434, 776);
+        Fill(window, new Color(0.065f, 0.047f, 0.032f, 0.98f * alpha));
+        Border(window, PaperGold, alpha * 0.85f);
+        Border(new Rect(window.x + 11, window.y + 11, window.width - 22, window.height - 22), PaperDim, alpha * 0.45f);
+        foreach (var corner in new[] { new Vector2(window.x, window.y), new Vector2(window.xMax, window.y), new Vector2(window.x, window.yMax), new Vector2(window.xMax, window.yMax) })
+            Picture(HudArt("ornament_diamond"), new Rect(corner.x - 22, corner.y - 22, 44, 44), alpha);
+        Words(new Rect(151, 84, 790, 70), "Предметы на столе", 46, PaperCream, alpha);
+        Rule(250, 168, 590, alpha);
+        Fill(new Rect(963, 92, 2, 630), new Color(PaperDim.r, PaperDim.g, PaperDim.b, 0.6f * alpha));
+        Rule(150, 722, 1370, alpha);
 
         var things = DeskThings();
-        var columns = things.Count > 8 ? 5 : 4;
-        var cell = new Vector2((table.width - 60) / columns, 350f);
+        deskPick = Mathf.Clamp(deskPick, 0, Mathf.Max(0, things.Count - 1));
         for (var i = 0; i < things.Count; i++)
         {
             var thing = things[i];
-            var rect = new Rect(table.x + 30 + i % columns * cell.x + 8, table.y + 30 + i / columns * (cell.y + 8), cell.x - 16, cell.y - 12);
-            var over = rect.Contains(Event.current.mousePosition);
-            Fill(rect, new Color(0.45f, 0.31f, 0.17f, (over ? 0.55f : 0.28f) * alpha));
-            if (over) Border(rect, RailLight, alpha);
-            var lift = over ? 8f : 0f;
-            Lying(thing.target == "journal" ? BookArt("book") : ItemIcon(DeskIcon(thing)), new Rect(rect.x + 30, rect.y + 20 - lift, rect.width - 60, rect.height - 130), alpha, 7f + lift);
-            Words(new Rect(rect.x + 6, rect.yMax - 106, rect.width - 12, 62), thing.title, 31, Cream, alpha, TextAnchor.MiddleCenter, true);
-            var taken = Taken(thing);
-            var verb = thing.item == "pocket_watch" || thing.item == "revolver" ? taken ? "✔ взято" : "Взять" : taken ? "✔ прочитано" : Leaves.IsDocument(thing.item) ? "Прочитать" : "Осмотреть";
-            Typeset(new Rect(rect.x, rect.yMax - 44, rect.width, 30), verb, 24, taken ? Hex("9FD8A0") : Hex("E9B969"), alpha);
-            if (Hit(rect, true))
+            var card = new Rect(151 + i % 4 * 199, 204 + i / 4 * 236, 189, 220);
+            var over = card.Contains(Event.current.mousePosition);
+            if (i == deskPick) HudGlow(card.center, 330, PaperGold, 0.55f * alpha);
+            Fill(card, new Color(0.14f, 0.095f, 0.058f, alpha));
+            Border(card, i == deskPick || over ? PaperGold : PaperDim, alpha * (i == deskPick ? 1f : 0.65f), i == deskPick ? 4f : 2f);
+            Lying(thing.target == "journal" ? BookArt("book") : ItemIcon(DeskIcon(thing)), new Rect(card.x + 18, card.y + 18, card.width - 36, card.height - 52), alpha, 7f);
+            if (Taken(thing)) Typeset(new Rect(card.x, card.yMax - 34, card.width, 28), "✓ взято", 20, Hex("9FD8A0"), alpha);
+            if (Hit(card, true))
             {
                 M.Sounds.Press();
-                DeskTake(thing.title);
+                if (deskPick != i) deskPick = i;
+                else DeskTake(thing.title); // второй щелчок по выбранной вещи берёт её
                 break;
             }
         }
-        BookButton(LeafClose, "Отойти", 39, alpha, true, Close);
-        if (ClickedOutside(table, deskAt)) Close();
+        if (things.Count > 0)
+        {
+            var thing = things[deskPick];
+            Lying(thing.target == "journal" ? BookArt("book") : ItemIcon(DeskIcon(thing)), new Rect(1090, 150, 360, 290), alpha, 12f);
+            Typeset(new Rect(985, 456, 550, 52), thing.title, 40, PaperCream, alpha);
+            Rule(1060, 522, 400, alpha);
+            var about = DeskAbout.TryGetValue(thing.title, out var told) ? told
+                : ItemDb.Items.TryGetValue(thing.item, out var item) ? item.description.Split('\n')[0] : "";
+            Fitted(new Rect(1060, 548, 410, 160), about, 29, PaperCream, alpha, TextAnchor.UpperCenter);
+            KeyButton(new Vector2(640, 781), HudKey("interact"), DeskVerb(thing), alpha, () => DeskTake(thing.title), 34);
+        }
+        KeyButton(new Vector2(1050, 781), "Esc", "Закрыть", alpha, Close, 34);
+        if (ClickedOutside(window, deskAt)) Close();
         GUI.matrix = old;
     }
 
@@ -287,8 +331,29 @@ public partial class GameUI
 
     readonly List<(string id, float since)> pickups = new List<(string, float)>();
 
-    public void ShowPickup(string id) => pickups.Add((id, -1f));
-    void ForgetPickups() => pickups.Clear();
+    // Показания свидетеля сразу после разговора раскрываются досье.
+    string dossier = "";
+
+    public void ShowPickup(string id)
+    {
+        pickups.Add((id, -1f));
+        if (id.StartsWith("testimony_")) dossier = id;
+    }
+
+    void ForgetPickups()
+    {
+        pickups.Clear();
+        dossier = "";
+    }
+
+    bool OpenDossier()
+    {
+        if (Panel != "" || dossier == "" || !ItemDb.Items.TryGetValue(dossier, out var told)) return false;
+        var id = dossier;
+        dossier = "";
+        Read(id, told.name, told.description, true);
+        return true;
+    }
 
     // Картинка вещи всплывает над нижней кромкой, пока игрок снова управляет героем.
     void DrawPickups()
@@ -304,13 +369,13 @@ public partial class GameUI
         }
         var alpha = Mathf.Min(Mathf.Clamp01(t / 0.25f), Mathf.Clamp01((3.2f - t) / 0.4f));
         var up = Mathf.SmoothStep(0, 1, t / 0.45f);
-        var box = new Rect(width / 2 - 190, 452 + (1 - up) * 90, 380, 120);
-        Fill(box, new Color(0.04f, 0.03f, 0.025f, 0.86f * alpha));
-        Border(box, RailLight, alpha * 0.8f);
-        Lying(ItemIcon(id), new Rect(box.x + 12, box.y - 6, 116, 122), alpha, 5f);
+        var box = new Rect(width - 330 + (1 - up) * 120, 442, 306, 92);
+        Fill(box, new Color(0.055f, 0.04f, 0.028f, 0.92f * alpha));
+        Border(box, PaperDim, alpha * 0.9f);
+        Lying(ItemIcon(id), new Rect(box.x + 10, box.y + 8, 78, 76), alpha, 4f);
         var heard = id.StartsWith("testimony_") || id.StartsWith("echo_"); // это не вещь: взять в руки нечего
-        Typeset(new Rect(box.x + 140, box.y + 20, 226, 26), heard ? "Записано в журнал" : "Артур берёт", 18, Hex("C5A98A"), alpha, false, TextAnchor.MiddleLeft);
-        Typeset(new Rect(box.x + 140, box.y + 48, 226, 58), ItemDb.Items[id].name, 23, Ivory, alpha, true, TextAnchor.UpperLeft, true);
+        Typeset(new Rect(box.x + 100, box.y + 10, 196, 26), heard ? "Записано в журнал:" : "Получено:", 19, PaperCream, alpha, false, TextAnchor.MiddleLeft);
+        Fitted(new Rect(box.x + 100, box.y + 40, 196, 46), ItemDb.Items[id].name, 21, PaperDim, alpha, TextAnchor.UpperLeft, true);
     }
 
     // ---------- журнал расследования ----------
@@ -401,9 +466,9 @@ public partial class GameUI
         var item = ItemDb.Items[journalPick];
         Lying(ItemIcon(journalPick), new Rect(right.x + 150, right.y, right.width - 300, 230), 1f, 6f);
         Typeset(new Rect(right.x, right.y + 244, right.width, 70), item.name, 34, Print, 1f, true, TextAnchor.MiddleCenter, true);
-        var area = new Rect(right.x + 20, right.y + 326, right.width - 40, item.type == "document" ? 190 : 260);
+        var area = new Rect(right.x + 20, right.y + 326, right.width - 40, item.type == "document" || journalPick.StartsWith("testimony_") ? 190 : 260);
         Write(area, item.description, Fitting(item.description, area, 24), Print, 1f, TextAnchor.UpperCenter);
-        if (item.type == "document") BookButton(new Rect(right.center.x - 130, right.yMax - 54, 260, 50), "Развернуть лист", 29, 1f, true, () => Read(journalPick, item.name, item.description));
+        if (item.type == "document" || journalPick.StartsWith("testimony_")) BookButton(new Rect(right.center.x - 130, right.yMax - 54, 260, 50), "Развернуть лист", 29, 1f, true, () => Read(journalPick, item.name, item.description));
     }
 
     void JournalText(List<string> lines, Rect area)

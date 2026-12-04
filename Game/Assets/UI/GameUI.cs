@@ -269,14 +269,12 @@ public partial class GameUI : MonoBehaviour
             UpdateQuests(); // так же: Esc и K закрывают только журнал
             return;
         }
+        if (OpenDossier()) return;
         if (Panel == "doc" || Panel == "desk")
         {
             // Esc и Enter закрывают только это окно: паузу и инвентарь поверх него не открываем.
-            if (Controls.Down("pause") || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
-            {
-                if (Panel == "doc") CloseDocument();
-                else Close();
-            }
+            if (Panel == "doc" && (Controls.Down("pause") || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) CloseDocument();
+            else if (Panel == "desk" && Controls.Down("pause")) Close();
             return;
         }
         if (Panel == "modal" && talking)
@@ -308,6 +306,7 @@ public partial class GameUI : MonoBehaviour
         if (M.PlayerObject == null) return;
         // «E» на листе закрывает его здесь, после всех Update: иначе то же нажатие открыло бы лист снова.
         if (Panel == "doc" && Time.unscaledTime - leafAt > 0.25f && Controls.Down("interact")) CloseDocument();
+        else if (Panel == "desk") UpdateDesk();
         if (Panel != "cutscene") EndCutscene(false); // сцену перебило другое окно
         var playing = M.Playing && Panel == "" && !S.Dead && !M.Busy;
         M.Player.SetControlsEnabled(playing);

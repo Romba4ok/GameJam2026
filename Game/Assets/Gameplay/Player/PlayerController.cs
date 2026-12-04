@@ -24,6 +24,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     public Vector3? WalkTo; // автопрохождение
     public bool WalkRun;
     public bool Posing; // кат-сцена: герой поднимает револьвер
+    public bool Armed = true; // false, пока по сюжету револьвер лежит на столе
 
     static GameplayConfig C => GameplayConfig.Current;
     CharacterController body;
@@ -69,7 +70,10 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
             speedNow = 0;
         }
         Tick(dt);
-        Model.Animate(speedNow, View.Aiming || aimHold > 0 || Posing, Dodging, IsDead, Gun, dt);
+        Model.Cane(Striking ? 1f - strikeLeft / C.caneTime : 0f);
+        Model.Holding(Armed && !Striking);
+        Model.Dash(transform.InverseTransformDirection(dodgeDirection), Dodging ? DodgeShare : 0f);
+        Model.Animate(speedNow, Armed && (View.Aiming || aimHold > 0 || Posing), Dodging, IsDead, Gun, dt);
     }
 
     // Всё, что идёт само по себе: часы мира, перезарядка, история перемотки.
@@ -81,6 +85,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         dodgeWait = Mathf.Max(0, dodgeWait - dt);
         slowLeft = Mathf.Max(0, slowLeft - dt);
         aimHold = Mathf.Max(0, aimHold - dt);
+        StrikeTick(dt);
         if (!IsDead && dt > 0) history.Tick(dt, Capture);
         var stats = GetStats();
         if (!stats.Equals(sent))
@@ -98,7 +103,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     void ReadInput(float dt)
     {
         View.Look(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
-        View.Aiming = Controls.Held("aim");
+        View.Aiming = Armed && Controls.Held("aim");
         var input = new Vector3(
             (Controls.Held("move_right") ? 1 : 0) - (Controls.Held("move_left") ? 1 : 0), 0,
             (Controls.Held("move_forward") ? 1 : 0) - (Controls.Held("move_backward") ? 1 : 0));
@@ -115,7 +120,13 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         if (Controls.Down("dodge")) Dodge(wish);
         Move(wish, run, dt);
 
-        if (Controls.Down("attack")) Fire(View.AimPoint(C.range));
+        // Без револьвера или с пустыми карманами та же кнопка бьёт тростью.
+        if (Controls.Down("melee")) Strike();
+        if (Controls.Down("attack"))
+        {
+            if (!Armed || Gun.Ammo == 0 && Gun.Reserve == 0) Strike();
+            else Fire(View.AimPoint(C.range));
+        }
         if (Controls.Down("reload")) Reload();
         if (Controls.Down("time_stop")) TryStopTime();
         if (Controls.Down("time_rewind")) TryRewind();
@@ -129,7 +140,8 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     {
         var aiming = View.Aiming || aimHold > 0;
         var speed = (run && !aiming ? C.runSpeed : C.walkSpeed) * (View.Aiming ? 0.6f : 1f) * (Slowed ? 0.5f : 1f);
-        var flat = Dodging ? dodgeDirection * C.dodgeSpeed : wish * speed;
+        // Рывок резкий в начале и гаснет к концу; длина та же, что при постоянной скорости.
+        var flat = Dodging ? dodgeDirection * (C.dodgeSpeed * (1.5f - DodgeShare)) : wish * speed;
         fall = body.isGrounded ? -2f : fall - 20f * dt;
         velocity = flat + Vector3.up * fall;
         body.Move(velocity * dt);
@@ -139,6 +151,8 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         speedNow = Vector3.Dot(pace.normalized, transform.forward) < -0.3f ? -pace.magnitude : pace.magnitude;
     }
 
+    float DodgeShare => 1f - dodgeLeft / C.dodgeTime; // пройденная доля рывка
+
     public bool Dodge(Vector3 wish)
     {
         if (IsDead || dodgeWait > 0) return false;
@@ -147,6 +161,42 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         dodgeWait = C.dodgeCooldown;
         Sounds.Play(Sfx.Dodge);
         return true;
+    }
+
+    // ---------- трость ----------
+
+    float strikeLeft, strikeWait;
+    bool struck;
+    public bool Striking => strikeLeft > 0;
+
+    public bool Strike()
+    {
+        if (IsDead || Dodging || Striking || strikeWait > 0) return false;
+        Gun.CancelReload();
+        strikeLeft = C.caneTime;
+        strikeWait = C.caneCooldown;
+        struck = false;
+        Sounds.Play(Sfx.Dodge);
+        return true;
+    }
+
+    // Урон приходится на миг удара, а не на нажатие: замах можно увидеть и не успеть.
+    void StrikeTick(float dt)
+    {
+        strikeWait = Mathf.Max(0, strikeWait - dt);
+        if (!Striking) return;
+        strikeLeft = Mathf.Max(0, strikeLeft - dt);
+        if (struck || strikeLeft > C.caneTime * 0.5f) return;
+        struck = true;
+        var chest = transform.position + Vector3.up * 1.1f;
+        Physics.SyncTransforms();
+        var done = new HashSet<IDamageable>();
+        foreach (var hit in Physics.OverlapSphere(chest + transform.forward * C.caneReach * 0.75f, C.caneReach, ~0, QueryTriggerInteraction.Collide))
+        {
+            var target = hit.GetComponentInParent<IDamageable>();
+            if (target == null || ReferenceEquals(target, this) || target.IsDead || !done.Add(target)) continue;
+            if (target.Hit(C.caneDamage, hit.ClosestPointOnBounds(chest), false, BulletKind.Normal)) Sounds.Play(Sfx.Metal);
+        }
     }
 
     // ---------- здоровье и энергия ----------
@@ -176,7 +226,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     {
         TimeController.Clear();
         history.Clear();
-        dodgeLeft = dodgeWait = slowLeft = aimHold = fall = 0;
+        dodgeLeft = dodgeWait = slowLeft = aimHold = fall = strikeLeft = strikeWait = 0;
         lastShot = null;
     }
 
@@ -295,7 +345,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
 
     public bool Reload()
     {
-        if (IsDead || !Gun.StartReload()) return false;
+        if (IsDead || !Armed || !Gun.StartReload()) return false;
         Model.DropRounds(AmmoMode, GameplayConfig.Current.magazine - Gun.Ammo);
         Sounds.Play(Sfx.Reload);
         return true;
@@ -318,13 +368,13 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
 
     public Ballistics.Result Fire(Vector3 aimPoint)
     {
-        if (IsDead) return null;
+        if (IsDead || !Armed || Striking) return null;
         if (!Gun.TryShoot())
         {
             if (Gun.Ammo == 0 && !Gun.Reloading && !Reload())
             {
                 Sounds.Play(Sfx.Empty);
-                GameEvents.RaiseHint("Патроны кончились. Временной якорь пополнит запас.");
+                GameEvents.RaiseHint("Патроны кончились. Бейте тростью (Z), ищите патроны или вернитесь к якорю.");
             }
             return null;
         }

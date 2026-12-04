@@ -55,6 +55,7 @@ public class PlayerModel : MonoBehaviour
         armLeft = Make("Left", "UpperArm", "LowerArm", "Hand");
         armRight = Make("Right", "UpperArm", "LowerArm", "Hand");
         BuildGun(model);
+        BuildCane(model);
         Arm(armLeft, 0, 0);
         Arm(armRight, 0, 0);
         var chest = Fx.Pivot(Fx.Find(model, "UpperChest"), "Watch", Vector3.zero);
@@ -64,6 +65,33 @@ public class PlayerModel : MonoBehaviour
         watch.range = 1.8f;
         watch.intensity = 0.35f;
     }
+
+    GameObject held, cane;
+    float swingShare;
+
+    // share — пройденная доля удара тростью; 0 — не бьёт.
+    public void Cane(float share)
+    {
+        swingShare = share;
+        if (cane && cane.activeSelf != share > 0) cane.SetActive(share > 0);
+    }
+
+    // Трость берётся в правую руку на время удара: древко вдоль руки, рукоять крюком вперёд.
+    void BuildCane(Transform model)
+    {
+        var prefab = GameplayConfig.Current.caneModel;
+        if (!prefab) return;
+        var hand = Fx.Find(model, "RightHand");
+        var along = model.TransformDirection(armRight.lower.along);
+        var grip = Fx.Pivot(hand, "Cane", Vector3.zero);
+        grip.position = hand.position + along * 0.075f;
+        grip.rotation = Quaternion.LookRotation(model.forward, -along);
+        grip.localScale = Vector3.one / hand.lossyScale.x;
+        Instantiate(prefab, grip, false);
+        cane = grip.gameObject;
+        cane.SetActive(false);
+    }
+
 
     // Револьвер вложен в правую кисть в позе T: дулом вдоль руки, верхом вперёд; опущенная рука смотрит им вниз.
     void BuildGun(Transform model)
@@ -75,6 +103,7 @@ public class PlayerModel : MonoBehaviour
         gun.rotation = Quaternion.LookRotation(along, model.forward);
         gun.localScale = Vector3.one * (1.15f / hand.lossyScale.x);
         Muzzle = gun;
+        held = gun.gameObject;
         var prefab = GameplayConfig.Current.revolverModel;
         if (!prefab) return;
         var parts = Instantiate(prefab, gun, false).GetComponentsInChildren<Transform>();
@@ -101,6 +130,21 @@ public class PlayerModel : MonoBehaviour
     {
         leg.upper.Turn(Quaternion.Euler(pitch, 0, 0));
         leg.lower.Turn(Quaternion.Euler(knee, 0, 0));
+    }
+
+    Vector3 dashWay;
+    float dashShare;
+
+    // way — куда рывок относительно героя, share — пройденная доля.
+    public void Dash(Vector3 way, float share)
+    {
+        dashWay = way;
+        dashShare = share;
+    }
+
+    public void Holding(bool armed)
+    {
+        if (held.activeSelf != armed) held.SetActive(armed);
     }
 
     // Патрон выбранного вида всплывает у плеча, чтобы было видно, чем стреляем.
@@ -163,8 +207,25 @@ public class PlayerModel : MonoBehaviour
         var aim = Mathf.Clamp01(raise);
         Arm(armRight, Mathf.Lerp(swing * 0.6f, -90f, aim) - Mathf.Max(0, raise - 1f) * 80f, aim);
         Arm(armLeft, -swing * 0.6f, 0);
-        body.localRotation = Quaternion.Euler(dead ? -82f : dodging ? 28f : 0f, 0, 0);
-        body.localPosition = new Vector3(0, dead ? 0.15f : dodging ? -0.18f : Mathf.Abs(Mathf.Cos(walk)) * 0.04f * Mathf.Min(1f, Mathf.Abs(speed)), 0);
+        var turn = 0f;
+        if (swingShare > 0)
+        {
+            // Замах за голову, резкий удар вперёд и возврат.
+            var s = swingShare;
+            var pitch = s < 0.35f ? Mathf.Lerp(0, -165f, s / 0.35f) : s < 0.55f ? Mathf.Lerp(-165f, -45f, (s - 0.35f) / 0.2f) : Mathf.Lerp(-45f, 0, (s - 0.55f) / 0.45f);
+            Arm(armRight, pitch, 0.85f);
+            turn = s < 0.35f ? 22f * s / 0.35f : Mathf.Lerp(-20f, 0, (s - 0.35f) / 0.65f);
+        }
+        // Рывок: корпус плавно ложится в сторону движения, ноги поджимаются, и всё так же плавно возвращается.
+        var dash = dodging && !dead ? Mathf.Sin(Mathf.PI * Mathf.Clamp01(dashShare)) : 0f;
+        if (dash > 0)
+        {
+            Leg(legLeft, -45f * dash, 70f * dash);
+            Leg(legRight, 30f * dash, 35f * dash);
+            Arm(armLeft, 55f * dash, 0);
+        }
+        body.localRotation = dead ? Quaternion.Euler(-82f, 0, 0) : Quaternion.AngleAxis(34f * dash, Vector3.Cross(Vector3.up, dashWay)) * Quaternion.Euler(0, turn, 0);
+        body.localPosition = new Vector3(0, dead ? 0.15f : dodging ? -0.22f * dash : Mathf.Abs(Mathf.Cos(walk)) * 0.04f * Mathf.Min(1f, Mathf.Abs(speed)), 0);
         glow = Mathf.MoveTowards(glow, 0, dt * 1.2f);
         watch.intensity = 0.35f + glow * 5f;
         watch.range = 1.8f + glow * 4.5f;

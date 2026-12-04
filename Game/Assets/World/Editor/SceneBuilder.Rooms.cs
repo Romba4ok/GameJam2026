@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEngine;
@@ -101,7 +102,7 @@ public static partial class SceneBuilder
 
     // ---------- двери и преграды ----------
 
-    // sign — табличка на левой створке (tools/visuals/gen_signs.py).
+    // sign — резная вывеска над дверью (tools/visuals/gen_signs.py).
     static GameObject Door(string name, Vector3 floor, string sign, bool sideways = false)
     {
         var inward = sideways ? new Vector3(-Mathf.Sign(floor.x), 0, 0) : new Vector3(0, 0, floor.z > 1 ? -1 : 1);
@@ -119,10 +120,10 @@ public static partial class SceneBuilder
         // Темнота проёма: спрятана внутри закрытых створок.
         var dark = Node("Doorway", floor, 0, n);
         dark.localRotation = Quaternion.identity;
-        Quad(dark, new Vector3(0, 1.74f, 0.02f), 2.96f, 3.46f, Mat("DoorDark", "050405", 0f), Rot(0, 180, 0));
-        // Табличка едет вместе со створкой.
+        Quad(dark, new Vector3(0, 1.74f, 0.02f), 2.96f, 3.46f, Mat("DoorDark", "050405", 0f));
+        // Вывеска висит над проёмом, фонарь под ней её и освещает.
         var plate = Overlay("Sign_" + sign, "sign_" + sign, Color.white, true);
-        Quad(swing.left, new Vector3(0.75f, 2.3f, 0.18f), 1.28f, 0.325f, plate, Rot(0, 180, 0), "Sign");
+        Quad(n, new Vector3(0, 4.19f, 0.34f), 2.4f, 0.8625f, plate, name: "Sign");
         return root;
     }
 
@@ -133,7 +134,7 @@ public static partial class SceneBuilder
         Fx.Find(model, "AjarDoor_Hinge").localRotation = Rot(0, -open, 0);
     }
 
-    // Преграда в проходе, исчезающая по сюжетному флагу.
+    // Преграда в проходе: по сюжетному флагу уезжает вверх.
     static void Gate(float z, string openWhen, string name)
     {
         var root = Group(name, new Vector3(0, 0, z));
@@ -143,7 +144,12 @@ public static partial class SceneBuilder
         blocker.center = Vector3.up * 1.75f;
         blocker.size = new Vector3(3f, 3.5f, 0.3f);
         root.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
-        When(root, "", openWhen);
+        var lift = root.AddComponent<GateLift>();
+        lift.openWhen = openWhen;
+        lift.bars = Node("Lift", new Vector3(0, 0, z), 0, n);
+        lift.blocker = blocker;
+        foreach (Transform part in n.Cast<Transform>().ToArray())
+            if (part != lift.bars) part.SetParent(lift.bars, true);
     }
 
     // Отполированная плита с заклёпками: пули отскакивают.

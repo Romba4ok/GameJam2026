@@ -81,8 +81,7 @@ public class GameState
     public bool Give(string id)
     {
         if (!Inventory.Add(id)) return false;
-        Notice?.Invoke("Получено: " + ItemDb.Items[id].name);
-        Taken?.Invoke(id);
+        Taken?.Invoke(id); // о находке говорит плашка «Получено»
         Touch();
         return true;
     }

@@ -104,8 +104,13 @@ part = crop(button, (172, 832, 1366, 908))
 save("button", part, framed(part, (6, 6, 1188, 70), []))
 
 save("photo_girl", crop(photo, (148, 214, 628, 822)), feather(crop(photo, (148, 214, 628, 822))))
-for name, box, low, span in (("rule_title", (130, 220, 1410, 252), 8, 40), ("ornament", (750, 488, 1300, 548), 8, 40), ("flower", (975, 480, 1405, 830), 3, 25)):
-    save(name, *glow(photo, box, low, span))
+save("ornament", *glow(photo, (750, 488, 1300, 548), 8, 40))
+line = photo.copy()
+line[220:252, 225:330] = line[220:252, 530:635]  # под скрепкой фотографии: чистый участок той же черты
+save("rule_title", *glow(line, (130, 220, 1410, 252), 8, 40))
+part, alpha = glow(photo, (975, 480, 1405, 830), 3, 25)
+alpha[:76, :340] = 0  # сюда заезжает соседний орнамент
+save("flower", part, alpha)
 
 # ---------- медицинская карта ----------
 medical = load("med_karta.png", (1536, 1024))
@@ -121,6 +126,7 @@ save("case", part, framed(part, (34, 22, 1458, 978), [(48, 40, 50), (1456, 970, 
 
 # ---------- журнал опытов ----------
 lab = load("op_sh.png", (1536, 1024))
+lab = strip(lab, [(540, 292, 604, 470)], True, 14, 4)  # начало цитаты из макета
 for name, box in (("lab_book", (72, 240, 604, 828)), ("lab_brain", (1136, 462, 1462, 820))):
     part = crop(lab, box)
     save(name, part, feather(part, 26))

@@ -62,7 +62,9 @@ public static class Leaves
             var open = story.IndexOf('«');
             var close = story.IndexOf('»');
             var quoted = open >= 0 && close > open;
-            var rest = quoted ? (story.Substring(0, open) + story.Substring(close + 1).TrimStart('.', ' ')).Trim() : story;
+            var before = quoted ? story.Substring(0, open).TrimEnd() : "";
+            if (before.EndsWith(":")) before = before.Substring(0, before.LastIndexOf('.') + 1); // подпись уехавшей в рамку цитаты
+            var rest = quoted ? (before + " " + story.Substring(close + 1).TrimStart('.', ' ')).Trim() : story;
             if (seen != "" && text.StartsWith("Дата")) rest += " " + seen;
             var colon = title.IndexOf(':');
             return new Leaf { kind = LeafKind.News, head = colon >= 0 ? title.Substring(colon + 1).Trim() : "Некролог",

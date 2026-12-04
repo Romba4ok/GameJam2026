@@ -39,7 +39,7 @@ public static class EnemyTests
         Enemy Make<T>(string id) where T : Enemy => TestWorld.Enemy<T>(id, new Vector3(0, 0, 9));
         void Stands(Component owner, float height)
         {
-            var shapes = owner.GetComponentsInChildren<MeshRenderer>();
+            var shapes = owner.GetComponentsInChildren<Renderer>().Where(r => r is MeshRenderer || r is SkinnedMeshRenderer).ToArray();
             var box = shapes[0].bounds;
             foreach (var s in shapes) box.Encapsulate(s.bounds);
             Check(box.min.y > -0.15f && box.min.y < 0.3f && Mathf.Abs(box.size.y - height) < 0.35f,
@@ -58,6 +58,9 @@ public static class EnemyTests
         var eater = Make<TimeEater>("time_eater");
         Check(Local(eater, "Light_Magic").z > 0.4f, "Пожиратель времени: пасть спереди");
         Stands(eater, 2f);
+        var c = GameplayConfig.Current;
+        Check(new[] { c.clockworkWalk, c.clockworkAttack, c.eaterIdle, c.eaterWalk, c.eaterAttack }.All(clip => clip && clip.legacy && clip.length > 0),
+            "анимации врагов проигрываются и в собранной игре (legacy-копии)");
         var boss = Make<Doppelganger>("doppelganger");
         Check(Part(boss, "Gear_1") && Part(boss, "Gear_2") && Local(boss, "Muzzle").z > 0.4f, "Первый Артур: шестерни и револьвер вперёд");
         Stands(boss, 2.2f);

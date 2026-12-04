@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash) };
 
     static void Upgrades()
     {
@@ -23,6 +23,29 @@ public static class PlayerTests
         Check(unlocked == 1, "событие разблокировки один раз");
     }
 
+    // Рывок: плавный, той же длины, и корпус наклоняется туда, куда несёт.
+    static void Dash()
+    {
+        var p = TestWorld.Create();
+        var from = p.transform.position;
+        var body = p.transform.Find("Body");
+        Check(p.Dodge(Vector3.right), "рывок вбок начался");
+        var leaned = 0f;
+        for (var i = 0; i < 100 && p.Dodging; i++)
+        {
+            p.Move(Vector3.zero, false, 0.01f);
+            p.Tick(0.01f);
+            p.Model.Dash(p.transform.InverseTransformDirection(Vector3.right), 0.5f);
+            p.Model.Animate(0, false, p.Dodging, false, p.Gun, 0.01f);
+            leaned = Mathf.Max(leaned, body.up.x);
+        }
+        var gone = p.transform.position - from;
+        gone.y = 0;
+        var c = GameplayConfig.Current;
+        Check(Mathf.Abs(gone.magnitude - c.dodgeSpeed * c.dodgeTime) < 0.35f, "длина рывка прежняя: " + gone.magnitude.ToString("0.00"));
+        Check(leaned > 0.4f && body.up.y > 0.99f, "корпус наклонился в сторону рывка и выпрямился");
+    }
+
     static void Models()
     {
         var p = TestWorld.Create();
@@ -33,6 +56,13 @@ public static class PlayerTests
         Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.36f,
             "в поднятой руке дуло смотрит вперёд, револьвер не перевёрнут: " + p.Model.Muzzle.position);
         Check(Loaded() == 6, "в барабане видно 6 патронов");
+        var cane = p.GetComponentsInChildren<Transform>(true).First(t => t.name == "Cane");
+        p.Model.Cane(0.55f);
+        p.Model.Animate(0, false, false, false, p.Gun, 1f);
+        var tip = cane.GetComponentInChildren<Renderer>().bounds.max;
+        Check(cane.gameObject.activeSelf && tip.z > 1f && tip.y > 0.5f, "в миг удара трость в руке и смотрит вперёд: " + tip);
+        p.Model.Cane(0f);
+        Check(!cane.gameObject.activeSelf, "после удара трость убрана");
         Transform Bone(string name) => p.GetComponentsInChildren<Transform>().First(t => t.name == name);
         Check(Bone("LeftHand").position.y < Bone("LeftUpperArm").position.y - 0.35f, "герой не стоит в позе T: свободная рука опущена");
         Check(Bone("RightHand").position.z > Bone("RightUpperArm").position.z + 0.35f, "при прицеле правая рука вытянута вперёд");
@@ -45,7 +75,7 @@ public static class PlayerTests
     {
         var p = TestWorld.Create("unlock_stop");
         var stats = p.GetStats();
-        Check(stats.health == 100 && stats.maxHealth == 100 && stats.energy == 60 && stats.maxEnergy == 60 && stats.ammo == 6 && stats.reserveAmmo == 36,
+        Check(stats.health == 100 && stats.maxHealth == 100 && stats.energy == 60 && stats.maxEnergy == 60 && stats.ammo == 6 && stats.reserveAmmo == 12,
             "начальные характеристики");
         var changes = 0;
         Action<PlayerStats> changed = s => changes++;
@@ -80,8 +110,8 @@ public static class PlayerTests
 
         p.TrySpendTime(5f);
         p.ResetRun();
-        Check(p.Health == 100f && p.Energy == 60f && p.Gun.Ammo == 6 && p.Gun.Reserve == 36 && !p.HasUpgrade("capacity_1")
+        Check(p.Health == 100f && p.Energy == 60f && p.Gun.Ammo == 6 && p.Gun.Reserve == 12 && !p.HasUpgrade("capacity_1")
               && !p.HasAbility("unlock_stop") && p.HasAbility("unlock_echo") && p.AmmoMode == BulletKind.Normal, "новая игра сбрасывает всё");
-        Check(Controls.Map.Count == 22 && Controls.Map.Values.Distinct().Count() == 22, "22 действия без повторяющихся клавиш");
+        Check(Controls.Map.Count == 23 && Controls.Map.Values.Distinct().Count() == 23, "23 действия без повторяющихся клавиш");
     }
 }

@@ -48,7 +48,7 @@ public static class Director
                 main.Player.SpawnAt(t.position, t.rotation, true);
                 main.Player.Resupply();
                 state.SetFlag(it.flag);
-                ui.Notify("Временной якорь: здоровье, энергия и патроны восстановлены.");
+                ui.Notify("Временной якорь: здоровье и энергия восстановлены. Патроны ищите по пути.");
                 main.Save();
                 break;
             case Interactable.Kind.Restore:
@@ -173,7 +173,7 @@ public static class Director
                 state.SetFlag(it.flag);
                 ui.Show(it.title, it.text);
             }
-            else ui.Show(it.title, it.lockedText);
+            else ui.Show(it.title, it.failText != "" ? it.failText : it.lockedText);
         }
     }
 }

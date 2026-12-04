@@ -184,7 +184,7 @@ public static partial class SceneBuilder
     {
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
-                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>())
+                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>())
                 return true;
         return false;
     }
@@ -221,6 +221,7 @@ public static partial class SceneBuilder
         Link(ref balance.forgottenModel, "Characters/Enemies/Forgotten.fbx");
         Link(ref balance.timeEaterModel, "Characters/Enemies/TimeEater.fbx");
         Link(ref balance.anchorModel, "Props/TimeAnchor.fbx");
+        Link(ref balance.caneModel, "Characters/Reginald/Reginald_Cane.fbx");
         balance.clockworkWalk = Clip("Characters/Enemies/Clockwork@Walk.fbx");
         balance.clockworkAttack = Clip("Characters/Enemies/Clockwork@Attack.fbx");
         balance.eaterIdle = Clip("Characters/Enemies/Animations/TimeEater_Idle.anim");
@@ -238,9 +239,28 @@ public static partial class SceneBuilder
 
     static AnimationClip Clip(string path)
     {
-        var clip = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/" + path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
-        if (!clip) Debug.LogError("Нет анимации Assets/Art/" + path);
-        return clip;
+        var source = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/" + path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+        if (!source)
+        {
+            Debug.LogError("Нет анимации Assets/Art/" + path);
+            return null;
+        }
+        // Враги сами выбирают кадр (SampleAnimation), а в сборке это работает только с legacy-клипом:
+        // делаем копию, файл художника не трогаем.
+        Directory.CreateDirectory("Assets/Gameplay/Animations");
+        var name = Path.GetFileNameWithoutExtension(path);
+        var to = $"Assets/Gameplay/Animations/{name}.anim";
+        var copy = AssetDatabase.LoadAssetAtPath<AnimationClip>(to);
+        if (!copy)
+        {
+            AssetDatabase.CreateAsset(new AnimationClip(), to);
+            copy = AssetDatabase.LoadAssetAtPath<AnimationClip>(to);
+        }
+        EditorUtility.CopySerialized(source, copy);
+        copy.name = name;
+        copy.legacy = true;
+        EditorUtility.SetDirty(copy);
+        return copy;
     }
 
     // Назначенную вручную модель не перезаписываем.
@@ -255,7 +275,11 @@ public static partial class SceneBuilder
     static void Office()
     {
         Sky("131A24", "5A4F52", 0.012f, 0.25f);
-        Environment("Office", default, "PocketWatch", "RevolverCase", "Rain");
+        var office = Environment("Office", default, "PocketWatch", "RevolverCase", "Rain");
+        // Кресло с той стороны стола, где ящики. Отодвинуто вбок, чтобы не заслонять вещи на столе.
+        var chair = office.GetComponentsInChildren<Transform>().First(t => Plainly(t).StartsWith("ChesterfieldChair"));
+        chair.position = new Vector3(1.65f, chair.position.y, 2.1f);
+        chair.RotateAround(chair.position, Vector3.up, -28f);
         // Гроза за окном: живой дождь вместо неподвижных струй модели и редкие молнии.
         Rain(new Vector3(3.7f, 6f, 9.9f), new Vector3(5f, 0.5f, 2.6f), 380);
         Storm(new Vector3(3.7f, 3.2f, 9.4f));
@@ -278,6 +302,7 @@ public static partial class SceneBuilder
         var workdesk = Zone("Стол", new Vector3(0.2f, 0.82f, 3.25f), new Vector3(2.9f, 0.55f, 1.05f), "");
         Use(workdesk, Kind.Desk, "Стол", "Посмотреть, что на столе");
         Glint(workdesk.transform, new Vector3(0.2f, 1.55f, 3.25f), "E3C27E");
+        Outline(workdesk, new Vector3(0.2f, 0.838f, 3.25f), 2.9f, 1.05f);
 
         const string letter = "«Впусти Элеонору, когда она постучит.\nКогда услышишь её снова, спроси через дверь, который час».\n\nПочерк ваш. Чернила ещё не высохли.";
         var desk = Thing("Письмо", new Vector3(-0.6f, 0.82f, 3.02f), new Vector3(0.4f, 0.05f, 0.5f), Sheet("letter", "E8E0CC", 0.3f, 0.42f, true), 0);
@@ -432,8 +457,13 @@ public static partial class SceneBuilder
         var chain = Zone("Аварийная цепь", new Vector3(2.3f, 0, 26.2f), new Vector3(0.8f, 2.4f, 0.6f), "D9B66A");
         Chain(chain.transform, new Vector3(0, 3.2f, 0.25f), 2.6f);
         Use(chain, Kind.Mechanism, "Аварийная цепь", "Закрепить решётку цепью", "Цепь заклинила зубец. Решётка остаётся поднятой.", flag: "gate_opened",
-            requires: Need("alibi_reconstructed"), locked: "Цепь не дотянуть до зубца, пока решётка внизу или движется. Остановите время (Q), когда она поднимется, и закрепите.",
+            requires: Need("alibi_reconstructed"), locked: "Решётку держать пока незачем: сначала выясните, чьим показаниям верить. Соберите оба эха, совместите их и сделайте вывод об алиби: журнал (J), вкладка «Хронология».",
             target: "lock:north_gate");
+        chain.GetComponent<Interactable>().failText = "Как открыть ворота:\n1. Встаньте у цепи и ждите, пока решётка поднимется.\n2. Как только она наверху, остановите время (Q).\n3. Пока время стоит, нажмите E у цепи.";
+        var hint = chain.AddComponent<ChainHint>();
+        hint.gate = gate;
+        hint.needFlag = "alibi_reconstructed";
+        Text("РЕШЁТКА ВВЕРХУ — Q, ЗАТЕМ E У ЦЕПИ", new Vector3(0, 4.55f, 26.6f), "D9B66A").transform.localScale = Vector3.one * 0.5f;
         When(Ghost("Двойник за решёткой", new Vector3(0.5f, 0, 31), 180), "alibi_reconstructed", "gate_opened");
         var keys = Thing("Связка ключей", new Vector3(-2.2f, 0, 31), new Vector3(0.3f, 0.06f, 0.2f), Shard("D9B66A"));
         Use(keys, Kind.Inspect, "Связка ключей", "Подобрать ключи",
@@ -451,6 +481,43 @@ public static partial class SceneBuilder
         var asylum = Door("Дверь лечебницы", new Vector3(6.45f, 0.15f, 5), "asylum", true);
         Use(asylum, Kind.Door, "Заброшенная лечебница", "Войти в лечебницу", target: "Asylum", requires: Need("doppel_plate_echo_seen"),
             locked: "В связке есть ключ от камеры 13 этой лечебницы. Но сначала — мастерская.");
+    }
+
+    // Контур по краю столешницы: тонкая яркая линия и мягкое сияние вокруг неё.
+    static void Outline(GameObject owner, Vector3 centre, float width, float depth)
+    {
+        var glow = owner.AddComponent<FocusGlow>();
+        glow.target = owner.GetComponent<Interactable>();
+        glow.lines = new LineRenderer[2];
+        for (var i = 0; i < 2; i++)
+        {
+            var line = Group(i == 0 ? "Outline" : "Outline glow", centre).AddComponent<LineRenderer>();
+            line.transform.SetParent(owner.transform, true);
+            line.useWorldSpace = true;
+            line.loop = true;
+            line.positionCount = 4;
+            line.numCornerVertices = 3;
+            line.sharedMaterial = Transparent(i == 0 ? "FocusLine" : "FocusHalo", "Universal Render Pipeline/Unlit", new Color(1f, 0.76f, 0.3f, i == 0 ? 0.95f : 0.22f));
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            var x = new Vector3(width / 2, 0, 0);
+            var z = new Vector3(0, 0, depth / 2);
+            line.SetPositions(new[] { centre - x - z, centre + x - z, centre + x + z, centre - x + z });
+            line.enabled = false;
+            glow.lines[i] = line;
+        }
+    }
+
+    // Раскрытый ящичек с патронами: подбирается, если пройти рядом.
+    static void Ammo(string id, Vector3 floor)
+    {
+        var root = Group("Патроны " + id, floor);
+        root.AddComponent<AmmoBox>().rewardId = "ammo:" + id;
+        B(root.transform, new Vector3(0, 0.09f, 0), new Vector3(0.42f, 0.18f, 0.28f), darkwood, null, 0.02f);
+        B(root.transform, new Vector3(0, 0.185f, 0), new Vector3(0.36f, 0.01f, 0.22f), iron);
+        for (var x = 0; x < 3; x++)
+            for (var z = 0; z < 2; z++)
+                L(root.transform, new Vector3(-0.1f + x * 0.1f, 0.19f, -0.05f + z * 0.1f), brass, 10, P(0.028f, 0), P(0.028f, 0.09f), P(0.018f, 0.12f), P(0, 0.135f));
+        Glint(root.transform, new Vector3(0, 0.55f, 0), "FFD79A");
     }
 
     static void Storm(Vector3 at)
@@ -540,6 +607,9 @@ public static partial class SceneBuilder
 
         // Комната 1: вход охраняет четырёхглазый Пожиратель. id прежний: по нему сюжет открывает перемотку.
         Anchor(new Vector3(-4.5f, 0, 3));
+        Ammo("clockmaker_1", new Vector3(4.2f, 0, 4.5f));
+        Ammo("clockmaker_2", new Vector3(4.4f, 0, 30.5f));
+        Ammo("clockmaker_3", new Vector3(4.2f, 0, 54.5f));
         Enemy("time_eater", "faceless_1", new Vector3(0, 0, 10));
         Cross(14, 6, brick, 4.5f);
         Gate(14, "faceless_defeated", "Решётка 1");
@@ -708,6 +778,9 @@ public static partial class SceneBuilder
 
         // Палата: Забытый охраняет редкое воспоминание.
         Enemy("forgotten", "forgotten_1", new Vector3(0, 0, 27));
+        Ammo("asylum_1", new Vector3(3.2f, 0, 5.5f));
+        Ammo("asylum_2", new Vector3(-3.4f, 0, 21f));
+        Ammo("asylum_3", new Vector3(3f, 0, 29f));
         var lullaby = Thing("Колыбельная", new Vector3(-3.8f, 0, 29), Vector3.one * 0.38f, Shard("8966B5"));
         Use(lullaby, Kind.Inspect, "Редкое воспоминание", "Взять воспоминание", "Кто-то поёт ребёнку. Это воспоминание плотнее прочих: им можно вытащить человека из временной петли — или усилить часы.", "memory_lullaby", "rare_memory_found");
         When(lullaby, "", "rare_memory_found");
@@ -888,6 +961,10 @@ public static partial class SceneBuilder
 
         // Первый Артур и три якоря. Второй стоит на площадке, к которой ведёт пандус: его он рушит.
         Enemy("doppelganger", "doppelganger", new Vector3(0, 0, 18), "true_brake_found");
+        Ammo("cathedral_1", new Vector3(-3.6f, 0, 5.5f));
+        Ammo("cathedral_2", new Vector3(3.6f, 0, 5.5f));
+        Ammo("cathedral_3", new Vector3(-2.3f, 0, 12.5f));
+        Ammo("cathedral_4", new Vector3(2.3f, 0, 12.5f));
         Group("BossAnchor1", new Vector3(-7, 0, 14));
         Box("BossPlatform", new Vector3(8.8f, 0.8f, 11), new Vector3(4, 1.6f, 4), stone);
         Group("BossAnchor2", new Vector3(9.4f, 1.6f, 12));

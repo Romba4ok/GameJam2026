@@ -64,6 +64,7 @@ public static class MenuLayout
         ("Прицеливание", new[] { "aim" }),
         ("Стрельба", new[] { "attack" }),
         ("Перезарядка", new[] { "reload" }),
+        ("Удар тростью", new[] { "melee" }),
         ("Остановить время", new[] { "time_stop" }),
         ("Перемотать время", new[] { "time_rewind" }),
         ("Эхо прошлого", new[] { "time_echo" }),
