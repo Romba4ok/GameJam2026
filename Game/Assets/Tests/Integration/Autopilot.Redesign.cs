@@ -1,0 +1,306 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+
+// "-base": одни и те же ракурсы локаций в полной и простой графике, время кадра и покадровые записи движения.
+// Запускается на сборке до переделки и после неё: снимки с одним именем можно сравнивать напрямую.
+//   TheThirteenthHour.exe -selftest <папка> -base [-only workshop,records]
+public partial class Autopilot
+{
+    readonly List<string> frameLog = new List<string>();
+
+    IEnumerator BaseProbe()
+    {
+        var kept = Atmosphere.LowQuality;
+        yield return Wait(1f);
+        M.NewGame();
+        yield return Wait(1f);
+        M.UI.SkipCutscene();
+        yield return Wait(0.5f);
+        CloseDialogs();
+        keepAlive = true;
+        bool Wanted(string part) => only == "" || only.Split(',').Contains(part);
+
+        IEnumerator Go(string place)
+        {
+            foreach (var (seen, _) in GameUI.Cutscenes) S.SetFlag("cut_" + seen);
+            M.UI.DebugGo(place);
+            yield return Ready();
+            M.UI.SkipCutscene();
+            CloseDialogs();
+            foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) foe.enabled = false;
+            for (var t = 0f; t < 9f; t += 1.5f) // всплывающие находки уходят
+            {
+                yield return Wait(1.5f);
+                Sustain();
+                CloseDialogs();
+            }
+        }
+
+        IEnumerator Save(string name, string state)
+        {
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(Path.Combine(shots, name + ".png"));
+            var lens = P.View.Lens.transform;
+            frameLog.Add($"{name}; {M.LoadedLocation}; камера {lens.position:F2}, углы {lens.eulerAngles:F1}; герой {At:F2}; " +
+                $"{Screen.width}x{Screen.height}; графика {(Atmosphere.LowQuality ? "простая" : "полная")}; время: {state}; флаги {S.Flags.Count}");
+            yield return Wait(0.4f);
+        }
+
+        // Игровая камера из точки pos с поворотом yaw: в обоих профилях графики.
+        IEnumerator Frame(string name, Vector3 pos, float yaw, string state = "обычный ход", float settle = 1.4f)
+        {
+            Sustain();
+            P.SpawnAt(pos, Quaternion.Euler(0, yaw, 0), false);
+            yield return Wait(settle);
+            foreach (var low in new[] { false, true })
+            {
+                Atmosphere.LowQuality = low;
+                yield return Wait(0.5f);
+                Sustain();
+                CloseDialogs();
+                yield return Save($"{name}_{(low ? "low" : "full")}", state);
+            }
+            Atmosphere.LowQuality = false;
+        }
+
+        // Свободная камера: обзор комнаты.
+        IEnumerator Free(string name, Vector3 from, Vector3 to)
+        {
+            P.View.enabled = false;
+            P.View.Lens.fieldOfView = 62;
+            P.View.transform.SetPositionAndRotation(from, Quaternion.LookRotation(to - from));
+            yield return Wait(1f);
+            foreach (var low in new[] { false, true })
+            {
+                Atmosphere.LowQuality = low;
+                yield return Wait(0.5f);
+                yield return Save($"{name}_{(low ? "low" : "full")}", "обычный ход");
+            }
+            Atmosphere.LowQuality = false;
+            P.View.enabled = true;
+        }
+
+        IEnumerator Cost(string label, Vector3 pos, float yaw)
+        {
+            P.SpawnAt(pos, Quaternion.Euler(0, yaw, 0), false);
+            foreach (var low in new[] { false, true })
+            {
+                Atmosphere.LowQuality = low;
+                yield return Wait(1f);
+                Sustain();
+                yield return Measure($"{label}_{(low ? "low" : "full")}");
+            }
+            Atmosphere.LowQuality = false;
+        }
+
+        // Мастерская без запертых решёток и урона от лезвий: ракурсы не зависят от фазы ловушек.
+        void Open()
+        {
+            foreach (var flag in new[] { "faceless_defeated", "blades_passed", "armored_defeated" }) S.SetFlag(flag);
+            foreach (var trap in FindObjectsByType<Trap>(FindObjectsSortMode.None)) trap.damage = 0;
+        }
+
+        // ---------- локации ----------
+        if (Wanted("workshop"))
+        {
+            yield return Go("workshop");
+            Open();
+            yield return Wait(2f);
+            var wheel = LoopMechanism.Find("gear_wheel");
+            IEnumerator Pose(float pose)
+            {
+                for (var t = Time.realtimeSinceStartup + 25f; Mathf.Abs(wheel.Pose - pose) > 0.07f;)
+                {
+                    if (Time.realtimeSinceStartup > t) { Fail("шестерня не приходит в положение " + pose); yield break; }
+                    Sustain();
+                    yield return null;
+                }
+            }
+            var view = new Vector3(0, 0.05f, 20.9f);
+            P.SpawnAt(view, Quaternion.identity, false);
+            yield return Wait(1.2f);
+            foreach (var (state, pose, ability) in new[] { ("run", 0.6f, ""), ("slow", 1.6f, "slow"), ("stop_open", 2f, "stop"), ("stop_wrong", 0.55f, "stop") })
+            {
+                TimeController.Clear();
+                if (ability == "slow") TimeController.Slow(120);
+                foreach (var low in new[] { false, true })
+                {
+                    Atmosphere.LowQuality = low;
+                    if (ability != "stop" || !low) // остановленное колесо остаётся в той же фазе для обоих профилей
+                    {
+                        yield return Wait(0.6f);
+                        yield return Pose(pose);
+                        if (ability == "stop") TimeController.Stop(120);
+                    }
+                    if (ability == "stop") yield return Wait(0.9f);
+                    Sustain();
+                    CloseDialogs();
+                    yield return Save($"gear_{state}_{(low ? "low" : "full")}", $"{state}, положение колеса {wheel.Pose:0.00}");
+                }
+            }
+            TimeController.Clear();
+            Atmosphere.LowQuality = false;
+            yield return Frame("workshop_gear_far", new Vector3(0, 0.05f, 27.5f), 180);
+            yield return Free("workshop_gear_side", new Vector3(4.6f, 2.6f, 19.2f), new Vector3(0, 2.2f, 23.8f));
+            yield return Frame("workshop_entry", new Vector3(0, 0.05f, 2f), 0);
+            yield return Frame("workshop_blades", new Vector3(0, 0.05f, 14.8f), 0);
+            yield return Frame("workshop_clockwork", new Vector3(0, 0.05f, 29.5f), 0);
+            yield return Frame("workshop_lift", new Vector3(-0.8f, 0.05f, 43.6f), -24);
+            yield return Frame("workshop_hall", new Vector3(0, 0.05f, 55.5f), 0);
+            yield return Free("workshop_view0", new Vector3(0, 2.9f, 0.8f), new Vector3(0, 1.4f, 12));
+            yield return Free("workshop_view1", new Vector3(2, 2.6f, 45), new Vector3(-4, 1f, 50));
+            yield return Cost("workshop_gear", view, 0);
+            yield return Cost("workshop_entry", new Vector3(0, 0.05f, 2f), 0);
+        }
+        if (Wanted("office"))
+        {
+            yield return Go("prologue");
+            yield return Frame("office_spawn", new Vector3(-2.2f, 0.05f, 1.2f), 0);
+            yield return Frame("office_door", new Vector3(0.6f, 0.05f, 5.4f), 100);
+            yield return Free("office_view0", new Vector3(0, 2.5f, 0.4f), new Vector3(0, 1.2f, 5));
+            yield return Free("office_view1", new Vector3(-3.8f, 2.8f, 6.8f), new Vector3(1.6f, 1f, 1.5f));
+            yield return Free("office_view2", new Vector3(2.2f, 2.2f, 1), new Vector3(-3.5f, 1.5f, 7.5f));
+            yield return Cost("office", new Vector3(-2.2f, 0.05f, 1.2f), 0);
+        }
+        if (Wanted("london"))
+        {
+            yield return Go("street");
+            yield return Frame("london_spawn", new Vector3(0, 0.05f, 2f), 0);
+            yield return Frame("london_gate", new Vector3(0, 0.05f, 22f), 0);
+            yield return Free("london_view0", new Vector3(0, 3.2f, -3.5f), new Vector3(0, 2.4f, 20));
+            yield return Free("london_view1", new Vector3(4.5f, 2.2f, 5), new Vector3(-5, 1f, 12));
+            yield return Free("london_view2", new Vector3(-3, 2f, 18), new Vector3(4, 2.6f, 36));
+            yield return Cost("london", new Vector3(0, 0.05f, 2f), 0);
+        }
+        if (Wanted("asylum"))
+        {
+            yield return Go("asylum");
+            yield return Frame("asylum_spawn", new Vector3(0, 0.05f, 2f), 0);
+            yield return Frame("asylum_bridge", new Vector3(0, 0.05f, 9.6f), 0);
+            yield return Frame("asylum_cell", new Vector3(-0.4f, 0.05f, 33f), -35);
+            yield return Free("asylum_view0", new Vector3(0, 2.8f, 0.8f), new Vector3(0, 1f, 14));
+            yield return Free("asylum_view1", new Vector3(-3, 2.5f, 20), new Vector3(4.5f, 0.8f, 27));
+            yield return Free("asylum_view2", new Vector3(2, 2.4f, 33.5f), new Vector3(-3.5f, 1.2f, 40));
+            yield return Cost("asylum", new Vector3(0, 0.05f, 2f), 0);
+        }
+        if (Wanted("archive"))
+        {
+            yield return Go("archive");
+            yield return Frame("archive_spawn", new Vector3(0, 0.05f, 2f), 0);
+            yield return Frame("archive_safe", new Vector3(0, 0.05f, 12f), 0);
+            yield return Free("archive_view0", new Vector3(0, 2.9f, 0.8f), new Vector3(0, 1.2f, 14));
+            yield return Free("archive_view1", new Vector3(3, 2.6f, 17.5f), new Vector3(-3, 1f, 8));
+            yield return Cost("archive", new Vector3(0, 0.05f, 2f), 0);
+        }
+        if (Wanted("cathedral"))
+        {
+            yield return Go("cathedral");
+            yield return Frame("cathedral_spawn", new Vector3(0, 0.05f, 2f), 0);
+            yield return Frame("cathedral_gear", new Vector3(0, 0.05f, 18f), 0);
+            yield return Free("cathedral_view0", new Vector3(0, 4.5f, 1.2f), new Vector3(0, 3.5f, 31));
+            yield return Free("cathedral_view1", new Vector3(-9, 3.5f, 20), new Vector3(4, 2f, 31));
+            yield return Cost("cathedral", new Vector3(0, 0.05f, 2f), 0);
+        }
+
+        if (Wanted("records")) yield return Records(Go, Open);
+
+        Atmosphere.LowQuality = kept;
+        PlayerPrefs.Save();
+        File.WriteAllLines(Path.Combine(shots, $"frames_{(only == "" ? "all" : only.Replace(',', '_'))}.txt"), frameLog);
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+
+    // Покадровая запись с фиксированным шагом времени: кадр каждые 1/fps секунды игры на любом компьютере.
+    IEnumerator Record(string name, float seconds, int fps, Func<(Vector3 from, Vector3 at)?> eye, Action<float> script)
+    {
+        var folder = Path.Combine(shots, "rec_" + name);
+        Directory.CreateDirectory(folder);
+        var feet = new[] { Fx.Find(P.transform, "LeftFoot"), Fx.Find(P.transform, "RightFoot") };
+        var was = new Vector3[2];
+        var root = At;
+        float slip = 0, travel = 0, floor = At.y;
+        var planted = -1;
+        Time.captureFramerate = fps;
+        for (var i = 0; i < Mathf.RoundToInt(seconds * fps); i++)
+        {
+            Sustain();
+            script(i / (float)fps);
+            yield return null;
+            var camera = eye();
+            P.View.enabled = camera == null;
+            if (camera != null) P.View.Lens.transform.SetPositionAndRotation(camera.Value.from, Quaternion.LookRotation(camera.Value.at - camera.Value.from));
+            yield return new WaitForEndOfFrame();
+            // Опорная стопа — нижняя, стоящая у пола: сколько она проехала, пока оставалась опорой.
+            var low = feet[0].position.y <= feet[1].position.y ? 0 : 1;
+            var grounded = feet[low].position.y - Mathf.Min(feet[0].position.y, feet[1].position.y) < 0.001f && feet[low].position.y - floor < 0.2f;
+            var step = At - root;
+            step.y = 0;
+            if (i > 0 && grounded && planted == low && step.magnitude > 0.002f)
+            {
+                var drift = feet[low].position - was[low];
+                drift.y = 0;
+                slip += drift.magnitude;
+                travel += step.magnitude;
+            }
+            planted = grounded ? low : -1;
+            for (var f = 0; f < 2; f++) was[f] = feet[f].position;
+            root = At;
+            var frame = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(folder, $"{i:000}.jpg"), frame.EncodeToJPG(88));
+            Destroy(frame);
+        }
+        Time.captureFramerate = 0;
+        P.Push = null;
+        P.View.enabled = true;
+        if (travel > 0.5f) Debug.Log($"AUTOTEST SLIP {name} ({fps} к/с): опорная стопа проехала {slip:0.00} м на {travel:0.00} м пути — {slip / travel:P0}");
+    }
+
+    IEnumerator Records(Func<string, IEnumerator> go, Action open)
+    {
+        // Первый зал мастерской: пустой, ровный пол, никто не ходит перед камерой.
+        yield return go("workshop");
+        open();
+        foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) Destroy(foe.gameObject);
+        yield return Wait(2f);
+        (Vector3, Vector3)? Side() => (At + new Vector3(-3.1f, 1.3f, 0), At + Vector3.up * 0.85f);
+        (Vector3, Vector3)? Front() => (At + new Vector3(0, 1.3f, 3.1f), At + Vector3.up * 0.85f);
+        IEnumerator Walking(string name, Vector3 spot, Vector3 way, Func<(Vector3, Vector3)?> eye, int fps = 30, float yaw = 0)
+        {
+            P.SpawnAt(spot, Quaternion.Euler(0, yaw, 0), true);
+            yield return Wait(1.2f);
+            yield return Record(name, 2.6f, fps, eye, t => P.Push = t > 0.3f && t < 1.9f ? way : (Vector3?)null);
+        }
+        yield return Walking("walk_side", new Vector3(0, 0.05f, 2f), Vector3.forward, Side);
+        yield return Walking("walk_side60", new Vector3(0, 0.05f, 2f), Vector3.forward, Side, 60);
+        yield return Walking("walk_game", new Vector3(0, 0.05f, 2f), Vector3.forward, () => null);
+        yield return Walking("walk_back", new Vector3(0, 0.05f, 11f), Vector3.back, Side);
+        yield return Walking("walk_strafe", new Vector3(-2.5f, 0.05f, 7f), Vector3.right, Front);
+        yield return Walking("walk_diagonal", new Vector3(-2.5f, 0.05f, 3f), new Vector3(0.7f, 0, 0.7f), Front);
+        yield return Walking("walk_wall", new Vector3(4.6f, 0.05f, 9f), Vector3.forward, () => (At + new Vector3(-1f, 1.3f, -2.9f), At + Vector3.up * 0.85f), 30, 90);
+
+        var wheel = LoopMechanism.Find("gear_wheel");
+        P.SpawnAt(new Vector3(0, 0.05f, 21.3f), Quaternion.identity, true);
+        yield return Wait(1f);
+        for (var t = Time.realtimeSinceStartup + 25f; !(wheel.Pose > 1.35f && wheel.Pose < 1.5f) && Time.realtimeSinceStartup < t;) yield return null;
+        var stopped = false;
+        yield return Record("gear_pass", 4.2f, 30, () => null, t =>
+        {
+            if (!stopped && wheel.Pose >= 1.97f) stopped = P.TryStopTime();
+            P.Push = stopped && t > 1.3f ? Vector3.forward : (Vector3?)null;
+        });
+        Check(stopped && At.z > 24.6f, "запись прохода: колесо остановлено у просвета и герой прошёл");
+        TimeController.Clear();
+        P.SpawnAt(new Vector3(0, 0.05f, 6f), Quaternion.identity, true);
+        yield return Wait(1f);
+        yield return Record("cane", 1f, 30, Side, t => { if (t > 0.09f && t < 0.12f) P.Strike(); });
+    }
+}
+#endif

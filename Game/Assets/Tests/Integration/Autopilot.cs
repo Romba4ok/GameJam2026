@@ -9,7 +9,7 @@ using UnityEngine.Rendering.Universal;
 
 // Проходит игру в собранном приложении: ходит ногами, открывает двери, решает загадки.
 // Запуск: TheThirteenthHour.exe -selftest <папка для снимков>
-public class Autopilot : MonoBehaviour
+public partial class Autopilot : MonoBehaviour
 {
     public string shots;
     string volumeProbe; // "write" или "read": проверка сохранения громкости между запусками
@@ -22,6 +22,7 @@ public class Autopilot : MonoBehaviour
     bool paperProbe; // "-papers": стол, бумаги, журнал, прохожие и движение Первого Артура
     bool windowProbe; // "-windows": окна и разговоры по макетам, стекло у двери, надпись над эхо, выстрел
     bool animProbe;   // "-anim": серии снимков движения: герой, люди, враги, босс
+    bool baseProbe;   // "-base": постоянные ракурсы локаций, время кадра и записи движения (до/после)
     float deadline;
     string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
 
@@ -50,6 +51,7 @@ public class Autopilot : MonoBehaviour
         pilot.windowProbe = args.Contains("-windows");
         pilot.viewProbe = args.Contains("-views");
         pilot.animProbe = args.Contains("-anim");
+        pilot.baseProbe = args.Contains("-base");
         pilot.lightProbe = args.Contains("-lights");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
@@ -1705,6 +1707,11 @@ public class Autopilot : MonoBehaviour
         if (viewProbe)
         {
             yield return ViewProbe();
+            yield break;
+        }
+        if (baseProbe)
+        {
+            yield return BaseProbe();
             yield break;
         }
         if (animProbe)

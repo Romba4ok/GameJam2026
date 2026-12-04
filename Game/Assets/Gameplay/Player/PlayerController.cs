@@ -23,6 +23,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     public float LastRewind { get; private set; } = -10f;
     public Vector3? WalkTo; // автопрохождение
     public bool WalkRun;
+    public Vector3? Push;   // съёмка движения: ход в сторону без поворота героя
     public bool Posing; // кат-сцена: герой поднимает револьвер
     public bool Armed = true; // false, пока по сюжету револьвер лежит на столе
     public bool CaneOut { get; private set; }  // в руке трость, а не револьвер
@@ -122,6 +123,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
             run = WalkRun;
             if (to.magnitude > 0.2f) View.Yaw = Mathf.LerpAngle(View.Yaw, Quaternion.LookRotation(to).eulerAngles.y, 6f * dt);
         }
+        if (Push.HasValue) wish = Quaternion.Euler(0, View.Yaw, 0) * Push.Value;
         if (Controls.Down("dodge")) Dodge(wish);
         Move(wish, run, dt);
 
@@ -483,7 +485,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         transform.rotation = rotation;
         View.Yaw = rotation.eulerAngles.y;
         View.Pitch = 12f;
-        WalkTo = null;
+        WalkTo = Push = null;
         velocity = Vector3.zero;
         ClearEffects();
         if (!restore) return;
