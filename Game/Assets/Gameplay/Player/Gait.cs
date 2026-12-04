@@ -20,7 +20,7 @@ public class Gait
 
     readonly Transform root;
     readonly Leg[] legs = new Leg[2];
-    readonly float thigh, shin, ankle, hips;
+    readonly float thigh, shin, ankle, hips, size;
     float phase, drop;
     Vector3 last;
     bool ready;
@@ -31,9 +31,10 @@ public class Gait
     public float Phase => phase;
     public bool Walking { get; private set; }
 
-    public Gait(Transform root, Transform model)
+    public Gait(Transform root, Transform model, float size = 1f) // size < 1 — мельче шаг, например в юбке
     {
         this.root = root;
+        this.size = size;
         for (var i = 0; i < 2; i++)
         {
             var name = i == 0 ? "Left" : "Right";
@@ -123,8 +124,8 @@ public class Gait
         var back = Mathf.Clamp01(-local.z);
         var run = Mathf.InverseLerp(4.9f, 6.6f, Speed);
         // Путь стопы по земле за опору и длина полного цикла (два шага). Вбок и назад шаг короче и чаще.
-        var reach = Mathf.Lerp(Mathf.Lerp(0.72f, 0.84f, run), 0.46f, side) * (1f - 0.22f * back);
-        var cycle = Mathf.Clamp(1.05f + 0.3f * Speed, 1.35f, 3.1f) * Mathf.Lerp(1f, 0.6f, side) * (1f - 0.2f * back);
+        var reach = Mathf.Lerp(Mathf.Lerp(0.72f, 0.84f, run), 0.46f, side) * (1f - 0.22f * back) * size;
+        var cycle = Mathf.Clamp(1.05f + 0.3f * Speed, 1.35f, 3.1f) * Mathf.Lerp(1f, 0.6f, side) * (1f - 0.2f * back) * size;
         var duty = Mathf.Clamp(reach / cycle, 0.2f, 0.6f);
         var wide = 0.02f + 0.15f * side; // вбок ноги расставлены шире и не перекрещиваются
 
@@ -188,7 +189,7 @@ public class Gait
                 var s = leg.share = Mathf.InverseLerp(leg.start, 1f, p);
                 var land = target + Way * (reach * 0.5f + (1f - p) * cycle);
                 leg.at = Vector3.Lerp(leg.from, land, Mathf.SmoothStep(0, 1, s));
-                leg.lift = Mathf.Sin(Mathf.PI * Mathf.Pow(s, 0.8f)) * Mathf.Lerp(0.13f, 0.3f, run);
+                leg.lift = Mathf.Sin(Mathf.PI * Mathf.Pow(s, 0.8f)) * Mathf.Lerp(0.13f, 0.3f, run) * size;
                 leg.pitch = Mathf.Sin(Mathf.PI * 2f * s) * Mathf.Lerp(18f, 34f, run) - 8f * s * s;
                 leg.yaw = Mathf.LerpAngle(leg.yaw, root.eulerAngles.y, s);
             }

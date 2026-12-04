@@ -8,7 +8,7 @@ public class Lively : MonoBehaviour
     public const float Far = 30f, Notice = 3.2f, Turn = 55f, Stride = 5.5f;
     public static Transform Speaker; // с кем сейчас разговаривают
 
-    public string manner = ""; // "nervous" — оглядывается и вздрагивает; "echo" — дёргается, как заевшая запись; "bed" — лежит
+    public string manner = ""; // "nervous" — оглядывается и вздрагивает; "echo" — дёргается, как заевшая запись; "bed" — лежит; "heavy" — патруль с фонарём
     public float Offer;        // кат-сцена: правая рука вытянута вперёд на столько градусов
 
     class Part
@@ -28,7 +28,8 @@ public class Lively : MonoBehaviour
     Part[] echoes; // призрачные повторы свидетеля: тело и правая рука каждого
     Vector3 rest, last;
     Quaternion turned;
-    float time, stride, gait, look, swing;
+    float time, stride, gait, look, swing, legLong;
+    Gait kneed; // у кого есть колени и стопы, тот ставит ногу на пол так же, как Артур
     bool ready;
 
     void Init()
@@ -49,6 +50,9 @@ public class Lively : MonoBehaviour
         lantern = Make("Constable_Lantern");
         reticule = Make("Eleanor_Reticule");
         echoes = new[] { Make("Afterimage_1"), Make("Afterimage_1_Arm_R"), Make("Afterimage_2"), Make("Afterimage_2_Arm_R") };
+        if (kneeLeft.t && Fx.Find(transform, "LeftFoot")) kneed = new Gait(transform.parent, transform, 0.62f);
+        var hip = legLeft.t ? legLeft.t.position.y - transform.parent.position.y : 0;
+        legLong = hip > 0.3f ? hip : 0.8f;
         rest = transform.localPosition;
         turned = transform.localRotation;
         last = transform.parent.position;
@@ -61,6 +65,7 @@ public class Lively : MonoBehaviour
         Init();
         last = transform.parent.position;
         gait = Offer = 0;
+        kneed?.Reset();
     }
 
     void LateUpdate()
@@ -83,7 +88,10 @@ public class Lively : MonoBehaviour
         if (moved > 1f) moved = 0;
         var walking = moved / dt > 0.15f;
         gait = Mathf.MoveTowards(gait, walking ? 1 : 0, dt * 4f);
-        stride += moved * Stride;
+        var heavy = manner == "heavy";
+        var rigid = legLeft.t && !kneeLeft.t; // нога одной деталью от бедра
+        var wide = Mathf.Sin((heavy ? 19f : 22f) * Mathf.Deg2Rad);
+        stride += moved * (rigid ? Mathf.PI / (2f * legLong * wide) : Stride); // опорная стопа едет под тазом со скоростью хода
 
         var t = time;
         if (manner == "echo") t = Mathf.Floor(time * 6f) / 6f - (Mathf.Repeat(time, 3.1f) > 2.6f ? 0.45f : 0); // запись заедает и отскакивает назад
@@ -102,7 +110,8 @@ public class Lively : MonoBehaviour
 
         var breath = Mathf.Sin(t * 1.7f);
         var shift = Mathf.Sin(t * 0.47f);
-        var step = Mathf.Sin(stride);
+        var turn = stride / (2f * Mathf.PI);
+        var step = rigid ? -Reach(turn, out _) : Mathf.Sin(stride);
         var skirt = !legLeft.t || kneeLeft.t; // платье: шаг читается ещё и по качанию юбки
         var talk = talking ? 1f : 0f;
         if (manner == "bed")
@@ -117,27 +126,36 @@ public class Lively : MonoBehaviour
         var tremble = nervous ? Mathf.Sin(t * 23f) * 0.5f : 0;
 
         transform.localRotation = turned * Quaternion.Euler(
-            gait * 4f + talk * Mathf.Sin(t * 4.1f) * 1.4f + breath * 0.35f,
+            gait * (heavy ? 5f : 4f) + talk * Mathf.Sin(t * 4.1f) * 1.4f + breath * 0.35f,
             look + talk * Mathf.Sin(t * 1.3f) * 4f,
             shift * 1.3f * (1 - gait) + step * (skirt ? 3.5f : 1.2f) * gait + tremble);
-        transform.localPosition = rest + Vector3.up * (Mathf.Abs(step) * 0.035f * gait);
+        var under = (1f - 4f * Mathf.Repeat(turn, 0.5f)) * wide; // синус угла опорной ноги: расставил — таз ниже
+        transform.localPosition = rest + Vector3.up * (gait * (rigid ? -legLong * (1f - Mathf.Sqrt(1f - under * under)) : Mathf.Abs(step) * 0.035f));
         transform.localScale = new Vector3(1, 1 + breath * 0.006f, 1);
 
         var axis = transform.right;
-        var reach = skirt ? 17f : 22f;
-        legLeft.Pose(axis, step * reach * gait);
-        legRight.Pose(axis, -step * reach * gait);
-        kneeLeft.Pose(axis, Mathf.Max(0, -Mathf.Cos(stride)) * 28f * gait);
-        kneeRight.Pose(axis, Mathf.Max(0, Mathf.Cos(stride)) * 28f * gait);
+        if (rigid)
+        {
+            Swing(legLeft, axis, turn, wide);
+            Swing(legRight, axis, turn + 0.5f, wide);
+        }
+        else if (kneed == null)
+        {
+            legLeft.Pose(axis, step * 17f * gait);
+            legRight.Pose(axis, -step * 17f * gait);
+            kneeLeft.Pose(axis, Mathf.Max(0, -Mathf.Cos(stride)) * 28f * gait);
+            kneeRight.Pose(axis, Mathf.Max(0, Mathf.Cos(stride)) * 28f * gait);
+        }
         swing = -step * (skirt ? 10f : 16f) * gait;
         var idle = (1 - gait) * 2.5f;
         armLeft.Pose(axis, swing + Mathf.Sin(t * 1.15f) * idle - talk * Mathf.Max(0, Mathf.Sin(t * 1.9f)) * 22f);
         var right = -swing + Mathf.Sin(t * 1.15f + 2f) * idle - talk * (22f + Mathf.Sin(t * 3.1f) * 16f);
         if (nervous) right -= Mathf.Max(0, Mathf.Sin(t * 0.8f) - 0.7f) * 120f; // то и дело поправляет рукав
+        if (heavy) right = -16f - swing * 0.15f + Mathf.Sin(t * 1.15f + 2f) * idle * 0.4f - talk * 8f; // плечо и локоть несут фонарь
         armRight.Pose(axis, Offer > 0 ? -Offer : right);
 
         // Подвешенное качается с запаздыванием и стремится к отвесу.
-        lantern.Pose(axis, swing * 0.7f + Mathf.Sin(t * 2.3f) * (3f + gait * 9f));
+        lantern.Pose(axis, heavy ? 16f + swing * 0.3f + Mathf.Sin(t * 2.3f) * (1f + gait * 4f) : swing * 0.7f + Mathf.Sin(t * 2.3f) * (3f + gait * 9f));
         reticule.Pose(axis, Mathf.Sin(t * 2.9f - 1f) * (2f + gait * 12f));
 
         for (var i = 0; i < 2; i++)
@@ -149,5 +167,29 @@ public class Lively : MonoBehaviour
             ghost.t.localRotation = ghost.rest * Quaternion.Euler(0, jerk * 14f, jerk * 5f);
             echoes[i * 2 + 1].Pose(axis, -35f - Mathf.Sin(Mathf.Floor(late * 7f) * 0.9f) * 30f);
         }
+
+        if (kneed == null) return;
+        kneed.Tick(dt);
+        transform.localPosition = rest + Vector3.down * kneed.Drop(dt);
+        kneed.Pose(1f);
+    }
+
+    // Нога без колена: где стопа вдоль хода (1 впереди, -1 сзади). Полцикла опора — ровный проезд назад,
+    // полцикла перенос с подъёмом.
+    static float Reach(float turn, out float lift)
+    {
+        var v = Mathf.Repeat(turn, 1f);
+        var s = (v - 0.5f) * 2f;
+        lift = s > 0 ? Mathf.Sin(Mathf.PI * s) : 0;
+        return s > 0 ? Mathf.SmoothStep(-1f, 1f, s) : 1f - v * 4f;
+    }
+
+    void Swing(Part leg, Vector3 axis, float turn, float wide)
+    {
+        if (!leg.t) return;
+        var reach = Reach(turn, out var lift);
+        leg.Pose(axis, -Mathf.Asin(reach * wide) * Mathf.Rad2Deg * gait);
+        leg.t.localPosition = leg.home;
+        if (lift * gait > 0) leg.t.position += Vector3.up * (lift * gait * 0.07f);
     }
 }

@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold) };
 
     // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
     static void People()
@@ -41,6 +41,36 @@ public static class PlayerTests
         Check(Mathf.Abs(Quaternion.Angle(arm.localRotation, Quaternion.identity) - 70f) < 6f, "сцена протягивает правую руку");
         for (var i = 0; i < 30; i++) life.Step(0.05f, new Vector3(2f, 0, 0), false);
         Check(pose.forward.x > 0.4f, "поворачивается к герою рядом");
+        UnityEngine.Object.DestroyImmediate(root.gameObject);
+    }
+
+    // Нога без колена: пока стопа внизу, она стоит на месте, а тело проходит над ней.
+    static void Soles()
+    {
+        var root = new GameObject("walker").transform;
+        var pose = new GameObject("Pose").transform;
+        pose.SetParent(root, false);
+        var leg = new GameObject("Leg_L").transform;
+        leg.SetParent(pose, false);
+        leg.localPosition = new Vector3(-0.12f, 0.8f, 0);
+        var life = pose.gameObject.AddComponent<Lively>();
+        life.manner = "heavy";
+        life.Step(0.02f, null, false);
+        float slip = 0, path = 0;
+        var was = Vector3.zero;
+        var stood = false;
+        for (var i = 0; i < 300; i++)
+        {
+            root.position += Vector3.forward * 0.017f;
+            life.Step(0.02f, null, false);
+            var foot = leg.position - leg.up * 0.8f;
+            var down = i > 30 && foot.y < 0.012f;
+            if (down && stood) { slip += Mathf.Abs(foot.z - was.z); path += 0.017f; }
+            stood = down;
+            was = foot;
+        }
+        Check(path > 1f, "стопа подолгу стоит на полу: " + path.ToString("0.00") + " м хода");
+        Check(slip < path * 0.2f, "опорная стопа почти не скользит: " + slip.ToString("0.00") + " из " + path.ToString("0.00") + " м");
         UnityEngine.Object.DestroyImmediate(root.gameObject);
     }
 
