@@ -3,7 +3,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Audio;
 
-public enum Sfx { Shot, Empty, Reload, Ricochet, Hit, Armor, Hurt, Death, Dodge, Stop, Rewind, Slow, Sacrifice, Pickup, Boss, Door, Paper, Creak, BookOpen, BookClose, Metal, Mystic, CaseClosed, Pin, Thread, Toll }
+public enum Sfx { Shot, Empty, Reload, Ricochet, Hit, Armor, Hurt, Death, Dodge, Stop, Rewind, Slow, Sacrifice, Pickup, Boss, Door, Paper, Creak, BookOpen, BookClose, Metal, Mystic, CaseClosed, Pin, Thread, Toll, CycleEnd, CycleStop, CycleShatter, CycleRewind }
 
 // Все звуки синтезируются кодом: сторонних ассетов и лицензий нет.
 public class Sounds : MonoBehaviour
@@ -149,6 +149,14 @@ public class Sounds : MonoBehaviour
             Make("pin", 0.12f, t => (Noise() * 0.5f + Wave(900, t)) * Mathf.Exp(-60f * t) * 0.25f),
             Make("thread", 0.35f, t => (Wave(176 + 50 * Mathf.Exp(-25f * t), t) + Wave(358, t) * 0.4f) * Mathf.Exp(-11f * t) * 0.2f),
             bell,
+            // «Время истекло»: удары сердца и замедляющееся тиканье; глухая остановка механизма с гулом; треск и звон бронзы; завод и обратный ход.
+            Make("cycle-end", 1.2f, t => Wave(54, t) * (Struck(t, 0.05f, 20) + Struck(t, 0.27f, 22) * 0.7f + Struck(t, 0.78f, 20) + Struck(t, 1f, 22) * 0.6f) * 0.4f
+                + Wave(1800, t) * (Struck(t, 0, 180) + Struck(t, 0.2f, 180) + Struck(t, 0.48f, 180) + Struck(t, 0.88f, 180)) * 0.22f),
+            Make("cycle-stop", 1.4f, t => (Noise() * 0.35f + Wave(950, t) * 0.4f) * Struck(t, 0, 40) + Wave(62, t) * Struck(t, 0, 5) * 0.45f + Wave(46.5f, t) * Mathf.Sin(Mathf.PI * t / 1.4f) * 0.14f),
+            Make("cycle-shatter", 1.6f, t => Noise() * (Struck(t, 0, 55) + Struck(t, 0.05f, 70) * 0.7f + Struck(t, 0.13f, 45) * 0.5f + Struck(t, 0.27f, 80) * 0.25f) * 0.4f
+                + (Wave(733, t) + Wave(1181, t) * 0.6f + Wave(1907, t) * 0.35f) * Mathf.Exp(-3.2f * t) * 0.08f),
+            Make("cycle-rewind", 1.8f, t => ((t * (5f + 8f * t) % 1f < 0.1f ? Noise() * 0.35f + Wave(1500, t) * 0.35f : 0f) * (0.3f + 0.5f * t / 1.8f)
+                + Wave(70f + 55f * t, t) * 0.07f + Wave(180f + 190f * t, t) * t * t * 0.035f + Wave(784, t) * Struck(t, 1.45f, 7) * 0.12f) * Mathf.Min(1f, (1.8f - t) * 6f)),
         };
         effects = gameObject.AddComponent<AudioSource>();
         effects.outputAudioMixerGroup = sfxGroup;
@@ -156,6 +164,7 @@ public class Sounds : MonoBehaviour
     }
 
     static float Wave(float hz, float t) => Mathf.Sin(2 * Mathf.PI * hz * t);
+    static float Struck(float t, float at, float decay) => t < at ? 0f : Mathf.Exp(-decay * (t - at)); // затухающий удар в миг at
 
     static AudioClip Make(string name, float seconds, Func<float, float> sample)
     {
@@ -176,10 +185,14 @@ public class Sounds : MonoBehaviour
         return source;
     }
 
+    float hush; // 1 — экран «Время истекло»: мир стих и замер, звучит только сам экран
+
     void Update()
     {
         var main = Main.I;
         var stopped = TimeController.Stopped;
+        hush = Mathf.MoveTowards(hush, main.UI.Panel == "death" ? 1f : 0f, Time.unscaledDeltaTime / ExpiredLayout.WorldStops);
+        AudioListener.pause = hush >= 1f; // эффекты ignoreListenerPause, замолкает всё остальное, включая источники локации
         if (!main.Playing)
         {
             MenuMix();
@@ -198,6 +211,7 @@ public class Sounds : MonoBehaviour
         drone.pitch = main.LoadedLocation == "Cathedral" ? 1.35f : TimeController.Slowed ? 0.7f : 1f;
         tick.volume = stopped ? 0f : 0.5f;
         tick.pitch = TimeController.Slowed ? 0.5f : 1f;
+        foreach (var loop in new[] { rain, wind, music, drone, tick }) loop.volume *= 1f - hush;
     }
 
     // Главное меню: дождь, ветер, город, тиканье, редкие гром и колокол.

@@ -7,7 +7,7 @@ class MenuImport : AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
-        if (!assetPath.StartsWith("Assets/UI/MainMenu/") && !assetPath.StartsWith("Assets/UI/Inventory/") && !assetPath.StartsWith("Assets/UI/Quests/") && !assetPath.StartsWith("Assets/UI/Investigation/") && !assetPath.StartsWith("Assets/UI/Hud/")) return;
+        if (!assetPath.StartsWith("Assets/UI/MainMenu/") && !assetPath.StartsWith("Assets/UI/Inventory/") && !assetPath.StartsWith("Assets/UI/Quests/") && !assetPath.StartsWith("Assets/UI/Investigation/") && !assetPath.StartsWith("Assets/UI/Hud/") && !assetPath.StartsWith("Assets/UI/TimeExpired/")) return;
         var importer = (TextureImporter)assetImporter;
         var name = Path.GetFileNameWithoutExtension(assetPath);
         var data = name == "noise" || name == "masks";

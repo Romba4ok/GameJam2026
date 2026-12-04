@@ -656,6 +656,64 @@ public class Autopilot : MonoBehaviour
         Check(ui.Panel == "", "частое открытие и закрытие без сбоев");
     }
 
+    IEnumerator Frame(string name, float wait)
+    {
+        yield return Wait(wait);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, name + ".png"));
+    }
+
+    // Гибель: экран «Время истекло», перемотка по кнопке и возвращение в новый цикл.
+    IEnumerator Expiry()
+    {
+        var ui = M.UI;
+        S.Inventory.Add("fragment", 10); // чтобы было что терять; без события изменения, в сохранение попадёт только с гибелью
+        var fragments = S.Inventory.Count("fragment");
+        var lost = fragments * 30 / 100;
+        P.TakeDamage(100000f);
+        yield return null;
+        Check(ui.Panel == "death" && ui.ExpiredPhase == ExpiredState.Entering && ui.ExpiredCycle == 1 && ui.ExpiredLost == lost && lost > 0,
+            "гибель открывает «Время истекло» с настоящими итогами цикла");
+        ui.ExpiredRestart();
+        ui.ExpiredSkip();
+        Check(ui.ExpiredPhase == ExpiredState.Entering, "до появления кнопки новый цикл не начать, первое вступление не пропускается");
+        yield return Frame("08a_fading", 0.35f);
+        yield return Frame("08b_clock", 0.85f);
+        yield return Frame("08c_breaking", 0.5f);
+        yield return Wait(1.6f);
+        Check(ui.ExpiredPhase == ExpiredState.Waiting && Time.timeScale == 0f && !P.ControlsEnabled && S.Dead && Cursor.visible,
+            "экран ждёт игрока: мир стоит, персонаж не слушает ввод");
+        var saved = SaveSystem.Read();
+        Check(saved != null && saved.cycles == 1, "итог цикла сразу записан: выход из игры потерю не отменит");
+        yield return Shot("08_death");
+        yield return Wait(4f);
+        Check(ui.ExpiredPhase == ExpiredState.Waiting && S.Cycles == 1 && S.Inventory.Count("fragment") == fragments - lost, "без кнопки цикл не начинается, повторных списаний нет");
+        ui.ExpiredRestart();
+        ui.ExpiredRestart();
+        Check(ui.ExpiredPhase == ExpiredState.Rewinding, "кнопка запускает перемотку");
+        yield return Frame("08d_rewind", 0.5f);
+        yield return Frame("08e_rewind", 0.5f);
+        while (ui.Panel == "death") yield return null;
+        yield return Ready();
+        yield return Wait(0.8f);
+        Check(S.Cycles == 1 && !S.Dead && S.Inventory.Count("fragment") == fragments - lost, "наследование после смерти");
+        Check(ui.Panel == "" && P.ControlsEnabled && Time.timeScale == 1f && !AudioListener.pause, "новый цикл: игра, управление и звуки вернулись");
+        yield return Shot("08f_return");
+
+        // Второй цикл подряд: вступление уже можно пропустить.
+        var again = S.Inventory.Count("fragment");
+        P.TakeDamage(100000f);
+        yield return Wait(1f);
+        ui.ExpiredSkip();
+        ui.ExpiredRestart();
+        Check(ui.ExpiredPhase == ExpiredState.Waiting && ui.ExpiredCycle == 2 && ui.ExpiredLost == again * 30 / 100, "повтор пропускается сразу к итогам, пропуск не жмёт кнопку");
+        yield return Wait(0.4f);
+        ui.ExpiredRestart();
+        while (ui.Panel == "death") yield return null;
+        yield return Ready();
+        Check(S.Cycles == 2 && !S.Dead && P.ControlsEnabled, "несколько циклов подряд проходят без сбоев");
+        S.Inventory.Add("fragment", again * 30 / 100); // дальше по сценарию нужны фрагменты на улучшение
+    }
+
     IEnumerator Start()
     {
         Directory.CreateDirectory(shots);
@@ -775,13 +833,7 @@ public class Autopilot : MonoBehaviour
         yield return Wait(0.2f);
         ScreenCapture.CaptureScreenshot(Path.Combine(shots, "07b_rewind.png"));
         yield return Wait(0.5f);
-        var fragments = S.Inventory.Count("fragment");
-        P.TakeDamage(100000f);
-        yield return Wait(1f);
-        yield return Shot("08_death");
-        yield return Wait(4f);
-        yield return Ready();
-        Check(S.Cycles == 1 && !S.Dead && S.Inventory.Count("fragment") == fragments - fragments * 30 / 100, "наследование после смерти");
+        yield return Expiry();
         Check(P.HasAbility("unlock_stop") && S.Inventory.Count("doc_commission") == 1, "способности и документы сохранены");
 
         yield return Use("Механизм часов", keepOpen: true);
