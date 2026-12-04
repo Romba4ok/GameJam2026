@@ -183,7 +183,7 @@ public static partial class SceneBuilder
     {
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
-                || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>())
+                || t.name.StartsWith("Cutscene") || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>())
                 return true;
         return false;
     }
@@ -371,6 +371,7 @@ public static partial class SceneBuilder
 
         // Соборная арка: второе эхо и сведение дорожек.
         Arch(new Vector3(0, 0, 19.5f), 3.2f, 4.4f);
+        PassageStage(new Vector3(0, 0, 19.5f));
         var arch = EchoMark("Эхо у арки", new Vector3(2f, 0, 18.4f));
         Use(arch, Kind.Echo, "Эхо у соборной арки", "Увидеть эхо (эта ночь)",
             "Эта ночь. Вы и Элеонора под аркой. Бьёт колокол. Элеонора тянется к нише в камне и дёргает правый рычаг. Под собором глухо хлопает заслонка.\n\nДорожка записана в журнал (J, «Хронология»).",
@@ -483,9 +484,9 @@ public static partial class SceneBuilder
         var exit = Door("Выход", new Vector3(0, 0, 0.2f));
         Use(exit, Kind.Door, "Улица", "Выйти на улицу", target: "London");
 
-        // Комната 1: вход охраняет Безликий.
+        // Комната 1: вход охраняет четырёхглазый Пожиратель. id прежний: по нему сюжет открывает перемотку.
         Anchor(new Vector3(-4.5f, 0, 3));
-        Enemy("faceless", "faceless_1", new Vector3(0, 0, 10));
+        Enemy("time_eater", "faceless_1", new Vector3(0, 0, 10));
         Cross(14, 6, brick, 4.5f);
         Gate(14, "faceless_defeated", "Решётка 1");
 
@@ -719,7 +720,7 @@ public static partial class SceneBuilder
         Use(compare, Kind.Puzzle, "Подменённый приказ", "Сопоставить состояния приказа", target: "question:order",
             requires: Need("order_echo_seen"), locked: "Нужно увидеть, каким был приказ раньше: эхо у документа.");
 
-        Enemy("time_eater", "time_eater_1", new Vector3(2.5f, 0, 33), "apprentice_echo_synchronized");
+        Enemy("faceless", "time_eater_1", new Vector3(2.5f, 0, 33), "apprentice_echo_synchronized");
         var eleanor = Eleanor("Элеонора", new Vector3(2.6f, 0, 38.6f), -150);
         Use(eleanor, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_asylum");
         When(eleanor, "archive_key_found");
@@ -743,6 +744,7 @@ public static partial class SceneBuilder
     {
         Sky("16101F", "5E5476", 0.022f, 0.2f);
         Environment("Archive");
+        PastStage(new Vector3(0, 0, 18.5f));
         Spawn(new Vector3(0, 0.05f, 2));
         foreach (var z in new[] { 4, 10, 16 }) Glow(new Vector3(0, 3.0f, z), "B9A0E8", 12, 2f, z == 10);
         Glow(new Vector3(0, 2f, 21), "7FD0F0", 7, 1.8f);

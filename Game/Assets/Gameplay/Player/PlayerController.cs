@@ -23,6 +23,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     public float LastRewind { get; private set; } = -10f;
     public Vector3? WalkTo; // автопрохождение
     public bool WalkRun;
+    public bool Posing; // кат-сцена: герой поднимает револьвер
 
     static GameplayConfig C => GameplayConfig.Current;
     CharacterController body;
@@ -68,7 +69,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
             speedNow = 0;
         }
         Tick(dt);
-        Model.Animate(speedNow, View.Aiming || aimHold > 0, Dodging, IsDead, Gun, dt);
+        Model.Animate(speedNow, View.Aiming || aimHold > 0 || Posing, Dodging, IsDead, Gun, dt);
     }
 
     // Всё, что идёт само по себе: часы мира, перезарядка, история перемотки.

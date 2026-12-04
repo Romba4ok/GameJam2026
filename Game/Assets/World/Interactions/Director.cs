@@ -25,7 +25,7 @@ public static class Director
             case Interactable.Kind.Inspect:
                 if (it.item != "") state.Give(it.item);
                 state.SetFlag(it.flag);
-                if (it.flag == "true_brake_found") ui.Show(it.title, it.text, ("Дальше", ui.FirstArthur));
+                if (it.flag == "true_brake_found") ui.Show(it.title, it.text, ("Дальше", () => ui.PlayCutscene("meeting", ui.FirstArthur)));
                 else ui.Show(it.title, it.text);
                 break;
             case Interactable.Kind.Door:

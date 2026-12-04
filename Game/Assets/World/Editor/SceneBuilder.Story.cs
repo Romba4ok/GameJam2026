@@ -45,10 +45,39 @@ public static partial class SceneBuilder
         return ghostly;
     }
 
-    static void SpectralEleanor(Transform body)
+    static void SpectralEleanor(Transform body) => Haunt(Human(body, "Eleanor"));
+
+    static void Haunt(Transform model)
     {
-        foreach (var r in Human(body, "Eleanor").GetComponentsInChildren<Renderer>(true))
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
             r.sharedMaterials = Enumerable.Repeat(ghost, r.sharedMaterials.Length).ToArray();
+    }
+
+    // Декорации кат-сцен: спрятаны, пока сцена их не включит.
+    static void PassageStage(Vector3 at)
+    {
+        var stage = Group("Cutscene thirteen", at);
+        Model(Node("Door", at, 180, stage.transform), "Props/ClockDoor", yaw: 0);
+        Decor("Void", at + new Vector3(0, 1.3f, 0.13f), new Vector3(1.34f, 2.56f, 0.02f), soot, stage.transform);
+        Point(stage.transform, new Vector3(0, 2.9f, -0.8f), "8966B5", 6f, 2.5f);
+        stage.SetActive(false);
+    }
+
+    // Зеркало, девочка Эмили и предыдущий Артур — плоским отражением в стекле.
+    static void PastStage(Vector3 at)
+    {
+        var stage = Group("Cutscene truth", at);
+        var mirror = Furniture(Node("Mirror", at + Vector3.up * 1.45f, 180, stage.transform), "Mirror", new Vector3(2f, 2.2f, 1f));
+        Fx.Find(mirror, "Mirror_Crack").gameObject.SetActive(true);
+        var girl = Node("Emily", at + new Vector3(-1.4f, 0, -1.3f), 150, stage.transform);
+        Haunt(Human(girl, "Eleanor"));
+        girl.localScale = Vector3.one * 0.62f;
+        girl.gameObject.AddComponent<Shimmer>();
+        var before = Node("Previous", at + new Vector3(0, 0.15f, -0.13f), 180, stage.transform);
+        Haunt(Model(before, "Characters/Artur/Artur", yaw: 0));
+        before.localScale = new Vector3(1f, 1f, 0.12f);
+        Point(stage.transform, new Vector3(-1.2f, 2f, -1.8f), "6FC4EA", 6f, 2f);
+        stage.SetActive(false);
     }
 
     // Механизм с локальным временем. part — подвижная деталь; её коллизии движутся вместе с ней.

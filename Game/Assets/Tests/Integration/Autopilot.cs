@@ -14,6 +14,7 @@ public class Autopilot : MonoBehaviour
     public string shots;
     string volumeProbe; // "write" или "read": проверка сохранения громкости между запусками
     int checks;
+    bool cutProbe; // "-cutscenes": только кат-сцены, каждый кадр снимком
     float deadline;
     string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
 
@@ -34,6 +35,7 @@ public class Autopilot : MonoBehaviour
         SaveSystem.Erase();
         var pilot = new GameObject("Autopilot").AddComponent<Autopilot>();
         pilot.shots = args[at + 1];
+        pilot.cutProbe = args.Contains("-cutscenes");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
     }
@@ -48,6 +50,7 @@ public class Autopilot : MonoBehaviour
 
     void Update()
     {
+        if (!cutProbe && M != null && M.UI != null && M.UI.CutsceneId != "") M.UI.SkipCutscene(); // прохождение кат-сцены не смотрит
         if (Input.anyKeyDown)
             foreach (KeyCode key in Enum.GetValues(typeof(KeyCode)))
                 if (Input.GetKeyDown(key))
@@ -831,6 +834,42 @@ public class Autopilot : MonoBehaviour
         S.Inventory.Add("fragment", again * 30 / 100); // дальше по сценарию нужны фрагменты на улучшение
     }
 
+    // Показывает все кат-сцены в своих локациях и снимает каждый кадр под конец его движения.
+    IEnumerator CutsceneProbe()
+    {
+        IEnumerator Watch(string id, Action begin)
+        {
+            begin();
+            for (var t = Time.realtimeSinceStartup + 20f; M.UI.CutsceneId != id && Time.realtimeSinceStartup < t;) yield return null;
+            if (!Check(M.UI.CutsceneId == id, "кат-сцена началась: " + id)) yield break;
+            for (var n = 1; M.UI.CutsceneId == id; n++)
+            {
+                var line = M.UI.Subtitle;
+                yield return Wait(4.2f);
+                ScreenCapture.CaptureScreenshot(Path.Combine(shots, $"cut_{id}_{n}.png"));
+                yield return Wait(0.3f);
+                if (M.UI.Subtitle == line) M.UI.NextShot();
+                yield return Wait(0.2f);
+            }
+            Check(P.View.enabled && !M.Frozen && !P.Posing, "после сцены камера и мир вернулись: " + id);
+            CloseDialogs();
+            yield return Wait(0.3f);
+        }
+        yield return Wait(1f);
+        yield return Watch("wake", M.NewGame);
+        yield return Watch("thirteen", () => M.UI.DebugGo("street"));
+        yield return Watch("creature", () => M.UI.DebugGo("workshop"));
+        yield return Watch("memory", () => Foe("faceless_1").Hit(100000f, Foe("faceless_1").Centre, false, BulletKind.Normal));
+        yield return Watch("truth", () => { M.UI.DebugGo("archive"); S.SetFlag("first_launch_heard"); });
+        M.UI.DebugGo("boss");
+        yield return Ready();
+        yield return Watch("meeting", () => M.UI.PlayCutscene("meeting", M.UI.FirstArthur));
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+
     IEnumerator Start()
     {
         Directory.CreateDirectory(shots);
@@ -839,6 +878,11 @@ public class Autopilot : MonoBehaviour
         if (volumeProbe != null)
         {
             yield return VolumeProbe();
+            yield break;
+        }
+        if (cutProbe)
+        {
+            yield return CutsceneProbe();
             yield break;
         }
         yield return MainMenu();

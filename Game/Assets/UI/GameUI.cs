@@ -71,7 +71,9 @@ public partial class GameUI : MonoBehaviour
 
     public void EchoFlash() => echoUntil = Time.unscaledTime + 6f;
 
-    public void Prologue()
+    public void Prologue() => PlayCutscene("wake", PrologueWindow);
+
+    void PrologueWindow()
     {
         StartCoroutine(M.Sounds.ThirteenBells());
         var looped = S.Cycles > 0;
@@ -187,6 +189,12 @@ public partial class GameUI : MonoBehaviour
     {
         if (M.PlayerObject == null) return;
         UpdateDebug();
+        PollCutscenes();
+        if (Panel == "cutscene")
+        {
+            UpdateCutscene();
+            return;
+        }
         // Экраны настроек сами обрабатывают Esc: иначе то же нажатие тут же закрыло бы паузу.
         var options = OptionsOpen;
         UpdateMenu();
@@ -233,11 +241,12 @@ public partial class GameUI : MonoBehaviour
     void LateUpdate()
     {
         if (M.PlayerObject == null) return;
+        if (Panel != "cutscene") EndCutscene(false); // сцену перебило другое окно
         var playing = M.Playing && Panel == "" && !S.Dead && !M.Busy;
         M.Player.SetControlsEnabled(playing);
         Cursor.lockState = playing ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !playing;
-        Time.timeScale = M.Playing && Panel != "" && !ExpiredWorldRuns ? 0f : 1f;
+        Time.timeScale = M.Playing && Panel != "" && Panel != "cutscene" && !ExpiredWorldRuns ? 0f : 1f;
     }
 
     void OnGUI()
@@ -274,9 +283,10 @@ public partial class GameUI : MonoBehaviour
             case "sync": SyncPanel(); break;
             case "question": QuestionPanel(); break;
             case "cipher": CipherPanel(); break;
+            case "cutscene": DrawCutscene(); break;
         }
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
-        if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && !InMainMenu) DrawNotices();
+        if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && Panel != "cutscene" && !InMainMenu) DrawNotices();
         DrawCurtain();
     }
 

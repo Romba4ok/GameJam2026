@@ -101,6 +101,12 @@ public partial class GameUI
                 GUILayout.EndHorizontal();
             }
 
+            GUILayout.Label("Кат-сцены (в своей локации)", label);
+            GUILayout.BeginHorizontal();
+            foreach (var (id, name) in Cutscenes)
+                if (M.Playing && Button(name)) PlayCutscene(id);
+            GUILayout.EndHorizontal();
+
             GUILayout.Label("Ресурсы и решения", label);
             GUILayout.BeginHorizontal();
             if (Button("+10 фрагментов")) S.Inventory.Add("fragment", 10);

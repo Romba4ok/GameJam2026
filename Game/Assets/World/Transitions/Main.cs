@@ -19,6 +19,7 @@ public class Main : MonoBehaviour
     public GameObject PlayerObject;
     public IPlayer Player => State.Player;
     public bool Playing, Busy;
+    public bool Frozen; // кат-сцена останавливает дождь и пыль, не трогая время игрока
     public Interactable Focus;
     public string LoadedLocation = "";
     public Transform SpawnPoint;
@@ -253,8 +254,9 @@ public class Main : MonoBehaviour
         foreach (var p in particles)
         {
             if (!p) continue;
-            if (TimeController.Stopped && !p.isPaused) p.Pause();
-            else if (!TimeController.Stopped && p.isPaused) p.Play();
+            var still = TimeController.Stopped || Frozen;
+            if (still && !p.isPaused) p.Pause();
+            else if (!still && p.isPaused) p.Play();
         }
         Focus = null;
         if (!Playing || Busy || UI.Blocking || State.Dead) return;
