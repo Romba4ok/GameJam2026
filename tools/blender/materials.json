@@ -1190,6 +1190,30 @@
   },
   {
    "metal": 0.0,
+   "rough": 1.0,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.55,
+   "name": "LN_FogWall",
+   "color": "7C8CA2",
+   "source": "london_street.py",
+   "texture": "FogWall",
+   "tile": 14.0
+  },
+  {
+   "metal": 0.0,
+   "rough": 1.0,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.3,
+   "name": "LN_FogWallFar",
+   "color": "6E7E96",
+   "source": "london_street.py",
+   "texture": "FogWall",
+   "tile": 14.0
+  },
+  {
+   "metal": 0.0,
    "rough": 0.6,
    "glow": null,
    "strength": 0.0,

@@ -52,6 +52,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: LN_FogWall
+    second: {fileID: 2100000, guid: d0cc5b8440d16ae45bce5297d9c504ce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LN_FogWallFar
+    second: {fileID: 2100000, guid: 7faef9d546817d34abd457d53aed72b6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: LN_Ivy
     second: {fileID: 2100000, guid: b27ddaa6d7eb6774bb94cdfaf301292c, type: 2}
   - first:

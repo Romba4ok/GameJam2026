@@ -31,6 +31,8 @@ def extra_materials(K):
     K.paint = material("LN_BlackPaint", "141518", metal=0.2, rough=0.3)
     K.moon = material("LN_Moon", "E8EEF5", glow="E8EEF5", strength=10.0)
     K.window_dark = material("LN_WindowDark", "1A2230", metal=0.6, rough=0.02)
+    K.fog = material("LN_FogWall", "7C8CA2", rough=1.0, alpha=0.55)
+    K.fog_far = material("LN_FogWallFar", "6E7E96", rough=1.0, alpha=0.3)
 
 
 # ---------- предметы улицы ----------
@@ -420,6 +422,20 @@ def skyline(K, rt):
     Rn.obj(parent=rt)
 
 
+def fog(K, rt):
+    """Стены тумана за концами улицы, где модель обрывается. Несколько слоёв подряд: чем дальше, тем гуще.
+    Карточки высотой FOG_H, текстура T_FogWall: густо внизу, к верху тает, по ширине клочьями.
+    Всё стоит за невидимыми стенами игры (начало улицы f=-0.2, конец f=45.4), игроку не мешает."""
+    F = Part("FogWall")
+    for i, f in enumerate((-0.7, -1.8, -3.2, -5.0, -7.5, -11.0, -16.0)):
+        w = 30 + i * 4
+        F.box((random.uniform(-1.5, 1.5), FOG_H / 2, f), (w, FOG_H, 0.01), K.fog)
+    for f in (47.0, 51.0, 56.0):
+        F.box((random.uniform(-1.5, 1.5), FOG_H / 2, f), (34, FOG_H, 0.01), K.fog_far)
+    F.obj(parent=rt)
+
+
+FOG_H = 14.0
 TEMPLATES = {}
 
 
@@ -466,6 +482,7 @@ def build(K):
     shop(K, rt, T)
     bridge(K, rt)
     skyline(K, rt)
+    fog(K, rt)
     furnish(K, rt, T)
     cfg = {
         "world": (0.01, 0.015, 0.028),

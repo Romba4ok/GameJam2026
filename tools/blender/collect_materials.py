@@ -71,6 +71,8 @@ TEXTURES = [
 
 
 def texture(m):
+    if "FogWall" in m["name"]:
+        return "FogWall", 14.0  # высота карточек тумана FOG_H в london_street.py
     if m.get("glow") or m["alpha"] < 1:
         return None, 0
     for kind, words, tile in TEXTURES:
