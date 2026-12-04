@@ -18,7 +18,7 @@ public static class TestRunner
         Group("gameplay", TimeTests.Suites.Concat(CombatTests.Suites).Concat(PlayerTests.Suites)
             .Concat(EnemyTests.Suites).Concat(TemporalObjectTests.Suites).ToArray());
         Group("story", StoryTests.Suites);
-        Group("menu", MenuTests.Suites);
+        Group("menu", MenuTests.Suites.Concat(BoardTests.Suites).ToArray());
         Debug.Log($"TESTS PASS {passed}, FAIL {failed}, SKIP {skipped}, CHECKS {passed + failed}, TIME {total.Elapsed.TotalSeconds:0.0}s");
         if (UnityEngine.Application.isBatchMode) EditorApplication.Exit(failed > 0 || passed == 0 ? 1 : 0);
     }

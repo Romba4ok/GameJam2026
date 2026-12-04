@@ -506,6 +506,70 @@ public class Autopilot : MonoBehaviour
         Check(S.Inventory.Count("fragment") == fragments && S.Flags.Count == flags && Mathf.Abs(P.Energy - energy) < 5f, "просмотр журнала не выдаёт наград и ничего не тратит");
     }
 
+    // Доска на настоящих уликах игрока: выбор, нити, изучение, перестановка и вывод про алиби.
+    IEnumerator Evidence()
+    {
+        var ui = M.UI;
+        yield return Wait(0.3f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "04_board_opening.png"));
+        yield return Wait(1.6f);
+        Check(ui.Panel == "board" && ui.BoardSettled && Time.timeScale == 0f && !P.ControlsEnabled, "доска открыта: игра стоит, персонаж не слушает ввод");
+        Check(ui.BoardSelected == "pocket_watch" && ui.BoardCards.Contains("testimony_constable") && ui.BoardCards.All(id => S.Inventory.Count(id) > 0),
+            "на доске только найденные улики, в центре карманные часы");
+        yield return Shot("04_board");
+        ui.BoardPin("testimony_constable");
+        Check(ui.BoardLinking == "testimony_constable", "щелчок по кнопке начинает нить");
+        ui.BoardBack();
+        Check(ui.BoardLinking == "" && ui.Panel == "board", "Esc сначала отменяет нить");
+        ui.BoardPin("testimony_constable");
+        ui.BoardPin("testimony_eleanor");
+        ui.BoardPin("testimony_eleanor");
+        ui.BoardPin("echo_alley");
+        Check(S.Board.Links.Count == 2 && !ui.BoardTie("echo_alley", "testimony_eleanor"), "две нити натянуты, повторная отклонена");
+        Check(ui.BoardTie("pocket_watch", "doc_newspaper") && ui.BoardCut("doc_newspaper", "pocket_watch") && S.Board.Links.Count == 2, "лишняя нить снимается");
+        ui.BoardSelect("echo_alley");
+        yield return Shot("04_board_threads");
+        ui.BoardPin("echo_alley");
+        yield return Shot("04_board_linking");
+        ui.BoardBack();
+        ui.BoardInspect("doc_newspaper");
+        yield return Shot("04_board_newspaper");
+        ui.BoardBack();
+        ui.BoardInspect("testimony_eleanor");
+        yield return Shot("04_board_details");
+        ui.BoardBack();
+        Check(ui.Panel == "board" && ui.BoardView == "", "«Закрыть» возвращает к доске");
+        ui.BoardMove("echo_alley", new Vector2(9000, 9000));
+        var moved = ui.BoardCardRect("echo_alley");
+        Check(moved.xMax <= BoardLayout.Inside.xMax + 0.5f && moved.yMax <= BoardLayout.Inside.yMax + 0.5f && S.Board.Places.ContainsKey("echo_alley"), "карточка переставляется и не выходит за рамку");
+        S.Board.Places.Clear();
+        ui.BoardSelect("testimony_constable");
+        ui.BoardAskConclusion();
+        Check(ui.BoardView == "choose" && ui.BoardChecked.Count == 3, "в окне вывода отмечены связанные улики");
+        ui.BoardCheck("echo_alley");
+        Check(!ui.BoardSubmit() && ui.BoardView == "result" && !S.Has("alibi_solved"), "неполный вывод отклонён");
+        yield return Shot("04_board_wrong");
+        ui.BoardBack();
+        ui.BoardAskConclusion();
+        yield return Shot("04_board_choose");
+        Check(ui.BoardSubmit() && S.Has("alibi_solved") && S.Inventory.Count("key_workshop") == 1, "ложное алиби раскрыто");
+        yield return Shot("04_board_result");
+        ui.BoardBack();
+        yield return Shot("04_board_solved");
+        Check(!ui.BoardCut("testimony_constable", "testimony_eleanor"), "подтверждённая нить остаётся");
+        ui.BoardBack();
+        Check(ui.Panel == "board", "закрытие доски плавное");
+        yield return Wait(0.5f);
+        Check(ui.Panel == "" && Time.timeScale == 1f && P.ControlsEnabled, "после доски управление вернулось, пауза не открылась");
+        for (var i = 0; i < 5; i++)
+        {
+            ui.Open("board");
+            yield return null;
+            ui.Close();
+        }
+        Check(ui.Panel == "" && S.Board.Links.Count == 2, "частое открытие доски без сбоев, нити на месте");
+    }
+
     // Инвентарь на настоящих предметах игрока: вкладки, выбор, документ, лист воспоминания, страницы, закрытие.
     IEnumerator Notebook()
     {
@@ -645,9 +709,7 @@ public class Autopilot : MonoBehaviour
         Check(S.Inventory.Count("echo_alley") == 1, "эхо переулка дало улику");
         yield return Door("Кабинет", "Office");
         yield return Use("Доска расследования", keepOpen: true);
-        Check(M.UI.Panel == "board" && !S.Conclude(new[] { "testimony_constable", "echo_alley" }).ok, "неполный вывод отклонён");
-        Check(S.Conclude(new[] { "testimony_constable", "testimony_eleanor", "echo_alley" }).ok, "ложное алиби раскрыто");
-        yield return Shot("04_board");
+        yield return Evidence();
         yield return Notebook();
         yield return CaseBook();
         M.UI.Open("journal");
@@ -759,7 +821,15 @@ public class Autopilot : MonoBehaviour
         yield return Use("Смех Эмили", "Восстановить");
         yield return Use("Журнал опытов");
         yield return Use("Доска расследования", keepOpen: true);
-        Check(S.Conclude(new[] { "doc_commission", "doc_medical", "photo_emily" }).ok, "связь Артура с механизмом доказана");
+        yield return Wait(2.5f);
+        yield return Shot("12b_board_archive");
+        M.UI.BoardTie("doc_commission", "doc_medical");
+        M.UI.BoardTie("doc_medical", "photo_emily");
+        M.UI.BoardTie("pocket_watch", "photo_emily");
+        M.UI.BoardSelect("photo_emily");
+        M.UI.BoardAskConclusion();
+        Check(M.UI.BoardSubmit(), "связь Артура с механизмом доказана");
+        yield return Shot("12c_board_machine");
         M.UI.Close();
         yield return Wait(0.3f);
 
@@ -767,6 +837,7 @@ public class Autopilot : MonoBehaviour
         yield return Wait(0.3f);
         Check(M.Continue(), "продолжение из сохранения");
         yield return Ready();
+        Check(S.Board.Links.Contains(BoardNotes.Key("pocket_watch", "photo_emily")) && S.Board.Seen.Contains("photo_emily"), "нити доски пережили загрузку");
         Check(M.LoadedLocation == "Archive" && S.Has("witness_saved") && P.HasUpgrade("stop_duration_1") && P.HasAbility("unlock_restore"),
             "сохранение восстанавливает место, решения, улучшения и способности");
 

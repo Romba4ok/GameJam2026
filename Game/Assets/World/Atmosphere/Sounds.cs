@@ -3,7 +3,7 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.Audio;
 
-public enum Sfx { Shot, Empty, Reload, Ricochet, Hit, Armor, Hurt, Death, Dodge, Stop, Rewind, Slow, Sacrifice, Pickup, Boss, Door, Paper, Creak, BookOpen, BookClose, Metal, Mystic, CaseClosed }
+public enum Sfx { Shot, Empty, Reload, Ricochet, Hit, Armor, Hurt, Death, Dodge, Stop, Rewind, Slow, Sacrifice, Pickup, Boss, Door, Paper, Creak, BookOpen, BookClose, Metal, Mystic, CaseClosed, Pin, Thread, Toll }
 
 // Все звуки синтезируются кодом: сторонних ассетов и лицензий нет.
 public class Sounds : MonoBehaviour
@@ -145,6 +145,10 @@ public class Sounds : MonoBehaviour
             // Дело закрыто: глухой удар печати и две низкие ноты.
             Make("case-closed", 1.4f, t => (t < 0.06f ? Noise() * (1f - t / 0.06f) * 0.3f : 0f) + Wave(293.7f, t) * Mathf.Exp(-3f * t) * 0.12f
                 + (t > 0.22f ? (Wave(440f, t) + Wave(880f, t) * 0.25f) * Mathf.Exp(-3f * (t - 0.22f)) * Mathf.Min(1f, (t - 0.22f) * 60f) * 0.12f : 0f)),
+            // Доска: укол кнопки, натянутая нить и удар колокола на верный вывод.
+            Make("pin", 0.12f, t => (Noise() * 0.5f + Wave(900, t)) * Mathf.Exp(-60f * t) * 0.25f),
+            Make("thread", 0.35f, t => (Wave(176 + 50 * Mathf.Exp(-25f * t), t) + Wave(358, t) * 0.4f) * Mathf.Exp(-11f * t) * 0.2f),
+            bell,
         };
         effects = gameObject.AddComponent<AudioSource>();
         effects.outputAudioMixerGroup = sfxGroup;

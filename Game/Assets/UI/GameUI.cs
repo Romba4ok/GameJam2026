@@ -15,8 +15,7 @@ public partial class GameUI : MonoBehaviour
         Blue = Hex("5CAFCF"), Wine = Hex("752E35"), Leather = Hex("33241A"), Grey = Hex("68747D");
 
     readonly List<(string text, float until)> notices = new List<(string, float)>();
-    readonly HashSet<string> selected = new HashSet<string>();
-    string modalTitle = "", modalBody = "", boardMessage = "", returnTo = "menu";
+    string modalTitle = "", modalBody = "", returnTo = "menu";
     int tab, hours = 12, minutes, lostFragments;
     float echoUntil, width;
     Vector2 scroll;
@@ -36,9 +35,8 @@ public partial class GameUI : MonoBehaviour
         Panel = panel;
         scroll = Vector2.zero;
         tab = 0;
-        boardMessage = "";
-        selected.Clear();
         if (panel == "menu") MenuOpened();
+        else if (panel == "board") BoardOpened();
         else if (panel == "inventory") InventoryOpened();
         else if (panel == "quests") QuestsOpened();
         else OptionsOpened(panel);
@@ -171,6 +169,11 @@ public partial class GameUI : MonoBehaviour
         var options = OptionsOpen;
         UpdateMenu();
         if (options || OptionsOpen || Departing || Revealed || !M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
+        if (Panel == "board")
+        {
+            UpdateBoard(); // Esc закрывает окна и доску, паузу тем же нажатием не открывает
+            return;
+        }
         if (Panel == "inventory")
         {
             UpdateInventory(); // сама закрывается по Esc и Tab, поэтому то же нажатие не откроет паузу
@@ -221,7 +224,7 @@ public partial class GameUI : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
         Overlays();
-        if (M.Playing && Panel != "death" && Panel != "ending" && Panel != "inventory" && Panel != "quests") Hud();
+        if (M.Playing && Panel != "death" && Panel != "ending" && Panel != "inventory" && Panel != "quests" && Panel != "board") Hud();
         var scaled = GUI.matrix;
         DrawMenuLayer();
         GUI.matrix = scaled;
@@ -233,7 +236,7 @@ public partial class GameUI : MonoBehaviour
             case "inventory": DrawInventory(); break;
             case "journal": Journal(); break;
             case "quests": DrawQuests(); break;
-            case "board": Board(); break;
+            case "board": DrawBoard(); break;
             case "upgrades": UpgradePanel(); break;
             case "clock": ClockPanel(); break;
             case "death": DeathScreen(); break;
@@ -306,36 +309,6 @@ public partial class GameUI : MonoBehaviour
 
     static string FateName(string fate) =>
         fate == "absorb" ? "поглощено" : fate == "restore" ? "восстановлено" : fate == "sacrifice" ? "пожертвовано" : "сохранено";
-
-    void Board()
-    {
-        Window("Доска расследования", Hex("4A3524"), 900, 620, () =>
-        {
-            GUILayout.Label("Выберите улики, которые складываются в один вывод.", label);
-            scroll = GUILayout.BeginScrollView(scroll);
-            foreach (var id in S.Inventory.Items.Keys.Where(k => ItemDb.Items[k].type == "evidence" || ItemDb.Items[k].type == "document"))
-            {
-                var on = selected.Contains(id);
-                if (Button((on ? "■ " : "□ ") + ItemDb.Items[id].name))
-                {
-                    if (on) selected.Remove(id);
-                    else selected.Add(id);
-                }
-            }
-            GUILayout.EndScrollView();
-            foreach (var c in Investigation.All.Where(c => S.Has(c.flag))) GUILayout.Label("✔ " + c.title, small);
-            GUILayout.Label(boardMessage, label);
-            GUILayout.BeginHorizontal();
-            if (Button("Сделать вывод"))
-            {
-                var result = S.Conclude(selected.ToList());
-                boardMessage = (result.ok ? "Вывод: " : "") + result.message;
-                if (result.ok) selected.Clear();
-            }
-            if (Button("Закрыть")) Close();
-            GUILayout.EndHorizontal();
-        });
-    }
 
     void UpgradePanel()
     {
