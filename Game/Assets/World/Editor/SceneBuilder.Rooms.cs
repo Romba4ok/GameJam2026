@@ -114,6 +114,10 @@ public static partial class SceneBuilder
         var model = Furniture(n, "GrandDoor");
         var lantern = Fx.Find(model, "Light_Warm");
         Point(lantern, Vector3.zero, "FFC27A", 6.5f, 1.5f).gameObject.AddComponent<Flicker>().amount = 0.07f;
+        // Петли на осях створок: неподвижные латунные узлы, створка ходит вокруг них.
+        foreach (var s in new[] { -1, 1 })
+        foreach (var y in new[] { 0.5f, 1.75f, 3f })
+            L(n, new Vector3(s * 1.5f, y, 0.16f), brass, 10, P(0, -0.15f), P(0.025f, -0.13f), P(0.042f, -0.12f), P(0.042f, 0.12f), P(0.025f, 0.13f), P(0, 0.17f));
         var swing = root.AddComponent<DoorSwing>();
         swing.left = Fx.Find(model, "GrandDoor_L");
         swing.right = Fx.Find(model, "GrandDoor_R");
@@ -267,7 +271,7 @@ public static partial class SceneBuilder
     static GameObject Constable(string name, Vector3 at) => Person(name, at, -100, body =>
     {
         var lantern = Fx.Find(Human(body, "Constable"), "Light_Warm");
-        Point(lantern, Vector3.zero, "FFB366", 2.5f, 0.7f);
+        Point(lantern, Vector3.zero, "FFB366", 3.4f, 1.15f); // фонарь Хейла видно через всю улицу
     });
 
     // Свидетель из петли и его мерцающие повторы; освобождённый — без них.

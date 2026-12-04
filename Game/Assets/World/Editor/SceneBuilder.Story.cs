@@ -259,26 +259,26 @@ public static partial class SceneBuilder
 
     // Порог прохода показывает то же, что решает MechanismGate: сплошная голубая черта и косяки — можно идти,
     // рваная тусклая черта — отбросит. Различается формой, а не только цветом.
-    static void Threshold(MechanismGate gate, float z, float jamb, float half = 1.5f)
+    static void Threshold(MechanismGate gate, float z, float jamb, float half = 1.5f, float floor = 0f)
     {
-        var root = Group("Порог прохода", new Vector3(0, 0, z));
+        var root = Group("Порог прохода", new Vector3(0, floor, z));
         var open = Group("Open", root.transform.position).transform;
         var shut = Group("Shut", root.transform.position).transform;
         open.SetParent(root.transform, true);
         shut.SetParent(root.transform, true);
         var dim = Mat("ShutLine", "8A4430", 0.3f, 0f, 0.7f);
         var lit = Mat("OpenLine", "22B4F0", 0.5f, 0f, 1.5f); // насыщеннее обычного голубого: под эффектом остановки не выцветает в белый
-        Decor("Line", new Vector3(0, 0.022f, z), new Vector3(half * 2f, 0.016f, 0.07f), lit, open);
+        Decor("Line", new Vector3(0, floor + 0.022f, z), new Vector3(half * 2f, 0.016f, 0.07f), lit, open);
         foreach (var s in new[] { -1, 1 })
         {
-            Decor("Jamb light", new Vector3(s * (half - 0.04f), 0.62f, jamb), new Vector3(0.045f, 1.22f, 0.045f), lit, open);
-            Decor("Corner", new Vector3(s * (half - 0.04f), 0.022f, (z + jamb) / 2), new Vector3(0.05f, 0.016f, Mathf.Abs(jamb - z)), lit, open);
+            Decor("Jamb light", new Vector3(s * (half - 0.04f), floor + 0.62f, jamb), new Vector3(0.045f, 1.22f, 0.045f), lit, open);
+            Decor("Corner", new Vector3(s * (half - 0.04f), floor + 0.022f, (z + jamb) / 2), new Vector3(0.05f, 0.016f, Mathf.Abs(jamb - z)), lit, open);
         }
         Point(open, new Vector3(0, 0.35f, 0.2f), "62C8F0", 3.2f, 1.1f);
         for (var x = -half + 0.2f; x <= half - 0.19f; x += 0.52f)
         {
-            Decor("Dash", new Vector3(x, 0.022f, z), new Vector3(0.2f, 0.016f, 0.06f), dim, shut);
-            Decor("Cross dash", new Vector3(x + 0.26f, 0.022f, z), new Vector3(0.045f, 0.016f, 0.26f), dim, shut);
+            Decor("Dash", new Vector3(x, floor + 0.022f, z), new Vector3(0.2f, 0.016f, 0.06f), dim, shut);
+            Decor("Cross dash", new Vector3(x + 0.26f, floor + 0.022f, z), new Vector3(0.045f, 0.016f, 0.26f), dim, shut);
         }
         open.gameObject.SetActive(false);
         var signal = root.AddComponent<GateSignal>();
@@ -363,12 +363,57 @@ public static partial class SceneBuilder
         return root;
     }
 
+    // Сбитый фонарь читается силуэтом: целый цоколь, надломленный ствол, пустая рама головы и стекло на мостовой.
     static void BrokenLamp(Vector3 floor)
     {
         var n = Node("Разбитый фонарь", floor);
-        Rod(n, Vector3.up * 1.7f, 0.06f, 3.4f, iron);
-        B(n, new Vector3(0, 3.5f, 0), new Vector3(0.45f, 0.5f, 0.45f), soot);
-        for (var i = 0; i < 7; i++)
-            B(n, new Vector3(Roll(-0.7f, 0.7f), 0.01f, Roll(-0.7f, 0.7f)), new Vector3(0.12f, 0.01f, 0.08f), GlassOf("9FD8C8"), Rot(0, Roll(0, 180), 0));
+        L(n, Vector3.zero, iron, 12, P(0, 0), P(0.25f, 0), P(0.21f, 0.12f), P(0.11f, 0.3f), P(0.085f, 0.72f), P(0, 0.66f));
+        var post = Node("Bent", floor + Vector3.up * 0.7f, 0, n);
+        post.localRotation = Rot(0, 0, 25);
+        Rod(post, Vector3.up * 1.1f, 0.06f, 2.2f, iron);
+        B(post, Vector3.up * 0.05f, new Vector3(0.17f, 0.09f, 0.17f), iron, Rot(0, 20, 14));
+        var head = Node("Head", post.TransformPoint(Vector3.up * 2.2f), 0, post);
+        head.localRotation = Rot(0, 0, 22);
+        B(head, Vector3.zero, new Vector3(0.26f, 0.05f, 0.26f), iron);
+        B(head, Vector3.up * 0.46f, new Vector3(0.42f, 0.05f, 0.42f), iron);
+        L(head, Vector3.up * 0.48f, iron, 4, P(0.27f, 0), P(0.06f, 0.18f), P(0, 0.24f));
+        foreach (var x in new[] { -1, 1 })
+        foreach (var z in new[] { -1, 1 })
+            B(head, new Vector3(x * 0.15f, 0.23f, z * 0.15f), new Vector3(0.025f, 0.47f, 0.025f), iron, Rot(-z * 8, 0, x * 8), 0.004f);
+        B(head, new Vector3(-0.08f, 0.12f, -0.16f), new Vector3(0.09f, 0.2f, 0.008f), GlassOf("9FD8C8"), Rot(0, 0, 24), 0);
+        Point(head, Vector3.up * 0.2f, "FFB45E", 2.8f, 0.8f).gameObject.AddComponent<Flicker>().amount = 0.75f;
+        for (var i = 0; i < 18; i++)
+            B(n, new Vector3(Roll(-1.5f, 0.5f), 0.015f, Roll(-0.7f, 0.7f)), new Vector3(Roll(0.05f, 0.14f), 0.012f, Roll(0.03f, 0.09f)), GlassOf("9FD8C8"), Rot(0, Roll(0, 180), 0), 0.002f);
+    }
+
+    // Каменная арка северных ворот: устои с фонарями, клинчатый свод, прутья над перемычкой и блок аварийной цепи.
+    static void GateArch(float z)
+    {
+        foreach (var s in new[] { -1, 1 })
+        {
+            Box("Gate pier", new Vector3(s * 1.92f, 2.05f, z), new Vector3(0.52f, 4.1f, 0.72f), stone);
+            Decor("Plinth", new Vector3(s * 1.92f, 0.22f, z), new Vector3(0.66f, 0.44f, 0.86f), stone);
+            Decor("Capital", new Vector3(s * 1.92f, 4.14f, z), new Vector3(0.72f, 0.2f, 0.92f), stone);
+            Sconce(new Vector3(s * 1.92f, 2.95f, z - 0.395f), Vector3.back, 5.5f, 0.6f);
+        }
+        const float rx = 1.92f, ry = 1.25f, foot = 4.24f;
+        var arch = Node("Gate arch", new Vector3(0, foot, z));
+        for (var a = 10; a < 180; a += 20)
+        {
+            var at = new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * rx, Mathf.Sin(a * Mathf.Deg2Rad) * ry, 0);
+            var along = Mathf.Atan2(Mathf.Cos(a * Mathf.Deg2Rad) * ry, -Mathf.Sin(a * Mathf.Deg2Rad) * rx) * Mathf.Rad2Deg;
+            B(arch, at, new Vector3(0.66f, 0.38f, a == 90 ? 0.7f : 0.56f), stone, Rot(0, 0, along), 0.03f);
+        }
+        for (var x = -1.4f; x <= 1.41f; x += 0.35f)
+        {
+            var top = ry * Mathf.Sqrt(1f - x * x / (rx * rx)) - 0.12f;
+            Rod(arch, new Vector3(x, top / 2, 0), 0.032f, top, iron);
+        }
+        // Блок над цепью: видно, что она идёт к перемычке решётки.
+        var pulley = Node("Pulley", new Vector3(2.3f, 3.34f, z - 0.55f));
+        Disc(pulley, Vector3.zero, iron, 14, P(0.15f, -0.04f), P(0.17f, -0.015f), P(0.12f, 0f), P(0.17f, 0.015f), P(0.15f, 0.04f));
+        Bolt(pulley, new Vector3(0, 0, -0.06f), 0.04f);
+        B(pulley, new Vector3(-0.13f, 0.02f, 0.1f), new Vector3(0.36f, 0.07f, 0.06f), brass);
+        B(pulley, new Vector3(-0.27f, 0.02f, 0.18f), new Vector3(0.09f, 0.2f, 0.2f), brass);
     }
 }

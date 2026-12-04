@@ -53,7 +53,7 @@ public static partial class SceneBuilder
         glass = Transparent("Glass", "Universal Render Pipeline/Lit", new Color(0.6f, 0.75f, 0.8f, 0.22f));
         glass.SetFloat("_Smoothness", 0.92f);
         ghost = Transparent("Ghost", "Universal Render Pipeline/Unlit", new Color(0.45f, 0.78f, 0.95f, 0.34f));
-        rainMat = Transparent("Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.66f, 0.76f, 0.92f, 0.22f));
+        rainMat = Transparent("Rain", "Universal Render Pipeline/Particles/Unlit", new Color(0.66f, 0.76f, 0.92f, 0.16f));
         spark = Soft("Spark", new Color(1f, 0.86f, 0.56f, 0.75f), true);
         mote = Soft("Mote", new Color(1f, 0.9f, 0.7f, 0.35f), true);
         mist = Soft("Mist", new Color(0.55f, 0.65f, 0.78f, 0.075f), false);

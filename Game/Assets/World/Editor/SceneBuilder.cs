@@ -377,7 +377,13 @@ public static partial class SceneBuilder
         Clippings(cork, 2.05f, 1.45f, 0.048f, 8);
         Spot(cork, new Vector3(0, 1.15f, 0.7f), (cork.forward * -0.6f + Vector3.down).normalized, "FFC98A", 3.5f, 2.2f, 80, false);
         B(cork, new Vector3(0, 1.02f, 0.12f), new Vector3(0.7f, 0.07f, 0.1f), brass);
-        Text("ПРОПАВШИЕ", new Vector3(-4.7f, 2.95f, 4.1f), "D9B66A").transform.rotation = Quaternion.Euler(0, -90, 0);
+        // Заголовок на своей дощечке над лампой доски.
+        B(cork, new Vector3(0, 1.31f, 0.05f), new Vector3(1.2f, 0.25f, 0.04f), darkwood, null, 0.02f);
+        B(cork, new Vector3(0, 1.31f, 0.075f), new Vector3(1.1f, 0.18f, 0.02f), soot);
+        var heading = Text("ПРОПАВШИЕ", cork.TransformPoint(new Vector3(0, 1.31f, 0.095f)), "D9B66A").transform;
+        heading.rotation = Quaternion.Euler(0, -90, 0);
+        heading.localScale = Vector3.one * 0.4f;
+        heading.SetParent(cork, true);
         Use(board, Kind.Echo, "Эхо: карточка пропавшей", "Рассмотреть зачёркнутую карточку",
             "Чернила поднимаются над бумагой. Призрачная рука — ваша рука — выводит: «Элеонора Уорд, Блекфраерс-лейн».\n\nТа же ошибка в названии улицы, что и в некрологе. Вы уже расследовали её исчезновение.",
             "card_eleanor", "missing_card_found", Need("letter_read"), "Обычная доска с карточками пропавших. Одно имя зачёркнуто.", echo: "card");
@@ -407,7 +413,8 @@ public static partial class SceneBuilder
             Decor("Glass frame", new Vector3(4.95f, 1.55f, 1.75f + side * 0.35f), new Vector3(0.09f, 1.24f, 0.08f), darkwood, fog);
         }
         var palm = Zone("Отпечаток ладони", new Vector3(4.45f, 0, 1.75f), new Vector3(0.5f, 2.2f, 0.9f), "6FC4EA");
-        Quad(palm.transform, new Vector3(0.48f, 1.55f, 0), 0.27f, 0.36f, Overlay("Palm", "palm", new Color(0.82f, 0.94f, 1f, 0.9f), false), Rot(0, -90, 0));
+        Quad(palm.transform, new Vector3(0.48f, 1.55f, 0), 0.34f, 0.46f, Overlay("Palm", "palm", new Color(0.82f, 0.94f, 1f, 0.95f), false), Rot(0, -90, 0));
+        Point(palm.transform, new Vector3(-0.1f, 1.5f, 0), "6FC4EA", 1.6f, 0.45f).gameObject.AddComponent<Flicker>().amount = 0.1f;
         Use(palm, Kind.Echo, "Эхо: отпечаток ладони", "Коснуться отпечатка (эхо)",
             "Стекло холодеет. В коридоре проступает Элеонора — промокшая, запыхавшаяся, из прошлой ночи. Она успела добежать до двери перед самым сбросом и прижала ладонь к стеклу: «Здесь уже тринадцать…»\n\nОна гаснет. Эхо помнит то, что мир забыл.",
             flag: "corridor_echo_seen", echo: "palm");
@@ -451,6 +458,7 @@ public static partial class SceneBuilder
         var hale = Constable("Констебль Хейл", new Vector3(-2.4f, 0, 10.5f));
         Use(hale, Kind.Talk, "Констебль Эдвард Хейл", "Поговорить с констеблем", target: "hale");
         Walks(hale, new Vector3(-2.4f, 0, 16.5f), 0.85f);
+        Manner(hale, "heavy");
         var witness = Witness("Свидетель из петли", new Vector3(2.3f, 0, 12.5f), 0, false);
         Use(witness, Kind.Talk, "Свидетель из петли", "Выслушать свидетеля", target: "street_witness");
         Walks(witness, new Vector3(2.3f, 0, 4.5f), 0.6f);
@@ -478,9 +486,11 @@ public static partial class SceneBuilder
         // Северные ворота: маршрут Хейла. Решётка закрыта долго, открыта на миг.
         Anchor(new Vector3(-3.3f, 0, 23));
         var gate = Portcullis("north_gate", 27, 7, 3.6f);
-        Crossing(gate.gameObject, gate, new Vector3(0, 0.05f, 24.5f), 26.3f, 27.7f, 1, true, "gate_passed",
+        GateArch(27);
+        var passage = Crossing(gate.gameObject, gate, new Vector3(0, 0.05f, 24.5f), 26.3f, 27.7f, 1, true, "gate_passed",
             "Решётка закрыта. Сбоку висит аварийная цепь: потяните за неё (E).");
         gate.waits = true; // сама не ходит: поднимает её цепь
+        Threshold(passage, 26.25f, 26.8f, 1.55f, 0.16f);
         var chain = Zone("Аварийная цепь", new Vector3(2.3f, 0, 26.2f), new Vector3(0.8f, 2.4f, 0.6f), "D9B66A");
         Chain(chain.transform, new Vector3(0, 3.2f, 0.25f), 2.6f).gameObject.AddComponent<ChainPull>().mechanism = "north_gate";
         Use(chain, Kind.Mechanism, "Аварийная цепь", "Поднять решётку", "Цепь идёт тяжело. Решётка с грохотом поднимается и встаёт на зубец: путь открыт.", flag: "gate_opened",
@@ -489,7 +499,6 @@ public static partial class SceneBuilder
         var hint = chain.AddComponent<ChainHint>();
         hint.gate = gate;
         hint.needFlag = "alibi_reconstructed";
-        Text("ЦЕПЬ СПРАВА — E ПОДНИМЕТ РЕШЁТКУ", new Vector3(0, 4.55f, 26.6f), "D9B66A").transform.localScale = Vector3.one * 0.5f;
         When(Ghost("Двойник за решёткой", new Vector3(0.5f, 0, 31), 180), "alibi_reconstructed", "gate_opened");
         var keys = Thing("Связка ключей", new Vector3(-2.2f, 0, 31), new Vector3(0.3f, 0.06f, 0.2f), Shard("D9B66A"));
         Use(keys, Kind.Inspect, "Связка ключей", "Подобрать ключи",
@@ -580,6 +589,7 @@ public static partial class SceneBuilder
         var renderer = go.GetComponent<ParticleSystemRenderer>();
         renderer.renderMode = ParticleSystemRenderMode.Stretch;
         renderer.lengthScale = 14;
+        renderer.maxParticleSize = 0.0035f; // капля у самой камеры не превращается в голубую палку
         renderer.sharedMaterial = rainMat;
     }
 
