@@ -437,6 +437,7 @@ public static class StoryTests
             Check(items.Length > 0 && items.All(i => i.Body != null && i.prompt != ""), location + ": интерактивные объекты с коллайдером и подсказкой");
             Check(items.All(i => i.item == "" || ItemDb.Items.ContainsKey(i.item)), location + ": предметы существуют");
             Check(items.Where(i => i.kind == Interactable.Kind.Door).All(i => SaveSystem.IsLocation(i.target)), location + ": двери ведут в существующие локации");
+            Check(items.Where(i => i.kind == Interactable.Kind.Door && i.arrive == "").GroupBy(i => i.target).All(g => g.Count() == 1), location + ": дверь назад однозначна");
             Check(All<Main>().Length == 0 && All<GameUI>().Length == 0 && All<PlayerController>().Length == 0, location + ": без копий персонажа и интерфейса");
             Check(All<MonoBehaviour>().All(m => m != null), location + ": нет потерянных скриптов");
             if (All<EnemySpawn>().Length > 0)

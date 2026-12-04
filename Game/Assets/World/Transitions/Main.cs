@@ -137,7 +137,8 @@ public class Main : MonoBehaviour
     // Поставить героя перед дверью локации, ведущей в leadsTo, спиной к ней.
     public bool StepOut(string leadsTo)
     {
-        var door = Interactable.All.FirstOrDefault(i => i.kind == Interactable.Kind.Door && i.target == leadsTo && i.transform.Find("Frame"));
+        // Дверь с arrive — сквозной ход в другое место; «назад» ведёт та, у которой его нет. Порядок в списке случаен.
+        var door = Interactable.All.Where(i => i.kind == Interactable.Kind.Door && i.target == leadsTo && i.transform.Find("Frame")).OrderBy(i => i.arrive != "").FirstOrDefault();
         if (!door) return false;
         var inward = door.transform.Find("Frame").forward;
         Player.SpawnAt(door.transform.position + inward * 1.9f + Vector3.up * 0.08f, Quaternion.LookRotation(inward), false);
