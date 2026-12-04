@@ -114,6 +114,7 @@ public static partial class SceneBuilder
         Haunt(Human(girl, "Eleanor"));
         girl.localScale = Vector3.one * 0.62f;
         girl.gameObject.AddComponent<Shimmer>();
+        Drawing(stage.transform, at + new Vector3(-1.22f, 0.78f, -1.6f), Rot(-24, -30, 0)); // её узнают по рисунку
         var before = Node("Previous", at + new Vector3(0, 0.15f, -0.13f), 180, stage.transform);
         Haunt(Model(before, "Characters/Artur/Artur", yaw: 0));
         before.localScale = new Vector3(1f, 1f, 0.12f);

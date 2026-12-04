@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.pupil", Pupil), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.pupil", Pupil), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold), ("mechanism.shutter", Shutter) };
 
     // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
     static void People()
@@ -101,6 +101,24 @@ public static class PlayerTests
         var calm = Widest();
         Check(looped > 12f && calm < 1f, "петля заметно дёргает руки, после спасения они лежат: " + looped.ToString("0") + " и " + calm.ToString("0.0"));
         UnityEngine.Object.DestroyImmediate(root.gameObject);
+    }
+
+    // Заслонка якоря III: щель в первый кадр окна даже под остановкой, закрывается после него; Элеонора доходит до рычага.
+    static void Shutter()
+    {
+        var works = new GameObject("shutter").AddComponent<AnchorShutter>();
+        works.slab = new GameObject("slab").transform;
+        works.slab.SetParent(works.transform, false);
+        works.holder = new GameObject("holder").transform;
+        works.post = new Vector3(2f, 0, 1f);
+        works.Step(false, false, 0.02f);
+        Check(works.slab.localPosition.y < 0.001f && works.holder.position == Vector3.zero, "до очереди якоря всё на месте");
+        works.Step(true, true, 0f);
+        Check(works.slab.localPosition.y > 0.5f, "щель видна в первый кадр окна: " + works.slab.localPosition.y.ToString("0.00"));
+        for (var i = 0; i < 100; i++) works.Step(true, false, 0.02f);
+        Check(works.slab.localPosition.y < 0.001f && (works.holder.position - works.post).magnitude < 0.05f, "заслонка опустилась, Элеонора у рычага");
+        UnityEngine.Object.DestroyImmediate(works.holder.gameObject);
+        UnityEngine.Object.DestroyImmediate(works.gameObject);
     }
 
     static void Hero()

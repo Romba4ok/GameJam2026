@@ -191,7 +191,7 @@ public static partial class SceneBuilder
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
                 || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>() || t.GetComponent<FlagRaise>() || t.GetComponent<Lively>()
                 || t.name == "Object" || t.GetComponent<AmmoBox>() || t.GetComponent<ChainPull>() || t.GetComponent<global::Moths>() || t.GetComponent<Blown>()
-                || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>() || t.name == "Bell") // деталь, склеенная в общий батч, на экране не шевелится
+                || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>() || t.name == "Bell" || t.GetComponent<AnchorShutter>()) // деталь, склеенная в общий батч, на экране не шевелится
                 return true;
         return false;
     }
@@ -945,20 +945,25 @@ public static partial class SceneBuilder
         var papers = new[] { ("doc_news_dead", "news_dead_read", new Vector3(-3.5f, 0, 5.5f)), ("doc_news_fire", "news_fire_read", new Vector3(3.5f, 0, 7)), ("doc_news_dawn", "news_dawn_read", new Vector3(-3.5f, 0, 8.5f)) };
         foreach (var (item, flag, at) in papers)
         {
-            var paper = Thing(ItemDb.Items[item].name, at, new Vector3(0.42f, 0.05f, 0.52f), Sheet("newspaper", "D8D0BC", 0.38f, 0.48f));
+            var paper = Thing(ItemDb.Items[item].name, at, new Vector3(0.42f, 0.05f, 0.52f), News(flag));
+            Pendant(at);
             Use(paper, Kind.Inspect, ItemDb.Items[item].name, "Прочитать газету", ItemDb.Items[item].description, item, flag);
         }
         var compare = Zone("Сравнить газеты", new Vector3(3.5f, 0, 9.6f), new Vector3(1f, 1.6f, 1f), "E3C27E");
         Use(compare, Kind.Puzzle, "Протоколы запуска", "Сравнить газеты с протоколами", target: "question:newspapers",
             requires: Need("news_dead_read", "news_fire_read", "news_dawn_read"), locked: "Сначала прочитайте все три газеты.");
 
+        Pendant(new Vector3(3.5f, 0, 9.6f));
+
         // Сейф первого запуска: обратный код протокола.
-        var safe = Thing("Сейф первого запуска", new Vector3(3.4f, 0, 15), new Vector3(0.5f, 0.52f, 0.2f), ClockCase, 1.1f);
+        var safe = Thing("Сейф первого запуска", new Vector3(3.4f, 0, 15), new Vector3(0.5f, 0.52f, 0.2f), SafeCase, 1.1f);
+        Pendant(new Vector3(3.4f, 0, 15));
         Use(safe, Kind.Puzzle, "Сейф первого запуска", "Ввести аварийный код", target: "cipher");
         var emily = Thing("Воспоминание Эмили", new Vector3(-3.5f, 0, 13), Vector3.one * 0.36f, Shard("F2E6C8"));
         Use(emily, Kind.Memory, "Последнее воспоминание Эмили", "Коснуться воспоминания", item: "memory_emily", flag: "emily_memory_found",
             requires: Need("first_launch_heard"), locked: "Воспоминание дрожит за стеклом. Сейф первого запуска держит его взаперти.");
         When(emily, "", "emily_memory_found");
+        Drawing(null, new Vector3(-3.23f, 0.915f, 12.76f), Rot(-90, 150, 0));
         var medical = Thing("Медицинская карта", new Vector3(-3.5f, 0, 16), new Vector3(0.38f, 0.07f, 0.48f), Dossier(linen, false));
         Use(medical, Kind.Inspect, "Медицинская карта", "Прочитать карту", "Пациент: Артур Блэквуд. Дат смерти несколько, и все разные. Последняя запись: «Дочь — Эмили, 7 лет. Скарлатина»." );
         var letters = Paper("Письма", new Vector3(3.2f, 0, 17.4f));
@@ -1005,15 +1010,17 @@ public static partial class SceneBuilder
         var gear = Wheel("trial_gear", new Vector3(-6.5f, 3.2f, 26.5f), 2.4f, 1.4f, soot);
         Decor("Метка протокола", new Vector3(-6.5f, 0.5f, 26.2f), new Vector3(0.5f, 0.5f, 0.05f), Mat("ProtocolMark", "E3C27E", 0.3f, 0f, 1.2f));
         Text("ПЕСОЧНЫЕ ЧАСЫ", new Vector3(-6.5f, 0.15f, 26.1f), "E3C27E").transform.localScale = Vector3.one * 0.6f;
+        Symbol(Node("Знак", new Vector3(-6.5f, 0.5f, 26.16f), 180), Vector3.zero, "hourglass", 0.4f, soot, coal);
+        TrialShutter(new Vector3(-3.2f, 0, 29.08f));
         var marks = Zone("Метки шестерён", new Vector3(-5f, 0, 24), new Vector3(1f, 1.6f, 1f), "E3C27E");
         Use(marks, Kind.Puzzle, "Пробный запуск", "Сверить метки шестерни с протоколом",
             "Просвет шестерни встал над знаком «Песочные часы». Левая заслонка с лязгом приоткрывается: за ней что-то тяжёлое, с клеймом часовщика.",
             target: "trial", locked: "Просвет шестерни проскакивает мимо знака протокола. Остановите время (Q), когда просвет окажется внизу, над знаком, и сверьте.");
-        var latch = Thing("Правая защёлка", new Vector3(6.5f, 0, 26), new Vector3(0.5f, 0.52f, 0.2f), ClockCase, 1.1f);
+        var latch = Thing("Правая защёлка", new Vector3(6.5f, 0, 26), new Vector3(0.5f, 0.52f, 0.2f), LeverCase(true), 1.1f);
         Use(latch, Kind.Inspect, "Правая защёлка", "Осмотреть правую защёлку",
             "На защёлке правого рычага — тот же завиток, что в свежих чернилах подменённого приказа. Его поставил Первый Артур. Правый рычаг не тормозит машину: он запускает сброс.",
             flag: "right_lever_identified");
-        var brake = Thing("Настоящий тормоз", new Vector3(-3.2f, 0, 29.6f), new Vector3(0.4f, 0.9f, 0.3f), Support, 0.5f);
+        var brake = Thing("Настоящий тормоз", new Vector3(-3.2f, 0, 29.6f), new Vector3(0.4f, 0.9f, 0.3f), LeverCase(false), 0.5f);
         Use(brake, Kind.Inspect, "Настоящий тормоз", "Осмотреть рычаг за левой заслонкой",
             "За левой заслонкой — тяжёлый рычаг с клеймом часовщика. Настоящий тормоз.\n\nИз тени машины выходит человек в вашем пальто.",
             flag: "true_brake_found", requires: Need("trial_gear_stopped"), locked: "Левая заслонка закрыта. Сначала пробный запуск: сверьте метки шестерни.");
@@ -1030,7 +1037,9 @@ public static partial class SceneBuilder
         Box("BossPlatform", new Vector3(8.8f, 0.8f, 11), new Vector3(4, 1.6f, 4), stone);
         Group("BossAnchor2", new Vector3(9.4f, 1.6f, 12));
         Group("BossAnchor3", new Vector3(3.2f, 0, 26.5f));
-        Decor("Заслонка", new Vector3(3.2f, 1.6f, 25.4f), new Vector3(2.2f, 3.2f, 0.15f), iron);
+        ThirdShutter(new Vector3(3.2f, 0, 25.4f), eleanor);
+        Cover(new Vector3(-4.9f, 0, 18.5f), 14);
+        Cover(new Vector3(4.9f, 0, 17.8f), -12);
         var ramp = Box("Пандус площадки", new Vector3(8.8f, 0.78f, 7.4f), new Vector3(2.4f, 0.2f, 3.6f), stone);
         ramp.transform.rotation = Quaternion.Euler(-25, 0, 0);
         var rubble = Group("Обломки пандуса");
