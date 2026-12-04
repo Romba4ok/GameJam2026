@@ -121,9 +121,30 @@ public class Main : MonoBehaviour
         dirty = false;
     }
 
-    public void Travel(string location, Vector3? at = null)
+    // Насколько затемнён экран при проходе через дверь.
+    public float Curtain { get; private set; }
+
+    public void Travel(string location, Vector3? at = null, DoorSwing door = null)
     {
-        if (!Busy) StartCoroutine(Enter(location, false, at == null ? (Action)null : () => Player.SpawnAt(at.Value, SpawnPoint.rotation, false)));
+        if (Busy) return;
+        var enter = Enter(location, false, at == null ? (Action)null : () => Player.SpawnAt(at.Value, SpawnPoint.rotation, false));
+        StartCoroutine(door ? Through(door, enter) : enter);
+    }
+
+    IEnumerator Through(DoorSwing door, IEnumerator enter)
+    {
+        Busy = true;
+        Sounds.Play(Sfx.Creak);
+        for (var t = 0f; t < DoorSwing.Length; t += Time.deltaTime)
+        {
+            door.Pose(t / DoorSwing.Length);
+            Curtain = Mathf.InverseLerp(0.4f, 1f, t / DoorSwing.Length);
+            yield return null;
+        }
+        Curtain = 1;
+        yield return enter;
+        for (; Curtain > 0; Curtain -= Time.unscaledDeltaTime * 2.5f) yield return null;
+        Curtain = 0;
     }
 
     IEnumerator Enter(string location, bool restore, Action then)

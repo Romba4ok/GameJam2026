@@ -15,6 +15,14 @@ public static partial class SceneBuilder
 
     static string Plainly(Transform t) => Regex.Replace(t.name, @"(__away)?(\.\d+)?$", "");
 
+    static void Swing(Transform part, Vector3 axis, float angle, float speed)
+    {
+        var sway = part.gameObject.AddComponent<Sway>();
+        sway.axis = axis;
+        sway.angle = angle;
+        sway.speed = speed;
+    }
+
     // Модель локации целиком: масштаб 1 = 1 м, вход со стороны Z=0, смотрит в +Z. Коллайдеры по сеткам,
     // огни на пустышках Light_*, стрелки и шестерни крутятся вокруг своей оси Z.
     static Transform Environment(string name, Vector3 at = default, params string[] without)
@@ -26,7 +34,7 @@ public static partial class SceneBuilder
         foreach (var t in root.GetComponentsInChildren<Transform>(false))
         {
             var n = Plainly(t);
-            if (n.StartsWith("Light_Warm")) Point(t, Vector3.zero, "FFC27A", 7f, 1.5f);
+            if (n.StartsWith("Light_Warm")) Point(t, Vector3.zero, "FFC27A", 7f, 1.5f).gameObject.AddComponent<Flicker>().amount = 0.07f;
             else if (n.StartsWith("Light_Magic")) Point(t, Vector3.zero, "7FD0F0", 9f, 2f).gameObject.AddComponent<Flicker>().speed = 1.5f;
             else if (n.StartsWith("Light_Cold")) Point(t, Vector3.zero, "B9A0E8", 6f, 1.3f);
             if (n.EndsWith("MinuteHand") || n == "Hand_Minute") t.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, -6);
@@ -34,6 +42,23 @@ public static partial class SceneBuilder
             else if (n.EndsWith("_Wheel")) t.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, t.position.x > 0 ? 14 : -18);
             else if (n.StartsWith("TimeRing")) t.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, n.EndsWith("2") ? -3 : 4);
             else if (n == "Pendulum") { var sway = t.gameObject.AddComponent<Sway>(); sway.angle = 9f; sway.speed = 3f; }
+        }
+        foreach (Transform part in root)
+        {
+            if (!part.gameObject.activeSelf) continue;
+            var side = part.position.x > 0 ? 1 : -1;
+            switch (Plainly(part))
+            {
+                case "Curtain": Swing(part, Vector3.forward, 1.6f, 0.9f); break;
+                case "Banner": case "PillarBanner": Swing(part, Vector3.forward, 1.1f, 0.8f); break;
+                case "Lantern": Swing(part, Vector3.forward, 2.2f, 0.9f); break;
+                case "VioletLamp": Swing(part, Vector3.forward, 3f, 1.1f); break;
+                case "HangingGear": Swing(part, Vector3.right, 1.6f, 0.5f); break;
+                case "PocketWatch_Hanging": Swing(part, Vector3.forward, 9f, 2.2f); break;
+                case "Gear_Large": part.gameObject.AddComponent<Spinner>().speed = new Vector3(side * 7, 0, 0); break;
+                case "Gear_Medium": part.gameObject.AddComponent<Spinner>().speed = new Vector3(side * -12, 0, 0); break;
+                case "Gear_Small": part.gameObject.AddComponent<Spinner>().speed = new Vector3(side * 20, 0, 0); break;
+            }
         }
         foreach (var filter in root.GetComponentsInChildren<MeshFilter>(false))
         {

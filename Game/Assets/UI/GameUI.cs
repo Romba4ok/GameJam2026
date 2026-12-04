@@ -48,6 +48,7 @@ public partial class GameUI : MonoBehaviour
     public void Show(string heading, string body, params (string, Action)[] options)
     {
         modalAt = Time.unscaledTime;
+        talking = false;
         modalTitle = heading;
         modalBody = body;
         Choices.Clear();
@@ -114,6 +115,7 @@ public partial class GameUI : MonoBehaviour
         if (options.Count == 0)
         {
             Show(node.speaker, node.text);
+            talking = true;
             return;
         }
         Show(node.speaker, node.text, options.Select(o => (o.label, (Action)(() =>
@@ -122,6 +124,48 @@ public partial class GameUI : MonoBehaviour
             if (o.next != "") Dialog(o.next);
             else if (o.action == "rescue_sacrifice" && S.Has("apprentice_saved")) Dialog("apprentice_free");
         }))).ToArray());
+        talking = true;
+    }
+
+    // Разговор: полоса внизу экрана, мир виден. Enter продолжает, цифры выбирают ответ.
+    bool talking;
+
+    void UpdateTalk()
+    {
+        if (Choices.Count == 1 && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Choose(0);
+        else
+            for (var i = 0; i < Choices.Count && i < 9; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
+                {
+                    Choose(i);
+                    break;
+                }
+    }
+
+    void DrawTalk()
+    {
+        var w = Mathf.Min(1000f, width - 40);
+        var text = label.CalcHeight(new GUIContent(modalBody), w - 60);
+        var many = Choices.Count > 1;
+        var h = Mathf.Min(620f, 76 + text + (many ? Choices.Count * 48 : 40));
+        var rect = new Rect(width / 2 - w / 2, 706 - h, w, h);
+        Frame(rect, Navy);
+        GUI.Label(new Rect(rect.x, rect.y + 8, w, 36), modalTitle, title);
+        GUILayout.BeginArea(new Rect(rect.x + 30, rect.y + 56, w - 60, h - 66));
+        scroll = GUILayout.BeginScrollView(scroll);
+        GUILayout.Label(modalBody, label);
+        GUILayout.EndScrollView();
+        if (many)
+        {
+            for (var i = 0; i < Choices.Count; i++)
+                if (Button($"{i + 1}. {Choices[i].label}"))
+                {
+                    Choose(i);
+                    break;
+                }
+        }
+        else if (Button("Enter — " + (Choices[0].label == "Закрыть" ? "закрыть" : Choices[0].label.ToLower()))) Choose(0);
+        GUILayout.EndArea();
     }
 
     public void MemoryChoice(string id)
@@ -235,6 +279,11 @@ public partial class GameUI : MonoBehaviour
             }
             return;
         }
+        if (Panel == "modal" && talking)
+        {
+            UpdateTalk();
+            if (Panel != "modal") return;
+        }
         if (Panel == "pause") UpdatePause();
         else if (Panel == "upgrades") UpdateUpgrades();
         if (Controls.Down("pause"))
@@ -257,6 +306,8 @@ public partial class GameUI : MonoBehaviour
     void LateUpdate()
     {
         if (M.PlayerObject == null) return;
+        // «E» на листе закрывает его здесь, после всех Update: иначе то же нажатие открыло бы лист снова.
+        if (Panel == "doc" && Time.unscaledTime - leafAt > 0.25f && Controls.Down("interact")) CloseDocument();
         if (Panel != "cutscene") EndCutscene(false); // сцену перебило другое окно
         var playing = M.Playing && Panel == "" && !S.Dead && !M.Busy;
         M.Player.SetControlsEnabled(playing);
@@ -314,6 +365,11 @@ public partial class GameUI : MonoBehaviour
 
     void Modal()
     {
+        if (talking)
+        {
+            DrawTalk();
+            return;
+        }
         Window(modalTitle, Navy, 720, 520, () =>
         {
             scroll = GUILayout.BeginScrollView(scroll);

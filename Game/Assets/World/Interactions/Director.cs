@@ -32,7 +32,7 @@ public static class Director
             case Interactable.Kind.Door:
                 state.SetFlag(it.flag);
                 if (main.InArena) main.ToMenu(); // выход с арены не трогает сохранение
-                else main.Travel(it.target);
+                else main.Travel(it.target, door: it.GetComponent<DoorSwing>());
                 break;
             case Interactable.Kind.Echo:
                 if (!state.ViewEcho(it.echoId, it.item, it.flag, out _))

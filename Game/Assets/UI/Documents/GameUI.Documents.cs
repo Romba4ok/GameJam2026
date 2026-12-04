@@ -11,7 +11,6 @@ public partial class GameUI
     static readonly Color BlueInk = Hex("1D3A7A"), StampRed = Hex("8E2A22"), Card = Hex("E9DEC2"), Wood = Hex("2A1B10");
     static readonly Rect LeafRect = new Rect(486, 50, 700, 790), LeafClose = new Rect(712, 863, 247, 52);
     static Font hand;
-    static Texture2D disc;
     readonly Dictionary<int, GUIStyle> hands = new Dictionary<int, GUIStyle>();
 
     Leaf leaf;
@@ -30,7 +29,6 @@ public partial class GameUI
         leafBack = back;
         leafNew = taken;
         leafAt = Time.unscaledTime;
-        pickups.RemoveAll(p => p.id == key); // вещь и так показана во весь экран
         Panel = "doc";
     }
 
@@ -88,29 +86,6 @@ public partial class GameUI
         return size;
     }
 
-    static Texture2D Disc()
-    {
-        if (disc) return disc;
-        disc = new Texture2D(64, 64, TextureFormat.RGBA32, false);
-        for (var x = 0; x < 64; x++)
-            for (var y = 0; y < 64; y++)
-            {
-                var r = new Vector2(x - 31.5f, y - 31.5f).magnitude;
-                var edge = 29f + Mathf.PerlinNoise(x * 0.18f, y * 0.18f) * 4f;
-                var shade = r > 17f && r < 20f ? 0.75f : 1f - r * 0.006f;
-                disc.SetPixel(x, y, new Color(shade, shade, shade, Mathf.Clamp01(edge - r)));
-            }
-        disc.Apply();
-        return disc;
-    }
-
-    void WaxSeal(Vector2 at, float size, float alpha)
-    {
-        Tinted(Disc(), new Rect(at.x - size / 2 + 3, at.y - size / 2 + 5, size, size), new Color(0, 0, 0, 0.3f * alpha));
-        Tinted(Disc(), new Rect(at.x - size / 2, at.y - size / 2, size, size), new Color(0.55f, 0.11f, 0.09f, alpha));
-        Typeset(new Rect(at.x - size, at.y - size / 2, size * 2, size), "АБ", (int)(size * 0.32f), Hex("F0C9A8"), alpha * 0.8f, true);
-    }
-
     static Matrix4x4 Tilt(Vector2 pivot, float degrees) =>
         Matrix4x4.Translate(pivot) * Matrix4x4.Rotate(Quaternion.Euler(0, 0, degrees)) * Matrix4x4.Translate(-pivot);
 
@@ -141,35 +116,15 @@ public partial class GameUI
     // Один лист в прямоугольнике sheet. Используется окном документа и листом в инвентаре.
     void DrawLeaf(Leaf page, Rect sheet, float alpha)
     {
+        if (Papered(page.kind))
+        {
+            DrawPaper(page, sheet, alpha, false);
+            return;
+        }
         var x = sheet.x + 64;
         var w = sheet.width - 128;
         switch (page.kind)
         {
-            case LeafKind.Letter:
-            {
-                SheetBack(sheet, alpha, true);
-                Write(new Rect(x, sheet.y + 46, w, 44), page.sub, 26, Soft, alpha, TextAnchor.UpperRight);
-                var area = new Rect(x, sheet.y + 130, w, sheet.height - 330);
-                Write(area, page.body, Fitting(page.body, area, 38), Print, alpha);
-                Write(new Rect(x, sheet.yMax - 175, w, 60), page.sign, 36, Print, alpha, TextAnchor.UpperRight);
-                WaxSeal(new Vector2(x + 52, sheet.yMax - 100), 96, alpha);
-                break;
-            }
-            case LeafKind.Photo:
-            {
-                var old = GUI.matrix;
-                GUI.matrix = old * Tilt(sheet.center, -2.5f);
-                var card = new Rect(sheet.center.x - 262, sheet.y + 4, 524, sheet.height - 8);
-                Fill(new Rect(card.x + 10, card.y + 14, card.width, card.height), new Color(0, 0, 0, 0.4f * alpha));
-                Fill(card, new Color(Card.r, Card.g, Card.b, alpha));
-                var picture = new Rect(card.x + 30, card.y + 30, card.width - 60, (card.width - 60) * 1.1f);
-                Picture(BoardArt("portrait_emily"), picture, alpha);
-                Border(picture, Soft, alpha);
-                var area = new Rect(card.x + 30, picture.yMax + 18, card.width - 60, card.yMax - picture.yMax - 30);
-                Write(area, page.body, Fitting(page.body, area, 28), Print, alpha, TextAnchor.UpperCenter);
-                GUI.matrix = old;
-                break;
-            }
             case LeafKind.Form:
             {
                 SheetBack(sheet, alpha, false);
@@ -195,23 +150,6 @@ public partial class GameUI
                 Fill(new Rect(x + 140, sheet.yMax - 94, 270, 2), new Color(Print.r, Print.g, Print.b, 0.7f * alpha));
                 Write(new Rect(x + 150, sheet.yMax - 156, 300, 62), page.sign, OneLine(page.sign, 200, 32), BlueInk, alpha, TextAnchor.LowerLeft);
                 if (page.stamp != "") Stamped(new Vector2(sheet.xMax - 135, sheet.yMax - 178), page.stamp, alpha);
-                break;
-            }
-            case LeafKind.News:
-            {
-                SheetBack(sheet, alpha, true);
-                Fill(new Rect(x, sheet.y + 50, w, 3), new Color(Print.r, Print.g, Print.b, alpha));
-                Typeset(new Rect(x, sheet.y + 60, w, 64), page.head.ToUpper(), 46, Print, alpha, true);
-                Typeset(new Rect(x, sheet.y + 128, w, 30), page.sub, 23, Soft, alpha);
-                Fill(new Rect(x, sheet.y + 166, w, 3), new Color(Print.r, Print.g, Print.b, alpha));
-                Typeset(new Rect(x, sheet.y + 190, w, 170), page.fresh.ToUpper(), 40, Print, alpha, true, TextAnchor.MiddleCenter, true);
-                Fill(new Rect(x + w * 0.3f, sheet.y + 372, w * 0.4f, 1.5f), new Color(Print.r, Print.g, Print.b, alpha));
-                Typeset(new Rect(x, sheet.y + 394, w, 260), page.body, 29, Print, alpha, false, TextAnchor.UpperCenter, true);
-                for (var i = 0; i < 12; i++)
-                {
-                    var column = i / 6;
-                    Fill(new Rect(x + column * (w / 2 + 8), sheet.yMax - 150 + i % 6 * 17, w / 2 - 8 - i % 5 * 11, 5), new Color(Print.r, Print.g, Print.b, 0.22f * alpha));
-                }
                 break;
             }
             case LeafKind.Thing:
@@ -253,6 +191,11 @@ public partial class GameUI
     {
         var alpha = Mathf.Clamp01((Time.unscaledTime - leafAt) / 0.2f);
         Fill(new Rect(0, 0, width, 720), new Color(0.02f, 0.02f, 0.03f, 0.82f * alpha));
+        if (Papered(leaf.kind))
+        {
+            DrawPaperWindow(alpha);
+            return;
+        }
         var old = GUI.matrix;
         GUI.matrix = Fit(InventoryLayout.Frame(Screen.width, Screen.height));
         var sheet = LeafRect;

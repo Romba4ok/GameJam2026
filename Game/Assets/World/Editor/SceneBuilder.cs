@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Unity.AI.Navigation;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -183,7 +184,7 @@ public static partial class SceneBuilder
     {
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
-                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>())
+                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>())
                 return true;
         return false;
     }
@@ -220,6 +221,11 @@ public static partial class SceneBuilder
         Link(ref balance.forgottenModel, "Characters/Enemies/Forgotten.fbx");
         Link(ref balance.timeEaterModel, "Characters/Enemies/TimeEater.fbx");
         Link(ref balance.anchorModel, "Props/TimeAnchor.fbx");
+        balance.clockworkWalk = Clip("Characters/Enemies/Clockwork@Walk.fbx");
+        balance.clockworkAttack = Clip("Characters/Enemies/Clockwork@Attack.fbx");
+        balance.eaterIdle = Clip("Characters/Enemies/Animations/TimeEater_Idle.anim");
+        balance.eaterWalk = Clip("Characters/Enemies/Animations/TimeEater_Walk.anim");
+        balance.eaterAttack = Clip("Characters/Enemies/Animations/TimeEater_Attack.anim");
         EditorUtility.SetDirty(balance);
         AssetDatabase.SaveAssets();
         var path = $"{GameplayResources}/FxGhost.mat";
@@ -228,6 +234,13 @@ public static partial class SceneBuilder
             Transparent("Ghost", "Universal Render Pipeline/Unlit", new Color(0.45f, 0.78f, 0.95f, 0.34f));
             AssetDatabase.CopyAsset($"{Materials}/Ghost.mat", path);
         }
+    }
+
+    static AnimationClip Clip(string path)
+    {
+        var clip = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/" + path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+        if (!clip) Debug.LogError("Нет анимации Assets/Art/" + path);
+        return clip;
     }
 
     // Назначенную вручную модель не перезаписываем.
@@ -242,7 +255,11 @@ public static partial class SceneBuilder
     static void Office()
     {
         Sky("131A24", "5A4F52", 0.012f, 0.25f);
-        Environment("Office", default, "PocketWatch", "RevolverCase");
+        Environment("Office", default, "PocketWatch", "RevolverCase", "Rain");
+        // Гроза за окном: живой дождь вместо неподвижных струй модели и редкие молнии.
+        Rain(new Vector3(3.7f, 6f, 9.9f), new Vector3(5f, 0.5f, 2.6f), 380);
+        Storm(new Vector3(3.7f, 3.2f, 9.4f));
+        Motes(new Vector3(0, 2f, 4.5f), new Vector3(7, 2.5f, 6), 40);
         Box("Ceiling", new Vector3(0, 4.85f, 4), new Vector3(11, 0.3f, 9), plasterDark);
         Spawn(new Vector3(-2.2f, 0.05f, 1.2f));
         // Свет: настольная лампа, общий тёплый под потолком, холодная луна из окна.
@@ -349,7 +366,7 @@ public static partial class SceneBuilder
         When(palm, "second_knock_answered", "corridor_echo_seen");
         Ghost("Элеонора прошлой ночи", new Vector3(3.4f, 0, 5.2f), -90, true, "seen_palm");
 
-        var door = Door("Дверь на улицу", new Vector3(5, 0, 4), true);
+        var door = Door("Дверь на улицу", new Vector3(5, 0, 4), "exit", true);
         Use(door, Kind.Door, "Дверь на улицу", "Выйти на улицу", target: "London", requires: Need("corridor_echo_seen", "watch_taken", "revolver_taken"),
             locked: "Ещё рано. Письмо, стук в дверь, часы и револьвер: сначала разберитесь, что происходит в кабинете.");
     }
@@ -374,7 +391,7 @@ public static partial class SceneBuilder
             rain.range = 18;
         }
 
-        var back = Door("Дверь кабинета", new Vector3(6.45f, 0.15f, -2), true);
+        var back = Door("Дверь кабинета", new Vector3(6.45f, 0.15f, -2), "office", true);
         Use(back, Kind.Door, "Кабинет", "Вернуться в кабинет", target: "Office");
 
         // ---------- Глава I: убийство, которого ещё не было ----------
@@ -428,15 +445,25 @@ public static partial class SceneBuilder
         Use(messenger, Kind.Talk, "Человек в бордовом пальто", "Окликнуть", target: "messenger");
         When(messenger, "workshop_key_found", "messenger_met");
 
-        var workshop = Door("Дверь мастерской", new Vector3(-6.68f, 0.15f, 31), true);
+        var workshop = Door("Дверь мастерской", new Vector3(-6.68f, 0.15f, 31), "workshop", true);
         Use(workshop, Kind.Door, "Мастерская часовщика", "Открыть дверь мастерской", target: "Clockmaker", requires: Need("workshop_key_found"),
             locked: "Заперто. Ключа у вас нет. Хейл видел вас у северных ворот — пройдите его маршрутом.");
-        var asylum = Door("Дверь лечебницы", new Vector3(6.45f, 0.15f, 5), true);
+        var asylum = Door("Дверь лечебницы", new Vector3(6.45f, 0.15f, 5), "asylum", true);
         Use(asylum, Kind.Door, "Заброшенная лечебница", "Войти в лечебницу", target: "Asylum", requires: Need("doppel_plate_echo_seen"),
             locked: "В связке есть ключ от камеры 13 этой лечебницы. Но сначала — мастерская.");
     }
 
-    static void Rain(Vector3 at, Vector3 area)
+    static void Storm(Vector3 at)
+    {
+        var flash = Group("Lightning", at).AddComponent<Light>();
+        flash.type = LightType.Point;
+        flash.color = new Color(0.75f, 0.84f, 1f);
+        flash.range = 11f;
+        flash.intensity = 0f;
+        flash.gameObject.AddComponent<Lightning>();
+    }
+
+    static void Rain(Vector3 at, Vector3 area, float rate = 1000)
     {
         var go = Group("Rain", at);
         var rain = go.AddComponent<ParticleSystem>();
@@ -448,7 +475,7 @@ public static partial class SceneBuilder
         main.prewarm = true;
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         var emission = rain.emission;
-        emission.rateOverTime = 1000;
+        emission.rateOverTime = rate;
         var shape = rain.shape;
         shape.shapeType = ParticleSystemShapeType.Box;
         shape.scale = area;
@@ -468,6 +495,7 @@ public static partial class SceneBuilder
         Hall(0, 52, 6, boards, brick, 4.5f);
         var workshopHall = Environment("Workshop", new Vector3(0, 0, 52.8f), "Rain"); // передняя стена модели толщиной 0,8 за стеной зала
         Hole(workshopHall, "Walls", new Bounds(new Vector3(0, 1.75f, 52.4f), new Vector3(3.2f, 3.5f, 1.4f)));
+        Rain(new Vector3(0, 13f, 82f), new Vector3(15f, 0.5f, 8f), 600); // за большим окном
         foreach (var (x, y, z) in new[] { (-4f, 4f, 56f), (4f, 4f, 62f), (-3f, 5f, 69f) }) Glow(new Vector3(x, y, z), "FFB45E", 13, 2.1f, z == 62);
         Glow(new Vector3(0, 6, 73), "9FC0F0", 16, 2.6f);
         Cross(0, 6, brick, 4.5f);
@@ -507,7 +535,7 @@ public static partial class SceneBuilder
             works.volume = 0.3f;
             works.range = 13;
         }
-        var exit = Door("Выход", new Vector3(0, 0, 0.2f));
+        var exit = Door("Выход", new Vector3(0, 0, 0.2f), "exit");
         Use(exit, Kind.Door, "Улица", "Выйти на улицу", target: "London");
 
         // Комната 1: вход охраняет четырёхглазый Пожиратель. id прежний: по нему сюжет открывает перемотку.
@@ -598,7 +626,7 @@ public static partial class SceneBuilder
         Use(helper, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_workshop");
         When(helper, "doppel_plate_echo_seen");
         Anomaly(new Vector3(-3.4f, 2.9f, 61.5f), 1.1f, "5CAFCF", true);
-        var home = Door("Выход на улицу", new Vector3(0, 0, 75.7f));
+        var home = Door("Выход на улицу", new Vector3(0, 0, 75.7f), "exit");
         Use(home, Kind.Door, "К лечебнице", "Выйти на улицу", target: "London", requires: Need("doppel_plate_echo_seen"),
             locked: "Здесь ещё есть что узнать: протокол привода и то, что с ним случилось.");
     }
@@ -633,7 +661,7 @@ public static partial class SceneBuilder
         draft.volume = 0.5f;
         draft.range = 20;
 
-        var exit = Door("Выход", new Vector3(0, 0, 0.2f));
+        var exit = Door("Выход", new Vector3(0, 0, 0.2f), "exit");
         Use(exit, Kind.Door, "Улица", "Выйти на улицу", target: "London");
         Anchor(new Vector3(-4.5f, 0, 5));
 
@@ -649,7 +677,7 @@ public static partial class SceneBuilder
         var bells = Zone("Звонки", new Vector3(0, 0, 7.6f), new Vector3(1.4f, 1.6f, 0.8f), "E3C27E");
         Use(bells, Kind.Puzzle, "Маятник и звонки", "Прислушаться к звонкам",
             "Звонков было три. Но на втором и третьем маятник качнулся одинаково: один из звуков — эхо. Наблюдение записано в журнал (J).", target: "bells");
-        var north = Door("Северное крыло", new Vector3(-6.75f, 0, 9.5f), true);
+        var north = Door("Северное крыло", new Vector3(-6.75f, 0, 9.5f), "wing", true);
         Use(north, Kind.Puzzle, "Северное крыло", "Войти в северное крыло", target: "wing:north");
         Cross(11.6f, 7, plaster);
         Gate(11.6f, "asylum_bell_puzzle_solved", "Южное крыло");
@@ -706,10 +734,11 @@ public static partial class SceneBuilder
         Use(hold, Kind.Mechanism, "Дверь камеры", "Подпереть дверь", "Вы подпираете дверь стулом. Петля больше не захлопнет её.", flag: "cell_door_held",
             requires: Need("apprentice_met"), locked: "Дверь ходит вместе с петлёй. Остановите время (Q), когда она откроется, и подоприте.", target: "lock:cell_door");
 
-        var apprentice = Witness("Ученик часовщика", new Vector3(-4f, 0, 36), 90, false);
+        var apprentice = BedWitness("Ученик часовщика", new Vector3(-5f, 0, 37.9f), 90);
         Use(apprentice, Kind.Talk, "Ученик часовщика", "Поговорить с учеником", target: "apprentice");
-        When(Anomaly(new Vector3(-4f, 1.3f, 36), 0.8f, "5CAFCF"), "", "apprentice_saved");
-        Bed(new Vector3(-5f, 0, 38.2f), 90);
+        When(Anomaly(new Vector3(-5f, 1.7f, 37.9f), 0.8f, "5CAFCF"), "", "apprentice_saved");
+        CellDetails();
+        WardDetails();
         var mattress = EchoMark("Эхо у матраса", new Vector3(-3.4f, 0, 38.4f));
         Use(mattress, Kind.Echo, "Эхо у матраса", "Увидеть эхо",
             "Ученик прячет листок под матрас — рука закрывает рисунок. Шаги. Звон упавшего подноса. Листок летит в печь.",
@@ -750,7 +779,7 @@ public static partial class SceneBuilder
         var eleanor = Eleanor("Элеонора", new Vector3(2.6f, 0, 38.6f), -150);
         Use(eleanor, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_asylum");
         When(eleanor, "archive_key_found");
-        var archive = Door("Дверь архива", new Vector3(0, 0, 39.8f));
+        var archive = Door("Дверь архива", new Vector3(0, 0, 39.8f), "archive");
         Use(archive, Kind.Door, "Архив разрушенных линий", "Войти в архив", target: "Archive", requires: Need("archive_key_found"),
             locked: "Заперто. Ключ от архива у ученика часовщика… или там, куда он его бросил.");
     }
@@ -778,7 +807,7 @@ public static partial class SceneBuilder
         var clock = Group("Ticking", new Vector3(0, 3, 12)).AddComponent<Emitter>();
         clock.volume = 0.3f;
         clock.range = 14;
-        var exit = Door("Назад", new Vector3(0, 0, 0.2f));
+        var exit = Door("Назад", new Vector3(0, 0, 0.2f), "asylum");
         Use(exit, Kind.Door, "Лечебница", "Вернуться в лечебницу", target: "Asylum");
         Anchor(new Vector3(3.8f, 0, 3));
 
@@ -805,7 +834,7 @@ public static partial class SceneBuilder
         var letters = Paper("Письма", new Vector3(3.2f, 0, 17.4f));
         Use(letters, Kind.Inspect, "Письма самому себе", "Прочитать письма", "Десятки писем одним почерком, все начинаются одинаково: «Впусти Элеонору…». Перед каждым сбросом вы оставляли себе одно и то же. Пока однажды не дописали что-то новое.");
 
-        var cathedral = Door("Спуск", new Vector3(0, 0, 19.8f));
+        var cathedral = Door("Спуск", new Vector3(0, 0, 19.8f), "cathedral");
         Use(cathedral, Kind.Door, "Подземный собор", "Спуститься в собор", target: "Cathedral", requires: Need("first_launch_heard", "emily_memory_resolved"),
             locked: "Сначала запись первого запуска (сейф) и решение о последнем воспоминании Эмили.");
     }
@@ -835,7 +864,7 @@ public static partial class SceneBuilder
         wind.volume = 0.35f;
         wind.range = 30;
         foreach (var (x, z) in new[] { (-9, 5), (-9, 31), (9, 31) }) Anchor(new Vector3(x, 0, z));
-        var exit = Door("Назад", new Vector3(0, 0, 0.2f));
+        var exit = Door("Назад", new Vector3(0, 0, 0.2f), "archive");
         Use(exit, Kind.Door, "Архив", "Вернуться в архив", target: "Archive");
 
         // ---------- Финал: пробный запуск ----------
@@ -897,7 +926,7 @@ public static partial class SceneBuilder
         Group("ArenaBoot").AddComponent<ArenaBoot>().arena = name;
         Spawn(new Vector3(0, 0.05f, 4.5f)); // подальше от стены, иначе камера упирается в спину
         fill();
-        var exit = Door("Выход", new Vector3(0, 0, 0.2f));
+        var exit = Door("Выход", new Vector3(0, 0, 0.2f), "exit");
         Use(exit, Kind.Door, "Выход с арены", "Выйти в меню", target: "Office");
         Navigation(name);
         Optimise();

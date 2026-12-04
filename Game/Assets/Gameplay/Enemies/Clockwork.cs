@@ -6,7 +6,8 @@ public class Clockwork : Enemy
     public const float Closed = 3.2f, Open = 1.8f;
     float cycle;
     GameObject shutter;
-    Transform gear;
+    Transform model, gear;
+    float spin;
     Light glow;
 
     public bool CoreOpen => cycle % (Closed + Open) >= Closed;
@@ -30,7 +31,7 @@ public class Clockwork : Enemy
 
     protected override void Build()
     {
-        var model = Model(GameplayConfig.Current.clockworkModel);
+        model = Model(GameplayConfig.Current.clockworkModel);
         gear = Fx.Find(model, "Gear");
         shutter = Fx.Find(model, "Shutter").gameObject;
         glow = new GameObject("Core light").AddComponent<Light>();
@@ -51,6 +52,15 @@ public class Clockwork : Enemy
     {
         cycle += own;
         Reveal();
-        gear.localRotation *= Quaternion.Euler(0, 0, own * 90f);
     }
+
+    // Ходьба и замах — из клипов художника, шестерня на спине крутится поверх них.
+    protected override void Pose(float own, float moved)
+    {
+        var c = GameplayConfig.Current;
+        Act(model, null, c.clockworkWalk, c.clockworkAttack, 20f / 24f, 1.33f, own, moved);
+        gear.localRotation *= Quaternion.Euler(0, 0, spin += own * 90f);
+    }
+
+    protected override void Show() { } // наклон в замахе уже есть в клипе
 }

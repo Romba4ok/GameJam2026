@@ -154,7 +154,7 @@ public class PlayerModel : MonoBehaviour
             if (rounds[i]) rounds[i].SetActive(i < gun.Ammo);
 
         walk += dt * speed * 2.1f;
-        var stride = Mathf.Min(1f, speed / 4.8f);
+        var stride = Mathf.Min(1f, Mathf.Abs(speed) / 4.8f);
         var swing = Mathf.Sin(walk) * stride * 32f;
         // Колено сгибается у той ноги, что идёт вперёд.
         Leg(legLeft, swing, Mathf.Max(0, -Mathf.Cos(walk)) * stride * 50f);
@@ -164,7 +164,7 @@ public class PlayerModel : MonoBehaviour
         Arm(armRight, Mathf.Lerp(swing * 0.6f, -90f, aim) - Mathf.Max(0, raise - 1f) * 80f, aim);
         Arm(armLeft, -swing * 0.6f, 0);
         body.localRotation = Quaternion.Euler(dead ? -82f : dodging ? 28f : 0f, 0, 0);
-        body.localPosition = new Vector3(0, dead ? 0.15f : dodging ? -0.18f : Mathf.Abs(Mathf.Cos(walk)) * 0.04f * Mathf.Min(1f, speed), 0);
+        body.localPosition = new Vector3(0, dead ? 0.15f : dodging ? -0.18f : Mathf.Abs(Mathf.Cos(walk)) * 0.04f * Mathf.Min(1f, Mathf.Abs(speed)), 0);
         glow = Mathf.MoveTowards(glow, 0, dt * 1.2f);
         watch.intensity = 0.35f + glow * 5f;
         watch.range = 1.8f + glow * 4.5f;

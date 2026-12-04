@@ -254,6 +254,7 @@ public partial class GameUI
             if (dark <= 0) arriving = -1f;
         }
         else if (!menuShown && !M.Playing && Panel == "") dark = 1f;
+        dark = Mathf.Max(dark, M.Curtain); // проход через дверь
         if (dark <= 0) return;
         var old = GUI.matrix;
         GUI.matrix = Matrix4x4.identity;

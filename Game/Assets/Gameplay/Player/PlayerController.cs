@@ -133,9 +133,10 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         fall = body.isGrounded ? -2f : fall - 20f * dt;
         velocity = flat + Vector3.up * fall;
         body.Move(velocity * dt);
-        speedNow = new Vector3(flat.x, 0, flat.z).magnitude;
-        var face = aiming ? Quaternion.Euler(0, View.Yaw, 0) : wish.sqrMagnitude > 0.01f ? Quaternion.LookRotation(wish) : transform.rotation;
-        transform.rotation = Quaternion.Slerp(transform.rotation, face, 14f * dt);
+        // Герой всегда повёрнут туда, куда смотрит прицел; назад пятится, шаг при этом идёт задом наперёд.
+        transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, View.Yaw, 0), 14f * dt);
+        var pace = new Vector3(flat.x, 0, flat.z);
+        speedNow = Vector3.Dot(pace.normalized, transform.forward) < -0.3f ? -pace.magnitude : pace.magnitude;
     }
 
     public bool Dodge(Vector3 wish)

@@ -101,7 +101,8 @@ public static partial class SceneBuilder
 
     // ---------- двери и преграды ----------
 
-    static GameObject Door(string name, Vector3 floor, bool sideways = false)
+    // sign — табличка на левой створке (tools/visuals/gen_signs.py).
+    static GameObject Door(string name, Vector3 floor, string sign, bool sideways = false)
     {
         var inward = sideways ? new Vector3(-Mathf.Sign(floor.x), 0, 0) : new Vector3(0, 0, floor.z > 1 ? -1 : 1);
         var root = Group(name, floor);
@@ -109,8 +110,19 @@ public static partial class SceneBuilder
         var panel = Node("Panel", floor, 0, n);
         panel.localRotation = Quaternion.identity;
         Solid(panel, new Vector3(0, 1.75f, 0), new Vector3(3f, 3.5f, 0.3f));
-        var lantern = Fx.Find(Furniture(n, "GrandDoor"), "Light_Warm");
+        var model = Furniture(n, "GrandDoor");
+        var lantern = Fx.Find(model, "Light_Warm");
         Point(lantern, Vector3.zero, "FFC27A", 6.5f, 1.5f).gameObject.AddComponent<Flicker>().amount = 0.07f;
+        var swing = root.AddComponent<DoorSwing>();
+        swing.left = Fx.Find(model, "GrandDoor_L");
+        swing.right = Fx.Find(model, "GrandDoor_R");
+        // Темнота проёма: спрятана внутри закрытых створок.
+        var dark = Node("Doorway", floor, 0, n);
+        dark.localRotation = Quaternion.identity;
+        Quad(dark, new Vector3(0, 1.74f, 0.02f), 2.96f, 3.46f, Mat("DoorDark", "050405", 0f), Rot(0, 180, 0));
+        // Табличка едет вместе со створкой.
+        var plate = Overlay("Sign_" + sign, "sign_" + sign, Color.white, true);
+        Quad(swing.left, new Vector3(0.75f, 2.3f, 0.18f), 1.28f, 0.325f, plate, Rot(0, 180, 0), "Sign");
         return root;
     }
 
@@ -189,7 +201,16 @@ public static partial class SceneBuilder
     }
 
     // Модель из Art/Characters/People: лицом в +Z, ноги на полу.
-    static Transform Human(Transform body, string name) => Model(body, "Characters/People/" + name, yaw: 0);
+    static Transform Human(Transform body, string name)
+    {
+        var model = Model(body, "Characters/People/" + name, yaw: 0);
+        foreach (var arm in new[] { "Arm_L", "Arm_R" })
+        {
+            var part = Fx.Find(model, arm);
+            if (part) Swing(part, Vector3.right, 2.2f, arm == "Arm_L" ? 1.15f : 0.95f);
+        }
+        return model;
+    }
 
     static GameObject Constable(string name, Vector3 at) => Person(name, at, -100, body =>
     {

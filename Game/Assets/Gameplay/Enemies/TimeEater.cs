@@ -16,7 +16,17 @@ public class TimeEater : Enemy
         color = Fx.Future;
     }
 
-    protected override void Build() => Model(GameplayConfig.Current.timeEaterModel);
+    Transform model;
+
+    protected override void Build() => model = Model(GameplayConfig.Current.timeEaterModel);
+
+    protected override void Pose(float own, float moved)
+    {
+        var c = GameplayConfig.Current;
+        Act(model, c.eaterIdle, c.eaterWalk, c.eaterAttack, 0.58f, 1.3f, own, moved);
+    }
+
+    protected override void Show() { } // наклон в замахе уже есть в клипе
 
     protected override void Strike(PlayerController player)
     {

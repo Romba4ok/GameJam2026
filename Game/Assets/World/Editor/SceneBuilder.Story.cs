@@ -85,6 +85,9 @@ public static partial class SceneBuilder
     static void Walks(GameObject person, Vector3 to, float speed)
     {
         person.transform.Find("Body").localRotation = Quaternion.identity;
+        // Идущему руки ведёт Patrol вместе с ногами.
+        foreach (var sway in person.GetComponentsInChildren<Sway>())
+            if (sway.name.StartsWith("Arm_")) UnityEngine.Object.DestroyImmediate(sway);
         var walk = person.AddComponent<Patrol>();
         walk.from = person.transform.position;
         walk.to = to;

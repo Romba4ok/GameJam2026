@@ -63,9 +63,30 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         // Остановленный враг не двигается и не атакует, а после продолжает с того же места.
         if (own <= 0) return;
         Advance(own);
-        if (player == null || !player.InPlay) return;
-        stateTime += own;
-        Think(own, player);
+        var from = transform.position;
+        if (player != null && player.InPlay)
+        {
+            stateTime += own;
+            Think(own, player);
+        }
+        if (!IsDead) Pose(own, Flat(transform.position - from).magnitude);
+    }
+
+    // Поза после хода: moved — сколько пройдено. Идёт по времени врага, поэтому остановка времени её держит.
+    protected virtual void Pose(float own, float moved) { }
+
+    float walkTime, idleTime;
+
+    // Клипы художника. hit — миг удара в клипе атаки, step — сколько метров проходится за цикл ходьбы.
+    // Без клипа покоя стоящий враг берёт первый кадр атаки.
+    protected void Act(Transform model, AnimationClip idle, AnimationClip walk, AnimationClip attack, float hit, float step, float own, float moved)
+    {
+        var body = model.gameObject;
+        if (Current == State.Attack) attack.SampleAnimation(body, Mathf.Clamp01(stateTime / Windup) * hit);
+        else if (Current == State.Recover && stateTime < attack.length - hit) attack.SampleAnimation(body, hit + stateTime);
+        else if (moved > 0.0001f) walk.SampleAnimation(body, (walkTime += moved / step * walk.length) % walk.length);
+        else if (idle) idle.SampleAnimation(body, (idleTime += own) % idle.length);
+        else attack.SampleAnimation(body, 0);
     }
 
     // Внутренние циклы врага: идут по его собственному времени.

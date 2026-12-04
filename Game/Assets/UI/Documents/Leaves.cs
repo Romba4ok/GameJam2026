@@ -1,4 +1,4 @@
-public enum LeafKind { Letter, Photo, Form, News, Page, Thing }
+public enum LeafKind { Letter, Photo, Form, News, Page, Thing, Note, Order, Medical, Case, Lab, Dossier }
 
 // Что нарисовано на листе. note — слова рассказчика под листом, fresh — приписка другими чернилами.
 public class Leaf
@@ -23,41 +23,51 @@ public static class Leaves
         switch (key)
         {
             case "doc_letter":
-                return new Leaf { kind = LeafKind.Letter, sub = "Полночь", body = "Впусти Элеонору, когда она постучит.\n\nКогда услышишь её снова, спроси через дверь, который час.",
+                return new Leaf { kind = LeafKind.Letter, head = "Письмо", sub = "Полночь", body = "Впусти Элеонору, когда она постучит.\n\nКогда услышишь её снова, спроси через дверь, который час.",
                     sign = "Артур Блэквуд", note = "Почерк ваш. Чернила ещё не высохли." };
             case "note_inherited":
-                return new Leaf { kind = LeafKind.Letter, sub = "Прошлая ночь", body = written, sign = "А. Б.",
+                return new Leaf { kind = LeafKind.Note, head = "Записка из прошлой ночи", body = written, sign = "А. Б.",
                     note = seen != "" ? seen : "Ваш почерк. Вы оставили её себе перед тринадцатым ударом." };
             case "Письма самому себе":
-                return new Leaf { kind = LeafKind.Letter, sub = "Без даты", body = "Впусти Элеонору…\n\nВпусти Элеонору, когда она постучит…\n\nВпусти Элеонору. И спроси, который час.",
+                return new Leaf { kind = LeafKind.Letter, head = "Письма самому себе", sub = "Без даты", body = "Впусти Элеонору…\n\nВпусти Элеонору, когда она постучит…\n\nВпусти Элеонору. И спроси, который час.",
                     sign = "Артур", note = text };
             case "Фотография":
-                return new Leaf { kind = LeafKind.Photo, body = PhotoCaption };
+                return new Leaf { kind = LeafKind.Photo, head = "Фотография", body = PhotoCaption };
             case "doc_order_arthur":
-                return new Leaf { kind = LeafKind.Form, head = "Мастерская часовщика", sub = "Заказ на механизм № 13",
-                    rows = new[] { Row("Заказчик", "А. Блэквуд"), Row("Изделие", "особая машина"), Row("Срок", "до тринадцатого удара"), Row("Оплата", "внесена вперёд") },
-                    body = "Задание: «Удержать один голос после полуночи».", sign = "А. Блэквуд", stamp = "ПРИНЯТО", note = "Подпись ваша. И почерк ваш." };
+                return new Leaf { kind = LeafKind.Order, head = "Заказ на механизм", body = "Задание: «Удержать один голос после полуночи».\nПодпись заказчика: А. Б.",
+                    sign = "А. Блэквуд", note = "Подпись ваша. И почерк ваш." };
+            case "doc_drive_manual":
+            case "doc_apprentice_sheet":
+                return new Leaf { kind = LeafKind.Note, head = key == "doc_drive_manual" ? "Записка о приводе" : "Листок ученика", body = written, note = seen };
+            case "doc_clockmaker_journal":
+                return new Leaf { kind = LeafKind.Lab, head = "Журнал опытов", body = written, note = seen };
             case "Приказ о заключении":
             case "doc_altered_order":
                 return new Leaf { kind = LeafKind.Form, head = "Заброшенная лечебница", sub = "Приказ о заключении",
                     rows = new[] { Row("Камера", "13"), Row("Составил", "А. Блэквуд") }, body = "«Запереть камеру после моего ухода…", fresh = "…ученика до моего возвращения».",
                     sign = "А. Блэквуд", stamp = "ИСПОЛНЕНО", note = key == "doc_altered_order" ? "Подпись настоящая. Нижняя строка дописана свежими чернилами." : "Подпись настоящая — ваша." };
             case "История болезни":
-                return new Leaf { kind = LeafKind.Form, head = "Заброшенная лечебница", sub = "История болезни",
-                    rows = new[] { Row("Палата", "камера 13"), Row("Пациент", "ученик часовщика"), Row("Состояние", "повторяет одну минуту"), Row("Приёмные часы", "вчера") },
-                    body = "Прячет листок под матрас. Вздрагивает от шагов. Бросает листок в печь. И всё сначала.", sign = "Дежурный врач", stamp = "АРХИВ" };
+                return new Leaf { kind = LeafKind.Case, head = "История болезни", body = "«Камера 13. Ученик часовщика повторяет одну минуту. Приёмные часы: вчера»." };
             case "Медицинская карта":
-                return new Leaf { kind = LeafKind.Form, head = "Заброшенная лечебница", sub = "Медицинская карта",
-                    rows = new[] { Row("Пациент", "Артур Блэквуд"), Row("Дата смерти", "3 марта 1897", true), Row("Дата смерти", "14 июня 1897", true), Row("Дата смерти", "13 ноября 1897", true) },
-                    body = "Последняя запись: «Дочь — Эмили, 7 лет. Скарлатина».", sign = "Дежурный врач", stamp = "АРХИВ", note = "Дат смерти несколько, и все разные." };
+                return new Leaf { kind = LeafKind.Medical, head = "Медицинская карта",
+                    rows = new[] { Row("Пациент", "Артур Блэквуд"), Row("Дата смерти", "20 ноября 1899 г."), Row("Дата смерти", "3 мая 1901 г."), Row("Дата смерти", "16 августа 1902 г.") },
+                    note = "Дат смерти несколько, и все разные. Последняя запись: «Дочь — Эмили, 7 лет. Скарлатина»." };
         }
+        if (key.StartsWith("testimony_"))
+            return new Leaf { kind = LeafKind.Dossier, head = "Свидетель", sub = ItemDb.Items.TryGetValue(key, out var told) ? told.name : title, body = written };
         if (key == "doc_future_newspaper" || key.StartsWith("doc_news_"))
         {
-            var story = text.StartsWith("Дата") ? written : text;
-            var quote = story.IndexOf('«');
-            var end = story.IndexOf('»');
-            return new Leaf { kind = LeafKind.News, head = "Лондонский вестник", sub = key == "doc_future_newspaper" ? "Завтрашний выпуск" : "Один и тот же день",
-                body = story, fresh = quote >= 0 && end > quote ? story.Substring(quote + 1, end - quote - 1).TrimEnd('.') : title, note = seen };
+            // Первая цитата крупно в рамке, остальной текст колонкой под заголовком.
+            var story = text.StartsWith("Дата") ? written : text.Replace("\n\n", " ");
+            var open = story.IndexOf('«');
+            var close = story.IndexOf('»');
+            var quoted = open >= 0 && close > open;
+            var rest = quoted ? (story.Substring(0, open) + story.Substring(close + 1).TrimStart('.', ' ')).Trim() : story;
+            if (seen != "" && text.StartsWith("Дата")) rest += " " + seen;
+            var colon = title.IndexOf(':');
+            return new Leaf { kind = LeafKind.News, head = colon >= 0 ? title.Substring(colon + 1).Trim() : "Некролог",
+                sub = key == "doc_future_newspaper" ? "Лондон. Завтрашний выпуск" : "Лондон. Один и тот же день",
+                body = rest, fresh = quoted ? story.Substring(open + 1, close - open - 1).TrimEnd('.') : title };
         }
         var item = ItemDb.Items.TryGetValue(key, out var found) ? found : null;
         if (item != null && item.type != "document")
