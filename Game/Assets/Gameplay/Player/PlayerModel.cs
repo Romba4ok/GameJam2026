@@ -34,7 +34,9 @@ public class PlayerModel : MonoBehaviour
     Bone chest, head;
     float time, run, bank, surge, lastYaw, lastSpeed, flinch, use, cast, reload, swap, fallen;
     Light watch;
-    float walk, raise, glow, spin, spinTo, cock, lift;
+    float raise, glow, spin, spinTo, cock, lift;
+    Gait gait;
+    public Gait Gait => gait;
     Transform cylinder, hammer;
     Quaternion cylinderRest, hammerRest;
     readonly GameObject[] rounds = new GameObject[6];
@@ -62,6 +64,7 @@ public class PlayerModel : MonoBehaviour
         BuildCane(model);
         Arm(armLeft, 0, 0);
         Arm(armRight, 0, 0);
+        gait = new Gait(transform, model);
         var clock = Fx.Pivot(Fx.Find(model, "UpperChest"), "Watch", Vector3.zero);
         clock.position = model.TransformPoint(0.08f, 1.22f, 0.2f);
         watch = clock.gameObject.AddComponent<Light>();
@@ -184,6 +187,9 @@ public class PlayerModel : MonoBehaviour
         glow = cast = 1f; // левая рука поднимает часы
     }
 
+    // Перенос, загрузка, личная перемотка: шаг начинается с новой точки.
+    public void Resettle() => gait?.Reset();
+
     public void Flinch() => flinch = 1f;
     public void Use() => use = 1f;   // левая рука тянется к предмету
     public void Swap() => swap = 1f; // правая уходит к поясу и возвращается с другим оружием
@@ -201,7 +207,7 @@ public class PlayerModel : MonoBehaviour
         Arm(armRight, -AimPitch - lift, 1f); // сразу и без отдачи, чтобы трасса шла из дула
     }
 
-    public void Animate(float speed, bool aiming, bool dodging, bool dead, Revolver gun, float dt)
+    public void Animate(bool aiming, bool dodging, bool dead, Revolver gun, float dt)
     {
         // Барабан проворачивается на камору за выстрел и крутится при перезарядке.
         spinTo = gun.Reloading ? spinTo + dt * 540f : Mathf.Round(spinTo / 60f) * 60f;
@@ -215,15 +221,14 @@ public class PlayerModel : MonoBehaviour
         // Смерть доигрывается, даже если мир уже остановлен экраном «Время истекло».
         fallen = dead ? fallen + (dt > 0 ? dt : Application.isPlaying ? Time.unscaledDeltaTime : 0) : 0;
         time += dt;
-        var pace = Mathf.Abs(speed);
+        // Скорость берётся из шага: это путь героя после коллизий, а не нажатая клавиша.
+        var pace = gait.Speed;
         run = Mathf.MoveTowards(run, Mathf.InverseLerp(4.9f, 6.6f, pace), dt * 4f);
-        walk += dt * speed * (2.1f - 0.35f * run); // на бегу шаг шире и реже на метр
         var stride = Mathf.Min(1f, pace / 4.8f);
         var still = 1f - stride;
-        var swing = Mathf.Sin(walk) * stride * (32f + 14f * run);
-        // Колено сгибается у той ноги, что идёт вперёд.
-        Leg(legLeft, swing, Mathf.Max(0, -Mathf.Cos(walk)) * stride * (50f + 30f * run));
-        Leg(legRight, -swing, Mathf.Max(0, Mathf.Cos(walk)) * stride * (50f + 30f * run));
+        var swing = gait.Swing * (30f + 14f * run); // плюс — левая нога позади; руки идут в противоход
+        Leg(legLeft, 0, 0);
+        Leg(legRight, 0, 0);
 
         raise = Mathf.MoveTowards(raise, aiming ? 1f : 0f, dt * 3f);
         var aim = Mathf.Clamp01(raise);
@@ -272,8 +277,8 @@ public class PlayerModel : MonoBehaviour
         // Дыхание, взгляд по сторонам, плечи в противоход шагу, корпус за стволом.
         var breath = Mathf.Sin(time * 1.9f) * (1.1f + run * 1.4f);
         var glance = (Mathf.PerlinNoise(time * 0.17f, 0.3f) - 0.5f) * 70f * still * (1f - aim);
-        chest.Turn(Quaternion.Euler(breath * 0.8f - lift * 0.3f * aim + reload * 8f - flinch * 6f, -Mathf.Sin(walk) * 7f * stride * (1f - aim), 0));
-        head.Turn(Quaternion.Euler(-breath * 0.4f - lift * 0.4f * aim + reload * 16f + reach * 8f - flinch * 14f, glance + Mathf.Sin(walk) * 4f * stride, 0));
+        chest.Turn(Quaternion.Euler(breath * 0.8f - lift * 0.3f * aim + reload * 8f - flinch * 6f, -gait.Swing * 7f * (1f - aim), 0));
+        head.Turn(Quaternion.Euler(-breath * 0.4f - lift * 0.4f * aim + reload * 16f + reach * 8f - flinch * 14f, glance + gait.Swing * 4f, 0));
 
         // Корпус кренится в повороте, подаётся вперёд при разгоне и назад при остановке.
         var yaw = transform.eulerAngles.y;
@@ -295,7 +300,7 @@ public class PlayerModel : MonoBehaviour
         }
         var lean = run * stride * 12f + surge + reach * 11f - flinch * 9f;
         var pose = Quaternion.AngleAxis(34f * dash, Vector3.Cross(Vector3.up, dashWay)) * Quaternion.Euler(lean * (1f - dash), turn, bank * (1f - dash));
-        var rise = dodging ? -0.22f * dash : Mathf.Abs(Mathf.Cos(walk)) * (0.04f + 0.04f * run) * Mathf.Min(1f, pace);
+        var rise = dodging ? -0.22f * dash : Mathf.Abs(Mathf.Sin(gait.Phase * Mathf.PI * 2f)) * 0.045f * run * stride; // на бегу — короткий подлёт
         if (dead)
         {
             // Сначала подкашиваются колени, потом тело валится на спину.
@@ -312,6 +317,15 @@ public class PlayerModel : MonoBehaviour
         }
         body.localRotation = pose;
         body.localPosition = new Vector3(0, rise, 0);
+        if (dead) gait.Relax();
+        else
+        {
+            // В середине рывка ноги держит поза рывка, в начале и конце — снова пол.
+            if (dodging) gait.Reset();
+            else gait.Tick(dt);
+            body.localPosition += Vector3.down * (gait.Drop(dt) * (1f - dash));
+            gait.Pose(1f - dash);
+        }
         glow = Mathf.MoveTowards(glow, 0, dt * 1.2f);
         watch.intensity = 0.35f + glow * 5f;
         watch.range = 1.8f + glow * 4.5f;

@@ -34,7 +34,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     readonly RewindHistory history = new RewindHistory();
     readonly HashSet<string> abilities = new HashSet<string> { "unlock_echo" };
     readonly HashSet<string> upgrades = new HashSet<string>();
-    float sacrificed, dodgeLeft, dodgeWait, slowLeft, fall, speedNow, aimHold;
+    float sacrificed, dodgeLeft, dodgeWait, slowLeft, fall, aimHold;
     Vector3 velocity, dodgeDirection;
     (Vector3 origin, Vector3 direction, BulletKind kind)? lastShot;
     PlayerStats sent;
@@ -67,16 +67,12 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
     {
         var dt = Time.deltaTime;
         if (ControlsEnabled && !IsDead && dt > 0) ReadInput(dt);
-        else
-        {
-            View.Aiming = false;
-            speedNow = 0;
-        }
+        else View.Aiming = false;
         Tick(dt);
         Model.Cane(Striking ? 1f - strikeLeft / C.caneTime : 0f, CaneOut);
         Model.Holding(Gunning && !Striking);
         Model.Dash(transform.InverseTransformDirection(dodgeDirection), Dodging ? DodgeShare : 0f);
-        Model.Animate(speedNow, Gunning && (View.Aiming || aimHold > 0 || Posing), Dodging, IsDead, Gun, dt);
+        Model.Animate(Gunning && (View.Aiming || aimHold > 0 || Posing), Dodging, IsDead, Gun, dt);
     }
 
     // Всё, что идёт само по себе: часы мира, перезарядка, история перемотки.
@@ -154,8 +150,6 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         body.Move(velocity * dt);
         // Герой всегда повёрнут туда, куда смотрит прицел; назад пятится, шаг при этом идёт задом наперёд.
         transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0, View.Yaw, 0), 14f * dt);
-        var pace = new Vector3(flat.x, 0, flat.z);
-        speedNow = Vector3.Dot(pace.normalized, transform.forward) < -0.3f ? -pace.magnitude : pace.magnitude;
     }
 
     float DodgeShare => 1f - dodgeLeft / C.dodgeTime; // пройденная доля рывка
@@ -477,6 +471,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         transform.position = position;
         body.enabled = true;
         Physics.SyncTransforms();
+        Model.Resettle();
     }
 
     public void SpawnAt(Vector3 position, Quaternion rotation, bool restore)

@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.hero", Hero) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.hero", Hero), ("animation.step", Steps) };
 
     // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
     static void People()
@@ -50,11 +50,11 @@ public static class PlayerTests
         var body = p.transform.Find("Body");
         void Live(float seconds, bool dead = false)
         {
-            for (var t = 0f; t < seconds; t += 0.02f) p.Model.Animate(0, false, false, dead, p.Gun, 0.02f);
+            for (var t = 0f; t < seconds; t += 0.02f) p.Model.Animate(false, false, dead, p.Gun, 0.02f);
         }
         Live(0.5f);
         p.Model.Flinch();
-        p.Model.Animate(0, false, false, false, p.Gun, 0.02f);
+        p.Model.Animate(false, false, false, p.Gun, 0.02f);
         Check(body.up.z < -0.05f, "от урона корпус отшатывается назад");
         Live(1f);
         Check(Mathf.Abs(body.up.z) < 0.03f, "и выпрямляется");
@@ -62,6 +62,58 @@ public static class PlayerTests
         Check(body.up.y > 0.8f, "умирая, сначала подкашивается");
         Live(1.2f, true);
         Check(body.up.y < 0.3f, "потом лежит");
+    }
+
+    // Опорная стопа держит точку на полу, пока таз проходит над ней; у стены шаг затухает.
+    static void Steps()
+    {
+        foreach (var way in new[] { Vector3.forward, Vector3.back, Vector3.right, new Vector3(0.7f, 0, 0.7f) })
+        {
+            var p = TestWorld.Create();
+            var feet = new[] { Fx.Find(p.transform, "LeftFoot"), Fx.Find(p.transform, "RightFoot") };
+            var was = new[] { Vector3.zero, Vector3.zero };
+            var stood = new bool[2];
+            var from = p.transform.position;
+            float slip = 0, path = 0, lifted = 0;
+            var root = from;
+            for (var i = 0; i < 120; i++)
+            {
+                TestWorld.Walk(p, way, TestWorld.Dt * 0.5f);
+                p.Model.Animate(false, false, false, p.Gun, TestWorld.Dt);
+                for (var f = 0; f < 2; f++)
+                {
+                    var moved = feet[f].position - was[f];
+                    moved.y = 0;
+                    var ground = feet[f].position.y - p.transform.position.y;
+                    lifted = Mathf.Max(lifted, ground);
+                    var planted = p.Model.Gait.Planted(f);
+                    if (i > 20 && planted && stood[f]) { slip += moved.magnitude; path += (p.transform.position - root).magnitude; }
+                    stood[f] = planted;
+                    was[f] = feet[f].position;
+                }
+                root = p.transform.position;
+            }
+            Check(path > 0.5f && slip < path * 0.08f, $"ход {way}: опорная стопа стоит ({slip:0.00} м на {path:0.00} м пути)");
+            Check(lifted > 0.16f, $"ход {way}: свободная стопа поднимается ({lifted:0.00})");
+        }
+        var q = TestWorld.Create();
+        TestWorld.Box(new Vector3(0, 1, 1f), new Vector3(4, 2, 0.4f));
+        for (var i = 0; i < 100; i++)
+        {
+            TestWorld.Walk(q, Vector3.forward, TestWorld.Dt * 0.5f);
+            q.Model.Animate(false, false, false, q.Gun, TestWorld.Dt);
+        }
+        var left = Fx.Find(q.transform, "LeftFoot");
+        var held = left.position;
+        for (var i = 0; i < 30; i++)
+        {
+            TestWorld.Walk(q, Vector3.forward, TestWorld.Dt * 0.5f);
+            q.Model.Animate(false, false, false, q.Gun, TestWorld.Dt);
+        }
+        Check(q.Model.Gait.Speed < 0.2f && Vector3.Distance(left.position, held) < 0.03f, "упершись в стену, герой не перебирает ногами");
+        q.SpawnAt(new Vector3(8, 0.05f, 8), Quaternion.identity, false);
+        q.Model.Animate(false, false, false, q.Gun, TestWorld.Dt);
+        Check(Vector3.Distance(left.position, q.transform.position) < 0.6f, "после переноса стопы сразу под героем");
     }
 
     static void Upgrades()
@@ -94,7 +146,7 @@ public static class PlayerTests
             p.Move(Vector3.zero, false, 0.01f);
             p.Tick(0.01f);
             p.Model.Dash(p.transform.InverseTransformDirection(Vector3.right), 0.5f);
-            p.Model.Animate(0, false, p.Dodging, false, p.Gun, 0.01f);
+            p.Model.Animate(false, p.Dodging, false, p.Gun, 0.01f);
             leaned = Mathf.Max(leaned, body.up.x);
         }
         var gone = p.transform.position - from;
@@ -110,15 +162,15 @@ public static class PlayerTests
         var c = GameplayConfig.Current;
         Check(c.revolverModel && c.ammoNormal && c.ammoTemporal && c.ammoEcho, "модели револьвера и патронов подключены");
         int Loaded() => p.GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("Round_"));
-        p.Model.Animate(0, true, false, false, p.Gun, 1f);
+        p.Model.Animate(true, false, false, p.Gun, 1f);
         var head = Fx.Find(p.transform, "Head").position.y;
         Check(p.Model.Muzzle.position.y < head - 0.15f, "выстрел идёт из пистолета у груди, а не от головы: дуло " + p.Model.Muzzle.position.y + ", голова " + head);
-        Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.36f,
+        Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.32f,
             "в поднятой руке дуло смотрит вперёд, револьвер не перевёрнут: " + p.Model.Muzzle.position);
         Check(Loaded() == 6, "в барабане видно 6 патронов");
         var cane = p.GetComponentsInChildren<Transform>(true).First(t => t.name == "Cane");
         p.Model.Cane(0.55f);
-        p.Model.Animate(0, false, false, false, p.Gun, 1f);
+        p.Model.Animate(false, false, false, p.Gun, 1f);
         var tip = cane.GetComponentInChildren<Renderer>().bounds.max;
         Check(cane.gameObject.activeSelf && tip.z > 1f && tip.y > 0.5f, "в миг удара трость в руке и смотрит вперёд: " + tip);
         p.Model.Cane(0f);
@@ -127,7 +179,7 @@ public static class PlayerTests
         Check(Bone("LeftHand").position.y < Bone("LeftUpperArm").position.y - 0.35f, "герой не стоит в позе T: свободная рука опущена");
         Check(Bone("RightHand").position.z > Bone("RightUpperArm").position.z + 0.35f, "при прицеле правая рука вытянута вперёд");
         TestWorld.Shoot(p, new Vector3(0, 1.4f, 20));
-        p.Model.Animate(0, true, false, false, p.Gun, 1f);
+        p.Model.Animate(true, false, false, p.Gun, 1f);
         Check(Loaded() == 5, "после выстрела патронов на один меньше");
     }
 
