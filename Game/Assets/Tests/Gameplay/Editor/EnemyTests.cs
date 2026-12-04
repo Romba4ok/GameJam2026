@@ -1,10 +1,12 @@
 using System;
+using System.Linq;
+using UnityEditor;
 using UnityEngine;
 using static TestRunner;
 
 public static class EnemyTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.models", Models) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.models", Models), ("world.models", World) };
 
     // Модели из Assets/Art: стоят на полу, смотрят вперёд (+Z) и сохранили части для анимации.
     static void Models()
@@ -42,6 +44,25 @@ public static class EnemyTests
         var hero = TestWorld.Create();
         Check(Part(hero, "Light_Magic").position.z > hero.transform.position.z && Part(hero, "Arm_R").position.x > Part(hero, "Arm_L").position.x,
             "Артур смотрит вперёд, часы спереди");
+    }
+
+    // Люди и мебель из Assets/Art: материалы URP на месте, части, на которые опирается SceneBuilder, не пропали.
+    static void World()
+    {
+        GameObject Load(string path) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/{path}.fbx");
+        var folders = new[] { "Assets/Art/Characters/Artur", "Assets/Art/Characters/Bosses", "Assets/Art/Characters/Enemies", "Assets/Art/Characters/People", "Assets/Art/Locations", "Assets/Art/Props" };
+        var bare = AssetDatabase.FindAssets("t:Model", folders).Select(AssetDatabase.GUIDToAssetPath)
+            .Where(path => AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<Renderer>(true)
+                .Any(r => r.sharedMaterials.Any(m => !m || !AssetDatabase.GetAssetPath(m).StartsWith("Assets/Art/Materials/")))).ToArray();
+        Check(bare.Length == 0, "модели используют материалы URP из Art/Materials: " + string.Join(", ", bare));
+        bool Has(string model, string part) => Fx.Find(Load(model).transform, part);
+        Check(Has("Characters/People/Constable", "Light_Warm") && Has("Characters/People/Eleanor", "Arm_R")
+              && Has("Characters/People/Witness", "Afterimage_1") && Has("Characters/People/Witness", "Afterimage_2"), "люди: фонарь констебля и повторы свидетеля");
+        Check(Has("Props/Furniture/Mirror", "Mirror_Crack") && Has("Props/Furniture/AjarDoor", "AjarDoor_Hinge") && Has("Props/Furniture/Banner", "Banner_Cloth")
+              && Has("Props/Furniture/Workbench", "Light_Warm"), "мебель: подвижные части и пустышки");
+        var lantern = Fx.Find(Load("Props/Furniture/GrandDoor").transform, "Light_Warm").position;
+        Check(lantern.z > 0.5f && lantern.y > 2.8f, "дверь: фонарь над входом спереди");
+        Check(Mathf.Abs(Fx.Find(Load("Props/Furniture/StreetLamp").transform, "Light_Warm").position.y - 3.45f) < 0.1f, "уличный фонарь горит на высоте 3,45");
     }
 
     static void Brain()
