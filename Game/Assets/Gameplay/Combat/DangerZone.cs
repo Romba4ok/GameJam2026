@@ -7,7 +7,7 @@ public class DangerZone : MonoBehaviour
     public bool Spent { get; private set; }
     TimeAffected clock;
     Transform fill;
-    float total;
+    float total, beat;
 
     public static DangerZone Spawn(Vector3 position, float radius, float warn, float damage)
     {
@@ -31,7 +31,9 @@ public class DangerZone : MonoBehaviour
         var own = clock.Step(dt);
         if (own <= 0 || (player && !player.InPlay)) return;
         warn -= own;
-        var size = radius * 2f * Mathf.Clamp01(1f - warn / total);
+        // Заливка бьётся всё чаще: удар близко.
+        beat += own * Mathf.Lerp(30f, 8f, Mathf.Clamp01(warn / total));
+        var size = radius * 2f * Mathf.Clamp01(1f - warn / total) * (1f + 0.05f * Mathf.Sin(beat));
         fill.localScale = new Vector3(size, 0.01f, size);
         if (warn > 0) return;
         Spent = true;
@@ -42,6 +44,15 @@ public class DangerZone : MonoBehaviour
             if (away.magnitude <= radius) player.TakeDamage(damage);
         }
         Fx.Sparks(transform.position + Vector3.up * 0.3f, Fx.Rift, 20, 6f);
+        if (Application.isPlaying)
+        {
+            var pillar = new GameObject("Pillar").transform;
+            pillar.position = transform.position;
+            Fx.Part(pillar, PrimitiveType.Cylinder, Vector3.up * 1.4f, new Vector3(radius * 1.5f, 1.4f, radius * 1.5f), Fx.Ghost);
+            var fade = pillar.gameObject.AddComponent<FxFade>();
+            fade.life = 0.28f;
+            fade.grow = 5f;
+        }
         Fx.Remove(gameObject);
     }
 }

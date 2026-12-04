@@ -8,7 +8,7 @@ public class Trap : MonoBehaviour
     TimeAffected clock;
     Vector3 home;
     float phase, rest;
-    bool ready;
+    bool ready, held;
 
     void Update() => Tick(Time.deltaTime, PlayerController.Current);
 
@@ -22,7 +22,13 @@ public class Trap : MonoBehaviour
             if (!clock) clock = gameObject.AddComponent<TimeAffected>();
         }
         var own = clock.Step(dt);
-        if (own <= 0) return;
+        if (own <= 0)
+        {
+            if (!held) Fx.Sparks(transform.position, Fx.Past, 10, 2f); // время схватило лезвие
+            held = true;
+            return;
+        }
+        held = false;
         phase += own * speed;
         rest -= own;
         transform.position = home + travel * Mathf.Sin(phase);

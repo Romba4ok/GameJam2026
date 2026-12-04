@@ -7,7 +7,8 @@ public class Projectile : MonoBehaviour
     public float damage, life = 6f;
     public bool Spent { get; private set; }
     TimeAffected clock;
-    Transform owner;
+    Transform owner, core;
+    float beat;
 
     public static Projectile Spawn(Vector3 position, Vector3 velocity, float damage, Transform owner)
     {
@@ -18,7 +19,11 @@ public class Projectile : MonoBehaviour
         shot.velocity = velocity;
         shot.damage = damage;
         shot.owner = owner;
-        Fx.Part(go.transform, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.26f, Fx.Mat(Fx.Rift, true));
+        shot.core = Fx.Part(go.transform, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.26f, Fx.Mat(Fx.Rift, true)).transform;
+        var trail = go.AddComponent<TrailRenderer>();
+        trail.sharedMaterial = Fx.Mat(Fx.Rift, true);
+        trail.time = 0.16f;
+        trail.widthCurve = AnimationCurve.Linear(0, 0.16f, 1, 0);
         BulletGlow.Light(go, Fx.Rift);
         return shot;
     }
@@ -30,6 +35,7 @@ public class Projectile : MonoBehaviour
         if (Spent) return;
         var own = clock.Step(dt);
         if (own <= 0 || (player && !player.InPlay)) return;
+        if (core) core.localScale = Vector3.one * (0.26f + 0.06f * Mathf.Sin(beat += own * 34f));
         var from = transform.position;
         var step = velocity * own;
         // Попадание по игроку считаем по расстоянию от отрезка полёта до груди.

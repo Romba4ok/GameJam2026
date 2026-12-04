@@ -190,6 +190,7 @@ public static partial class SceneBuilder
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
                 || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>() || t.GetComponent<FlagRaise>() || t.GetComponent<Lively>()
+                || t.name == "Object" || t.GetComponent<AmmoBox>() || t.GetComponent<ChainPull>() || t.GetComponent<global::Moths>() || t.GetComponent<Blown>()
                 || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>()) // деталь, склеенная в общий батч, на экране не шевелится
                 return true;
         return false;
@@ -429,6 +430,9 @@ public static partial class SceneBuilder
         foreach (var (x, z) in new[] { (-4.5f, 5.7f), (4.5f, 11.7f), (-4.5f, 18.7f), (4.5f, 18.7f), (-4.5f, 32.7f), (4.5f, 29f) })
             Glow(new Vector3(x, 4.2f, z), "FFC46B", 12, 2.6f, z == 18.7f);
         Rain(new Vector3(0, 11, 16), new Vector3(14, 1, 42));
+        foreach (var shine in Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.transform.parent && l.transform.parent.name.StartsWith("Light_Warm") && l.transform.position.y > 2.5f)
+            .OrderBy(l => l.transform.position.z).Take(8).ToArray()) Swarm(shine.transform.position); // мотыльки у фонарей
+        Litter(new Vector3(3.2f, 0, -1.4f), new Vector3(-2f, 0.17f, 4f), new Vector3(1.6f, 0.17f, 9f), new Vector3(-1f, 0.17f, 15f), new Vector3(2.4f, 0.17f, 21f), new Vector3(0, 0.17f, 31f));
         Fog(new Vector3(0, 0.9f, 16), new Vector3(13, 0.8f, 40), 22);
         foreach (var z in new[] { 2f, 22f })
         {
@@ -478,7 +482,7 @@ public static partial class SceneBuilder
             "Решётка закрыта. Сбоку висит аварийная цепь: потяните за неё (E).");
         gate.waits = true; // сама не ходит: поднимает её цепь
         var chain = Zone("Аварийная цепь", new Vector3(2.3f, 0, 26.2f), new Vector3(0.8f, 2.4f, 0.6f), "D9B66A");
-        Chain(chain.transform, new Vector3(0, 3.2f, 0.25f), 2.6f);
+        Chain(chain.transform, new Vector3(0, 3.2f, 0.25f), 2.6f).gameObject.AddComponent<ChainPull>().mechanism = "north_gate";
         Use(chain, Kind.Mechanism, "Аварийная цепь", "Поднять решётку", "Цепь идёт тяжело. Решётка с грохотом поднимается и встаёт на зубец: путь открыт.", flag: "gate_opened",
             requires: Need("alibi_reconstructed"), locked: "Поднимать решётку пока незачем: сначала выясните, чьим показаниям верить. Соберите оба эха, совместите их и сделайте вывод об алиби: журнал (J), вкладка «Хронология».",
             target: "raise:north_gate");
@@ -591,6 +595,8 @@ public static partial class SceneBuilder
         foreach (var x in new[] { -3f, 3f }) Beam(new Vector3(x, 8.5f, 79f), new Vector3(x * 0.4f, 0, 63f), 2.5f, 5f, "7E9CD0", 0.38f);
         Cross(0, 6, brick, 4.5f);
         Spawn(new Vector3(0, 0.05f, 2));
+        foreach (var (x, z) in new[] { (-5.6f, 20f), (5.6f, 36f), (-5.6f, 49f) }) // пар из труб
+            Particles("Pipe steam", new Vector3(x, 0.35f, z), new Vector3(0.1f, 0.1f, 0.15f), 14, 2.2f, 0.18f, 0.55f, new Vector3(-Mathf.Sign(x) * 0.3f, 0.34f, 0), steam);
         foreach (var z in new[] { 5, 12, 21, 31, 38, 47 })
         {
             Lamp(new Vector3(z % 2 == 0 ? -4 : 4, 3.4f, z), "FFB45E", 11, 2f, shadows: z == 12 || z == 47);
@@ -900,6 +906,7 @@ public static partial class SceneBuilder
     {
         Sky("16101F", "5E5476", 0.022f, 0.2f);
         Environment("Archive");
+        Litter(new Vector3(1.3f, 0, 0.9f), new Vector3(-2f, 0.02f, 6f), new Vector3(2.4f, 0.02f, 11f), new Vector3(-1.5f, 0.02f, 17f)); // листы приподнимает сквозняком
         PastStage(new Vector3(0, 0, 18.5f));
         Spawn(new Vector3(0, 0.05f, 2));
         foreach (var z in new[] { 4, 10, 16 }) Glow(new Vector3(0, 3.0f, z), "B9A0E8", 12, 2f, z == 10);
@@ -944,6 +951,8 @@ public static partial class SceneBuilder
     {
         Sky("171120", "86759A", 0.011f, 0.65f);
         var nave = Environment("Cathedral");
+        foreach (var (x, z) in new[] { (-3.8f, 10f), (3.8f, 14f), (-3.8f, 22f), (3.8f, 28f) }) // искры свечей
+            Particles("Candle sparks", new Vector3(x, 1.7f, z), new Vector3(0.9f, 0.6f, 0.9f), 9, 3.2f, 0.012f, 0.028f, new Vector3(0, 0.22f, 0), spark);
         Clear(nave, 5.8f, 11, 3, 16);   // площадка второго якоря и пандус
         Clear(nave, 5.5f, 11, 20, 25);  // место Элеоноры
         Spawn(new Vector3(0, 0.05f, 3));

@@ -4,7 +4,19 @@ using static TestRunner;
 
 public static class TemporalObjectTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("temporal.restore", Restore), ("temporal.mechanism", Mechanism) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("temporal.restore", Restore), ("temporal.mechanism", Mechanism), ("animation.flight", Fly) };
+
+    // Взятая вещь летит дугой к цели и исчезает.
+    static void Fly()
+    {
+        TestWorld.Create();
+        var thing = new GameObject("thing").transform;
+        var flight = Flight.Send(thing, () => new Vector3(2f, 0, 0), 0.5f);
+        flight.Step(0.25f);
+        Check(thing && thing.position.x > 0.7f && thing.position.y > 0.3f, "на полпути вещь в воздухе");
+        flight.Step(0.3f);
+        Check(!thing, "долетев, исчезает");
+    }
 
     static void Restore()
     {

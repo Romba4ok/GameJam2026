@@ -22,6 +22,10 @@ public class MemoryPickup : MonoBehaviour
         var glass = Fx.Part(pickup.shard, PrimitiveType.Cube, Vector3.zero, new Vector3(0.22f, 0.34f, 0.08f), Fx.Mat(color, true));
         glass.transform.localRotation = Quaternion.Euler(20, 0, 35);
         Fx.Part(pickup.shard, PrimitiveType.Cube, new Vector3(0.18f, 0.1f, 0), Vector3.one * 0.1f, Fx.Mat(color, true));
+        var trail = pickup.shard.gameObject.AddComponent<TrailRenderer>();
+        trail.sharedMaterial = Fx.Mat(color, true);
+        trail.time = 0.22f;
+        trail.widthCurve = AnimationCurve.Linear(0, 0.11f, 1, 0);
         var light = go.AddComponent<Light>();
         light.color = color;
         light.range = 3.5f;
@@ -49,6 +53,7 @@ public class MemoryPickup : MonoBehaviour
         if (Taken) return;
         age += dt;
         shard.Rotate(0, 120f * dt, 0);
+        shard.localPosition = new Vector3(Mathf.Sin(age * 9f), Mathf.Sin(age * 6f) * 0.7f, Mathf.Cos(age * 9f)) * 0.17f; // кружит и в полёте
         if (age < 0.7f || !player || player.IsDead) return;
         var chest = player.transform.position + Vector3.up;
         transform.position = Vector3.MoveTowards(transform.position, chest, (3f + age * 8f) * dt);

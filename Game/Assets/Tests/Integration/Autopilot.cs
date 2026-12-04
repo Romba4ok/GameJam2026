@@ -1209,6 +1209,56 @@ public class Autopilot : MonoBehaviour
             Check(FindObjectsByType<Remains>(FindObjectsSortMode.None).Length == 0, "после гибели ничего не остаётся: " + type);
         }
 
+        // Вещи, механизмы и окружение.
+        keepAlive = false;
+        IEnumerator Near(string name, string thing, Vector3 from, params float[] times)
+        {
+            var found = GameObject.Find(thing);
+            if (!Check(found, "на месте: " + thing)) yield break;
+            var at = found.transform.position;
+            yield return Series(name, () => at, from, times);
+        }
+        yield return Go("street");
+        yield return Wait(10f);
+        foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) Destroy(foe.gameObject);
+        yield return Near("moths", "Moths", new Vector3(0.9f, -0.1f, -0.9f), 0.1f, 0.4f);
+        yield return Near("litter", "Litter", new Vector3(0.7f, 0.7f, -1f), 0.2f, 1.4f, 2.6f);
+        var anchorSpot = FindObjectsByType<Interactable>(FindObjectsSortMode.None).First(i => i.kind == Interactable.Kind.Anchor);
+        anchorSpot.Interact(M.PlayerObject);
+        var post2 = anchorSpot.transform.position + Vector3.up;
+        yield return Series("anchor_use", () => post2, new Vector3(2.4f, 0.9f, -2.4f), 0.15f, 0.5f);
+        CloseDialogs();
+        S.SetFlag("alibi_reconstructed");
+        var chain = Find("Аварийная цепь");
+        if (!Check(chain, "аварийная цепь на месте")) yield break;
+        P.SpawnAt(new Vector3(0, 0.2f, 23.5f), Quaternion.identity, false);
+        yield return Wait(0.5f);
+        chain.Interact(M.PlayerObject);
+        yield return Series("chain", () => new Vector3(0.8f, 2f, 27f), new Vector3(-1.2f, 0.4f, -4.4f), 0.3f, 1.2f, 2.3f);
+        CloseDialogs();
+        yield return Go("asylum");
+        foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) Destroy(foe.gameObject);
+        var box = FindObjectsByType<AmmoBox>(FindObjectsSortMode.None).First();
+        var crate = box.transform.position;
+        for (var i = 0; i < 6; i++)
+        {
+            P.Fire(P.transform.position + P.transform.forward * 8f + Vector3.up);
+            yield return Wait(0.6f);
+        }
+        P.Gun.StartReload();
+        yield return Wait(3f); // барабан берёт из запаса, и ящику есть что пополнить
+        P.SpawnAt(crate + new Vector3(0, 0.1f, -1f), Quaternion.identity, false);
+        yield return Series("ammo", () => crate + Vector3.up * 0.7f, new Vector3(2.2f, 0.7f, -1.2f), 0.06f, 0.22f, 0.42f);
+        CloseDialogs();
+        var span = FindObjectsByType<TemporalObject>(FindObjectsSortMode.None).First(t => t.objectId == "asylum_bridge");
+        P.SpawnAt(new Vector3(0, 0.2f, 9f), Quaternion.identity, false);
+        yield return Wait(6f);
+        span.RestorePast();
+        yield return Series("bridge", () => new Vector3(0, 0, 14.8f), new Vector3(2f, 2.4f, -3f), 0.15f, 0.45f, 0.8f, 1.6f);
+        yield return Go("prologue");
+        yield return Near("steam", "Steam", new Vector3(0.25f, 0.2f, -0.55f), 0.2f, 1.2f);
+        keepAlive = true;
+
         yield return Go("boss");
         var boss = Doppelganger.Active;
         Check(boss, "Первый Артур на месте");

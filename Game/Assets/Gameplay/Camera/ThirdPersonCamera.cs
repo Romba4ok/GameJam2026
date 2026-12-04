@@ -34,6 +34,8 @@ public class ThirdPersonCamera : MonoBehaviour
         Pitch = Mathf.Clamp(Pitch - dy * 2f * speed, -35f, 60f);
     }
 
+    public void Shake(float seconds) => shake = Mathf.Max(shake, seconds);
+
     public void Kick(float degrees)
     {
         Pitch = Mathf.Max(-35f, Pitch - degrees);

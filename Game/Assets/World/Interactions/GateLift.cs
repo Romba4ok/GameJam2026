@@ -24,6 +24,7 @@ public class GateLift : MonoBehaviour
                 main.UI.Notify("Решётка поднимается: путь открыт.");
             }
             share = Mathf.MoveTowards(share, 1f, Time.deltaTime / Length);
+            if (share >= 1f) Fx.Thud(transform.position + Vector3.up * Height);
         }
         else if (!open) share = 0f;
         bars.localPosition = Vector3.up * Mathf.SmoothStep(0, Height, share);

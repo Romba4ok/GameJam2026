@@ -55,6 +55,7 @@ public static partial class SceneBuilder
                 case "VioletLamp": Swing(part, Vector3.forward, 3f, 1.1f); break;
                 case "HangingGear": Swing(part, Vector3.right, 1.6f, 0.5f); break;
                 case "PocketWatch_Hanging": Swing(part, Vector3.forward, 9f, 2.2f); break;
+                case "TeaCup": Particles("Steam", part.position + Vector3.up * 0.13f, new Vector3(0.03f, 0.02f, 0.03f), 10, 1.8f, 0.035f, 0.09f, new Vector3(0, 0.13f, 0), steam); break;
                 case "Gear_Large": part.gameObject.AddComponent<Spinner>().speed = new Vector3(side * 7, 0, 0); break;
                 case "Gear_Medium": part.gameObject.AddComponent<Spinner>().speed = new Vector3(side * -12, 0, 0); break;
                 case "Gear_Small": part.gameObject.AddComponent<Spinner>().speed = new Vector3(side * 20, 0, 0); break;

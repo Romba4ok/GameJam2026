@@ -181,6 +181,26 @@ public static partial class SceneBuilder
         if (warm) light.gameObject.AddComponent<Flicker>().amount = 0.07f;
     }
 
+    // Мотыльки у уличного фонаря.
+    static void Swarm(Vector3 at)
+    {
+        var cloud = Node("Moths", at);
+        var wing = Mat("Moth", "B8A47C", 0.1f, 0f, 0.45f);
+        for (var i = 0; i < 4; i++) B(cloud, Vector3.zero, new Vector3(0.032f, 0.015f, 0.004f), wing, null, 0);
+        cloud.gameObject.AddComponent<global::Moths>();
+    }
+
+    // Листки на полу, которые гоняет сквозняк.
+    static void Litter(Vector3 travel, params Vector3[] spots)
+    {
+        foreach (var at in spots)
+        {
+            var sheet = Node("Litter", at);
+            B(sheet, Vector3.zero, new Vector3(0.2f, 0.004f, 0.15f), linen, null, 0);
+            sheet.gameObject.AddComponent<Blown>().travel = travel;
+        }
+    }
+
     // ---------- частицы ----------
 
     static ParticleSystem Particles(string name, Vector3 at, Vector3 area, int count, float life, float sizeFrom, float sizeTo, Vector3 drift, Material mat)

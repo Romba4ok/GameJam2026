@@ -132,7 +132,9 @@ public static partial class SceneBuilder
     static void AjarDoor(Vector3 foot, Vector3 inward, float open)
     {
         var model = Furniture(OnWall("Ajar door", foot, inward), "AjarDoor");
-        Fx.Find(model, "AjarDoor_Hinge").localRotation = Rot(0, -open, 0);
+        var hinge = Fx.Find(model, "AjarDoor_Hinge");
+        hinge.localRotation = Rot(0, -open, 0);
+        Swing(hinge, Vector3.up, 2.5f, 0.7f); // ходит от сквозняка
     }
 
     // Преграда в проходе: по сюжетному флагу уезжает вверх.

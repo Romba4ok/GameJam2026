@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 // Окружение с двумя состояниями: разрушенный мост и целый, запертая дверь и открытая.
@@ -17,12 +18,41 @@ public class TemporalObject : MonoBehaviour, ITemporalObject
     public bool RestorePast()
     {
         if (done) return false;
+        var scraps = broken ? broken.GetComponentsInChildren<MeshRenderer>().Where(r => !r.GetComponent<TextMesh>()).Take(16).Select(r => (r.bounds, r.sharedMaterial)).ToArray() : new (Bounds, Material)[0];
         Apply(true);
+        if (Application.isPlaying) Reassemble(scraps);
         if (restored) Fx.Sparks(restored.transform.position + Vector3.up * 0.5f, Fx.Past, 40, 3f);
         Fx.Ring(transform.position + Vector3.up * 0.1f, 6f, Fx.Past, 0.9f);
         Sounds.Play(Sfx.Rewind);
         GameEvents.RaiseTemporalObjectChanged(objectId, State);
         return true;
+    }
+
+    // Обломки взлетают и встают на место восстановленного; печь при этом разгорается.
+    void Reassemble((Bounds box, Material look)[] scraps)
+    {
+        var views = restored ? restored.GetComponentsInChildren<Renderer>() : new Renderer[0];
+        var whole = views.Length > 0 ? views[0].bounds : new Bounds(transform.position + Vector3.up * 2.5f, Vector3.one);
+        foreach (var view in views) whole.Encapsulate(view.bounds);
+        for (var i = 0; i < scraps.Length; i++)
+        {
+            var (box, look) = scraps[i];
+            var bit = Fx.Part(null, PrimitiveType.Cube, box.center, Vector3.Min(box.size, Vector3.one * 0.6f), look, "Piece");
+            var to = whole.center + Vector3.Scale(Random.insideUnitSphere, whole.extents);
+            var flight = Flight.Send(bit.transform, () => to, 0.8f + i * 0.04f);
+            flight.Arc = 1.1f;
+            flight.EndScale = 0.4f;
+        }
+        if (objectId != "asylum_stove") return;
+        var flame = Fx.Hex("FF8A3C");
+        var fire = new GameObject("Stove flare");
+        fire.transform.position = whole.center + Vector3.up * 0.25f;
+        var light = fire.AddComponent<Light>();
+        light.color = flame;
+        light.range = 5f;
+        light.intensity = 3.5f;
+        fire.AddComponent<FxFade>().life = 2.5f;
+        Fx.Sparks(fire.transform.position, flame, 26, 2.5f);
     }
 
     // Восстановление состояния из сохранения: без эффектов и событий.

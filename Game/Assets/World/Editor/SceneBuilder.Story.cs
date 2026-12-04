@@ -218,10 +218,14 @@ public static partial class SceneBuilder
         Point(n, new Vector3(0, 0.7f, 0), "E3C27E", 2.2f, 1.1f);
     }
 
-    static void Chain(Transform parent, Vector3 top, float length)
+    static Transform Chain(Transform parent, Vector3 top, float length)
     {
+        var links = Node("Links", Vector3.zero, 0, parent);
+        links.localPosition = Vector3.zero;
+        links.localRotation = Quaternion.identity;
         for (var y = 0f; y < length; y += 0.14f)
-            B(parent, top - new Vector3(0, y, 0), new Vector3(0.05f, 0.12f, y % 0.28f < 0.14f ? 0.1f : 0.03f), iron, null, 0.01f);
+            B(links, top - new Vector3(0, y, 0), new Vector3(0.05f, 0.12f, y % 0.28f < 0.14f ? 0.1f : 0.03f), iron, null, 0.01f);
+        return links;
     }
 
     static GameObject Arch(Vector3 at, float half, float height)

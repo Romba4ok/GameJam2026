@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 // Что происходит при взаимодействии. Данные объектов лежат в сценах.
@@ -20,6 +21,7 @@ public static class Director
         if (it.kind == Interactable.Kind.Door) Sounds.Play(Sfx.Door);
         else if (it.kind == Interactable.Kind.Inspect) Sounds.Play(Sfx.Paper);
         if (PlayerController.Current) PlayerController.Current.Model.Use();
+        Animate(it, state);
 
         switch (it.kind)
         {
@@ -41,6 +43,8 @@ public static class Director
                     ui.Notify("Не хватает временной энергии. Найдите якорь или принесите жертву (G).");
                     return;
                 }
+                Spinner.Wake(it.transform);
+                Fx.Ring(it.transform.position + Vector3.up * 0.05f, 2.6f, Fx.Past, 0.9f);
                 ui.EchoFlash();
                 ui.Show(it.title, it.text);
                 break;
@@ -48,6 +52,10 @@ public static class Director
                 var t = main.PlayerObject.transform;
                 main.Player.SpawnAt(t.position, t.rotation, true);
                 main.Player.Resupply();
+                Spinner.Wake(it.transform);
+                Fx.Ring(it.transform.position + Vector3.up * 0.1f, 3f, Fx.Past, 0.8f);
+                Fx.Ring(it.transform.position + Vector3.up * 1.2f, 1.5f, Fx.Past, 0.6f);
+                Fx.Sparks(it.transform.position + Vector3.up * 1.1f, Fx.Past, 26, 3.5f);
                 state.SetFlag(it.flag);
                 ui.Notify("Временной якорь: здоровье и энергия восстановлены. Патроны ищите по пути.");
                 main.Save();
@@ -67,6 +75,7 @@ public static class Director
                 break;
             case Interactable.Kind.Upgrades:
                 state.SetFlag("upgrades_seen");
+                Spinner.Wake(it.transform);
                 ui.Open("upgrades");
                 break;
             case Interactable.Kind.ClockLock:
@@ -93,6 +102,17 @@ public static class Director
                 Mechanism(it, main);
                 break;
         }
+    }
+
+    // Вещь, которая сейчас пропадёт из мира, летит к герою; рычаги, защёлки и опоры дёргаются.
+    static void Animate(Interactable it, GameState state)
+    {
+        var thing = it.transform.Find("Object");
+        var shown = it.GetComponent<FlagSwitch>();
+        if ((it.kind == Interactable.Kind.Inspect || it.kind == Interactable.Kind.Memory) && shown && it.flag != "" && !state.Has(it.flag) && shown.hideWhen.Split(',').Contains(it.flag))
+            Flight.Copy(thing ? thing : it.transform, Flight.ToHero(it.Point));
+        else if (it.kind == Interactable.Kind.Restore || it.kind == Interactable.Kind.Mechanism || it.kind == Interactable.Kind.Puzzle || it.kind == Interactable.Kind.Final)
+            Nudge.Rock(thing);
     }
 
     static void Puzzle(Interactable it, Main main)

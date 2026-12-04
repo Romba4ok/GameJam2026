@@ -15,7 +15,7 @@ public static partial class SceneBuilder
 
     static Material coal, brick, cobble, wood, gold, paper, blue, wine, violet, grey, iron, glow, ghost, rainMat;
     static Material parquet, boards, darkwood, wallGreen, wallViolet, plaster, plasterDark, tiles, tileFloor, stone, flagstone, marble,
-        leather, velvet, linen, brass, glass, soot, wax, flame, spark, mist, mote, books1, books2, books3, books4;
+        leather, velvet, linen, brass, glass, soot, wax, flame, spark, mist, steam, mote, books1, books2, books3, books4;
 
     static void MakeMaterials()
     {
@@ -57,6 +57,7 @@ public static partial class SceneBuilder
         spark = Soft("Spark", new Color(1f, 0.86f, 0.56f, 0.75f), true);
         mote = Soft("Mote", new Color(1f, 0.9f, 0.7f, 0.35f), true);
         mist = Soft("Mist", new Color(0.55f, 0.65f, 0.78f, 0.075f), false);
+        steam = Soft("Steam", new Color(0.86f, 0.86f, 0.84f, 0.17f), false);
         books1 = Surface("BookRed", "leather", "D8605A", 0.5f, 0.75f);
         books2 = Surface("BookGreen", "leather", "7FA886", 0.5f, 0.75f);
         books3 = Surface("BookBlue", "leather", "7C94C0", 0.5f, 0.75f);

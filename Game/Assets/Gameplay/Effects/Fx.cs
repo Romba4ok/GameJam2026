@@ -126,6 +126,16 @@ public static class Fx
         }
     }
 
+    // Тяжёлое встало на место: пыль, лязг и дрожь камеры, если герой рядом.
+    public static void Thud(Vector3 at)
+    {
+        if (!Application.isPlaying) return;
+        Sparks(at, Hex("5A5448"), 22, 2.5f);
+        Sounds.Play(Sfx.Metal);
+        var hero = PlayerController.Current;
+        if (hero && hero.View && Vector3.Distance(hero.transform.position, at) < 16f) hero.View.Shake(0.3f);
+    }
+
     public static void Flash(Vector3 point, Color color, float intensity = 3f)
     {
         if (!Application.isPlaying) return;

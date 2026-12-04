@@ -107,6 +107,9 @@ public class LoopMechanism : MonoBehaviour
                 Driving = false;
                 if (driveLocks) ForceLock(driveTo);
                 else parked = driveTo;
+                Apply();
+                Fx.Thud(part.position);
+                return;
             }
             Apply();
             return;
