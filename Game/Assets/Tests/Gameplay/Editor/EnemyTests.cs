@@ -6,7 +6,29 @@ using static TestRunner;
 
 public static class EnemyTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.models", Models), ("world.models", World) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.stuck", Stuck), ("enemies.models", Models), ("world.models", World) };
+
+    // Первый Артур, касающийся стены, уходит от неё, а не дрожит на месте.
+    static void Stuck()
+    {
+        var p = TestWorld.Create();
+        var boss = TestWorld.Enemy<Doppelganger>("doppelganger", new Vector3(0, 0, 3), "doppelganger");
+        TestWorld.Box(new Vector3(0, 1.5f, 3.8f), new Vector3(12, 3, 0.9f)); // стена за спиной, вплотную
+        var start = boss.transform.position;
+        var last = start;
+        var heading = 0f;
+        var turns = 0;
+        TestWorld.Run(p, 3f, dt =>
+        {
+            boss.Tick(dt, p);
+            var x = boss.transform.position.x - last.x;
+            last = boss.transform.position;
+            if (Mathf.Abs(x) < 0.001f) return;
+            if (heading * x < 0) turns++;
+            heading = x;
+        });
+        Check(Vector3.Distance(boss.transform.position, start) > 1f && turns <= 3, $"у стены уходит в сторону без дрожи: разворотов {turns}");
+    }
 
     // Модели из Assets/Art: стоят на полу, смотрят вперёд (+Z) и сохранили части для анимации.
     static void Models()

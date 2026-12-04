@@ -155,7 +155,12 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     {
         var from = transform.position + Vector3.up * 0.9f;
         foreach (var hit in Physics.SphereCastAll(from, radius * 0.8f, direction, distance, ~0, QueryTriggerInteraction.Ignore))
-            if (!hit.transform.IsChildOf(transform)) return true;
+        {
+            if (hit.transform.IsChildOf(transform)) continue;
+            // Уже касаемся: шаг прочь разрешён, иначе враг застревает у стены намертво.
+            if (hit.distance <= 0 && Vector3.Dot(direction, Flat(hit.collider.bounds.ClosestPoint(from) - from)) <= 0.001f) continue;
+            return true;
+        }
         return false;
     }
 

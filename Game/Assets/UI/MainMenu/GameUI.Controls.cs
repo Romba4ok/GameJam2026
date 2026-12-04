@@ -65,6 +65,14 @@ public partial class GameUI
         if (Event.current.type == EventType.Repaint) listAt = Mathf.Lerp(listAt, listGoal, 1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
         DrawRows();
         DrawRail(heading);
+        // Щелчок по пустому месту вокруг таблицы закрывает экран.
+        var e = Event.current;
+        if (active && e.type == EventType.MouseDown && e.button == 0 && !MenuLayout.ControlsPanel.Contains(e.mousePosition))
+        {
+            e.Use();
+            M.Sounds.Press();
+            Back();
+        }
     }
 
     void DrawRows()

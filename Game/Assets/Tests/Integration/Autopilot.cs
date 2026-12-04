@@ -15,6 +15,7 @@ public class Autopilot : MonoBehaviour
     string volumeProbe; // "write" или "read": проверка сохранения громкости между запусками
     int checks;
     bool cutProbe; // "-cutscenes": только кат-сцены, каждый кадр снимком
+    bool paperProbe; // "-papers": стол, бумаги, журнал, прохожие и движение Первого Артура
     float deadline;
     string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
 
@@ -36,6 +37,7 @@ public class Autopilot : MonoBehaviour
         var pilot = new GameObject("Autopilot").AddComponent<Autopilot>();
         pilot.shots = args[at + 1];
         pilot.cutProbe = args.Contains("-cutscenes");
+        pilot.paperProbe = args.Contains("-papers");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
     }
@@ -100,7 +102,11 @@ public class Autopilot : MonoBehaviour
 
     void CloseDialogs()
     {
-        for (var i = 0; i < 20 && M.UI.Panel == "modal"; i++) M.UI.Choose(0);
+        for (var i = 0; i < 20; i++)
+            if (M.UI.Panel == "modal") M.UI.Choose(0);
+            else if (M.UI.Panel == "doc") M.UI.CloseDocument();
+            else if (M.UI.Panel == "desk") M.UI.Close();
+            else break;
     }
 
     // met — повод остановиться раньше точки: идти дальше уже незачем.
@@ -153,7 +159,7 @@ public class Autopilot : MonoBehaviour
         while (M.FindFocus() != it)
         {
             if (Time.realtimeSinceStartup > until) { Fail("объект не берётся в фокус: " + title); yield break; }
-            P.WalkTo = goal;
+            P.WalkTo = it.Point; // люди на улице ходят: цель берём заново
             yield return null;
         }
         P.WalkTo = null;
@@ -168,6 +174,17 @@ public class Autopilot : MonoBehaviour
         }
         yield return Ready();
         CloseDialogs();
+        yield return Wait(0.15f);
+    }
+
+    // Подойти к столу, выбрать вещь в окне стола и закрыть всё.
+    IEnumerator FromDesk(string title)
+    {
+        yield return Use("Стол", keepOpen: true);
+        if (!M.UI.DeskTake(title)) Fail("нет на столе: " + title);
+        yield return null;
+        CloseDialogs();
+        yield return Ready();
         yield return Wait(0.15f);
     }
 
@@ -835,9 +852,123 @@ public class Autopilot : MonoBehaviour
     }
 
     // Показывает все кат-сцены в своих локациях и снимает каждый кадр под конец его движения.
+    IEnumerator PaperProbe()
+    {
+        IEnumerator Snap(string name)
+        {
+            yield return Wait(0.9f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(shots, name + ".png"));
+            yield return Wait(0.4f);
+        }
+        yield return Wait(1f);
+        cutProbe = true; // сцену «Стук в дверь» смотрим по кадрам, остальные пропускаются
+        M.NewGame();
+        for (var t = Time.realtimeSinceStartup + 20f; M.UI.CutsceneId != "wake" && Time.realtimeSinceStartup < t;) yield return null;
+        yield return Wait(0.5f);
+        M.UI.SkipCutscene();
+        yield return null;
+        Check(M.UI.CutsceneId == "visit", "после пробуждения стучит Элеонора");
+        for (var n = 1; M.UI.CutsceneId == "visit"; n++)
+        {
+            var line = M.UI.Subtitle;
+            yield return Wait(3.8f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(shots, $"visit_{n}.png"));
+            yield return Wait(0.3f);
+            if (M.UI.Subtitle == line) M.UI.NextShot();
+            yield return Wait(0.2f);
+        }
+        cutProbe = false;
+        for (var t = Time.realtimeSinceStartup + 10f; M.UI.Panel != "modal" && Time.realtimeSinceStartup < t;) yield return null;
+        CloseDialogs();
+        yield return Ready();
+        yield return Use("Стол", keepOpen: true);
+        Check(M.UI.Panel == "desk" && M.UI.DeskThings().Count >= 6, "у стола одно действие, в окне все вещи: " + M.UI.DeskThings().Count);
+        yield return Snap("desk");
+        foreach (var (title, shot) in new[] { ("Письмо", "letter"), ("Фотография", "photo"), ("Карманные часы", "watch"), ("Револьвер", "gun") })
+        {
+            Check(M.UI.DeskTake(title) && M.UI.Panel == "doc", "со стола открывается: " + title);
+            yield return Snap(shot);
+            M.UI.CloseDocument();
+            Check(M.UI.Panel == "desk", "после листа снова стол");
+        }
+        Check(S.Has("letter_read") && S.Has("watch_taken") && S.Has("revolver_taken"), "письмо прочитано, часы и револьвер взяты");
+        yield return Snap("desk_after");
+        M.UI.Close();
+        yield return Ready();
+        S.Give("keys_bundle");
+        yield return Snap("pickup");
+        foreach (var (key, title, text) in new[]
+        {
+            ("doc_order_arthur", "Заказ с вашей подписью", ItemDb.Items["doc_order_arthur"].description), ("История болезни", "История болезни", ""),
+            ("Медицинская карта", "Медицинская карта", ""), ("Приказ о заключении", "Приказ о заключении", ""),
+            ("doc_future_newspaper", "Газета", ItemDb.Items["doc_future_newspaper"].description), ("doc_clockmaker_journal", "Журнал", ItemDb.Items["doc_clockmaker_journal"].description),
+        })
+        {
+            M.UI.Read(key, title, text);
+            yield return Snap("leaf_" + key);
+            M.UI.CloseDocument();
+        }
+        foreach (var id in new[] { "doc_order_arthur", "doc_clockmaker_journal", "testimony_hale", "echo_lamp" }) S.Give(id);
+        M.UI.Open("journal");
+        yield return Snap("journal");
+        M.UI.JournalTab(5);
+        yield return Snap("journal_awards");
+        M.UI.Close();
+        M.UI.Open("controls");
+        yield return Snap("controls");
+        M.UI.Close();
+
+        M.UI.DebugGo("street");
+        yield return Ready();
+        CloseDialogs();
+        M.UI.SkipCutscene();
+        yield return Wait(0.5f);
+        CloseDialogs();
+        var walkers = FindObjectsByType<Patrol>(FindObjectsSortMode.None);
+        var before = walkers.Select(w => w.transform.position).ToArray();
+        P.SpawnAt(new Vector3(0, 0.2f, 1f), Quaternion.identity, false);
+        yield return Wait(14f); // всплывающие находки уходят
+        before = walkers.Select(w => w.transform.position).ToArray();
+        yield return Snap("street_1");
+        P.SpawnAt(new Vector3(0, 0.2f, 1.2f), Quaternion.identity, false);
+        yield return Wait(5f);
+        yield return Snap("street_2");
+        Check(walkers.Length == 2 && walkers.Select((w, i) => Vector3.Distance(w.transform.position, before[i])).All(d => d > 1f), "констебль и свидетель ходят по улице");
+
+        M.UI.DebugGo("boss");
+        yield return Ready();
+        CloseDialogs();
+        keepAlive = true;
+        var boss = Doppelganger.Active;
+        var last = boss.transform.position;
+        var heading = Vector3.zero;
+        int turns = 0, frames = 0;
+        var path = 0f;
+        for (var t = Time.time + 12f; Time.time < t && boss && !boss.IsDead;)
+        {
+            yield return new WaitForSeconds(0.1f);
+            Sustain();
+            CloseDialogs();
+            var step = boss.transform.position - last;
+            step.y = 0;
+            last = boss.transform.position;
+            path += step.magnitude;
+            frames++;
+            if (step.magnitude < 0.03f) continue;
+            if (heading != Vector3.zero && Vector3.Dot(step.normalized, heading) < -0.5f) turns++;
+            heading = step.normalized;
+        }
+        yield return Snap("boss");
+        Check(path > 5f && turns <= 8, $"Первый Артур движется без дрожи: путь {path:0.0} м, разворотов {turns} за {frames} замеров");
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+
     IEnumerator CutsceneProbe()
     {
-        IEnumerator Watch(string id, Action begin)
+        IEnumerator Watch(string id, Action begin, bool chained = false)
         {
             begin();
             for (var t = Time.realtimeSinceStartup + 20f; M.UI.CutsceneId != id && Time.realtimeSinceStartup < t;) yield return null;
@@ -851,12 +982,14 @@ public class Autopilot : MonoBehaviour
                 if (M.UI.Subtitle == line) M.UI.NextShot();
                 yield return Wait(0.2f);
             }
+            if (chained) yield break; // следом сразу идёт другая сцена
             Check(P.View.enabled && !M.Frozen && !P.Posing, "после сцены камера и мир вернулись: " + id);
             CloseDialogs();
             yield return Wait(0.3f);
         }
         yield return Wait(1f);
-        yield return Watch("wake", M.NewGame);
+        yield return Watch("wake", M.NewGame, true);
+        yield return Watch("visit", () => { });
         yield return Watch("thirteen", () => M.UI.DebugGo("street"));
         yield return Watch("creature", () => M.UI.DebugGo("workshop"));
         yield return Watch("memory", () => Foe("faceless_1").Hit(100000f, Foe("faceless_1").Centre, false, BulletKind.Normal));
@@ -878,6 +1011,11 @@ public class Autopilot : MonoBehaviour
         if (volumeProbe != null)
         {
             yield return VolumeProbe();
+            yield break;
+        }
+        if (paperProbe)
+        {
+            yield return PaperProbe();
             yield break;
         }
         if (cutProbe)
@@ -912,7 +1050,7 @@ public class Autopilot : MonoBehaviour
         // ---------- Пролог: второй стук ----------
         yield return Use("Дверь на улицу");
         Check(M.LoadedLocation == "Office", "дверь кабинета заперта до пролога");
-        yield return Use("Письмо");
+        yield return FromDesk("Письмо");
         Check(S.Has("letter_read") && Find("Дверь") != null, "письмо прочитано: в дверь стучат");
         yield return Use("Дверь", keepOpen: true);
         yield return Say("Открыть дверь");
@@ -927,8 +1065,8 @@ public class Autopilot : MonoBehaviour
         Check(S.Has("voice_heard") && S.Has("second_knock_answered"), "голос из тринадцатого часа");
         yield return Use("Эхо: отпечаток ладони");
         yield return Use("Эхо: карточка пропавшей");
-        yield return Use("Карманные часы");
-        yield return Use("Револьвер");
+        yield return FromDesk("Карманные часы");
+        yield return FromDesk("Револьвер");
         Check(P.HasAbility("unlock_stop") && S.Has("corridor_echo_seen") && S.Has("missing_card_found"), "пролог: часы, эхо в коридоре, карточка пропавшей");
         yield return Door("Дверь на улицу", "London");
         Check(S.Quests.Completed.Contains("q_prologue"), "пролог завершён");

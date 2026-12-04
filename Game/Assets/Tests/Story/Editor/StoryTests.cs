@@ -12,6 +12,7 @@ public static class StoryTests
 {
     public static (string, Action)[] Suites => new (string, Action)[]
     {
+        ("story.leaves", LeafSuite),
         ("inventory", InventorySuite), ("progression", ProgressionSuite), ("quests", QuestSuite), ("prologue", PrologueSuite),
         ("investigation", InvestigationSuite), ("asylum", AsylumSuite), ("archive", ArchiveSuite), ("dialogs", DialogSuite),
         ("inheritance", InheritanceSuite), ("endings", EndingSuite), ("cycles", CycleSuite), ("achievements", AchievementSuite),
@@ -366,6 +367,20 @@ public static class StoryTests
         loaded.Reset();
         Check(loaded.Flags.Count == 0 && loaded.Cycles == 0 && !Of(loaded).HasUpgrade("stop_duration_1"), "новая игра сбрасывает прогресс");
         SaveSystem.Erase(path);
+    }
+
+    // Каждый документ рисуется бумагой, а названные игроком — своим видом.
+    static void LeafSuite()
+    {
+        Check(ItemDb.Items.Where(p => p.Value.type == "document").All(p => Leaves.Of(p.Key, p.Value.name, p.Value.description).kind != LeafKind.Thing), "документы — это листы, а не вещи");
+        var order = Leaves.Of("doc_order_arthur", "Заказ", ItemDb.Items["doc_order_arthur"].description);
+        Check(order.kind == LeafKind.Form && order.sign == "А. Блэквуд" && order.rows.Length > 2, "заказ на механизм — бланк с подписью");
+        var photo = Leaves.Of("Фотография", "Фотография", "");
+        Check(photo.kind == LeafKind.Photo && photo.body.Contains("Девочка лет семи. Имя на обороте стёрто, но пальцы сами ищут это место"), "фотография с подписью");
+        Check(Leaves.Of("История болезни", "История болезни", "").kind == LeafKind.Form && Leaves.Of("doc_letter", "Письмо", "").kind == LeafKind.Letter, "история болезни и письмо");
+        var news = Leaves.Of("doc_future_newspaper", "Газета", ItemDb.Items["doc_future_newspaper"].description);
+        Check(news.kind == LeafKind.News && news.fresh.StartsWith("Элеонора Уорд"), "газета с заголовком из некролога");
+        Check(Leaves.Of("revolver", "Револьвер", "x").kind == LeafKind.Thing, "вещь показывается картинкой");
     }
 
     static void WorldSuite()

@@ -29,6 +29,7 @@ public class GameState
     public IPlayer Player;
     public event Action Changed;
     public event Action<string> Notice;
+    public event Action<string> Taken; // вещь попала в руки: интерфейс показывает, что именно
     public event Action<Quest> QuestClosed;
     public event Action<string> Cue; // звуковые и визуальные сюжетные события: knock, bell, voice
 
@@ -81,6 +82,7 @@ public class GameState
     {
         if (!Inventory.Add(id)) return false;
         Notice?.Invoke("Получено: " + ItemDb.Items[id].name);
+        Taken?.Invoke(id);
         Touch();
         return true;
     }
@@ -93,6 +95,7 @@ public class GameState
         var id = ItemDb.Items.ContainsKey(kind) ? kind : "fragment";
         Inventory.Add(id, amount);
         Notice?.Invoke($"Получено: {ItemDb.Items[id].name} x{amount}");
+        Taken?.Invoke(id);
         Touch();
     }
 

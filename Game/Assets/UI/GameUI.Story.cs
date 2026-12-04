@@ -143,7 +143,7 @@ public partial class GameUI
                 {
                     cipherMessage = "";
                     Sounds.Bell(0.8f);
-                    Show("Запись первого запуска", ItemDb.Items["doc_first_launch"].description + "\n\nПисьма в кабинете вы оставляли себе сами — перед каждым сбросом.");
+                    Read("doc_first_launch", "Запись первого запуска", ItemDb.Items["doc_first_launch"].description + "\n\nПисьма в кабинете вы оставляли себе сами — перед каждым сбросом.");
                 }
                 else cipherMessage = known ? "Шестерни провернулись и встали. Код не тот." : "Без третьего символа механизм не двигается.";
             }
@@ -180,20 +180,21 @@ public partial class GameUI
 
     // ---------- хронология ----------
 
-    void Chronology()
+    List<string> Chronology()
     {
-        GUILayout.Label("<b>Ночь " + (S.Cycles + 1) + "</b>" + (S.Inherited != "" ? " · записка прошлого Артура: " + Inheritance.Text(S.Inherited) : ""), label);
+        var lines = new List<string> { "<b>Ночь " + (S.Cycles + 1) + "</b>" + (S.Inherited != "" ? " · записка прошлого Артура: " + Inheritance.Text(S.Inherited) : "") };
         foreach (var p in Timeline.Puzzles)
         {
             if (!p.needs.Any(S.Has)) continue;
-            GUILayout.Label($"<b>{p.title}</b>: " + (S.Has(p.flag) ? "совмещено" : p.needs.All(S.Has) ? "оба эхо найдены, можно совмещать" : "найдено одно эхо из двух"), label);
+            lines.Add($"<b>{p.title}</b>: " + (S.Has(p.flag) ? "совмещено" : p.needs.All(S.Has) ? "оба эхо найдены, можно совмещать" : "найдено одно эхо из двух"));
             if (S.Has(p.flag))
-                foreach (var e in p.Merge(p.Solution)) GUILayout.Label($"   {e.t:0.0} с — {e.label}", small);
+                foreach (var e in p.Merge(p.Solution)) lines.Add($"      {e.t:0.0} с — {e.label}");
         }
-        foreach (var q in Timeline.Questions.Where(q => S.Has(q.flag))) GUILayout.Label("Вывод: " + q.answers[q.correct], label);
-        if (S.Has("asylum_bells_heard")) GUILayout.Label("Звонки лечебницы: влево, вправо, снова вправо — третий повторил второй." + (S.Has("asylum_bell_puzzle_solved") ? " Настоящих звонков два: открыто южное крыло." : ""), label);
-        if (S.Has("archive_cipher_partial")) GUILayout.Label("Протокол: КЛЮЧ, ЛУНА, " + (S.Has("archive_cipher_complete") ? "ПЕСОЧНЫЕ ЧАСЫ" : "?") + ", КОЛОКОЛ (читать с конца)", label);
-        foreach (var q in Quests.All.Where(q => S.Quests.Completed.Contains(q.id))) GUILayout.Label("✔ " + q.name, small);
+        foreach (var q in Timeline.Questions.Where(q => S.Has(q.flag))) lines.Add("Вывод: " + q.answers[q.correct]);
+        if (S.Has("asylum_bells_heard")) lines.Add("Звонки лечебницы: влево, вправо, снова вправо — третий повторил второй." + (S.Has("asylum_bell_puzzle_solved") ? " Настоящих звонков два: открыто южное крыло." : ""));
+        if (S.Has("archive_cipher_partial")) lines.Add("Протокол: КЛЮЧ, ЛУНА, " + (S.Has("archive_cipher_complete") ? "ПЕСОЧНЫЕ ЧАСЫ" : "?") + ", КОЛОКОЛ (читать с конца)");
+        foreach (var q in Quests.All.Where(q => S.Quests.Completed.Contains(q.id))) lines.Add("✔ " + q.name);
+        return lines;
     }
 
     void ChronologyButtons()

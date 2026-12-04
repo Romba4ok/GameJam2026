@@ -183,7 +183,7 @@ public static partial class SceneBuilder
     {
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
-                || t.name.StartsWith("Cutscene") || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>())
+                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>())
                 return true;
         return false;
     }
@@ -257,27 +257,49 @@ public static partial class SceneBuilder
         room.range = 14;
 
         // ---------- Пролог: второй стук ----------
+        // Всё на столе открывается одним действием: окно со всеми вещами.
+        var workdesk = Zone("Стол", new Vector3(0.2f, 0.82f, 3.25f), new Vector3(2.9f, 0.55f, 1.05f), "");
+        Use(workdesk, Kind.Desk, "Стол", "Посмотреть, что на столе");
+        Glint(workdesk.transform, new Vector3(0.2f, 1.55f, 3.25f), "E3C27E");
+
         const string letter = "«Впусти Элеонору, когда она постучит.\nКогда услышишь её снова, спроси через дверь, который час».\n\nПочерк ваш. Чернила ещё не высохли.";
         var desk = Thing("Письмо", new Vector3(-0.6f, 0.82f, 3.02f), new Vector3(0.4f, 0.05f, 0.5f), Sheet("letter", "E8E0CC", 0.3f, 0.42f, true), 0);
         Use(desk, Kind.Inspect, "Письмо", "Прочитать письмо", letter, "doc_letter", "letter_read");
+        OnDesk(workdesk, desk);
+
+        var watch = Thing("Часы", new Vector3(0.15f, 0.82f, 3.0f), new Vector3(0.3f, 0.08f, 0.34f), PocketWatch, 0);
+        Use(watch, Kind.Inspect, "Карманные часы", "Взять карманные часы", "Часы идут назад. Если сжать их в кулаке, мир замирает (Q).", "pocket_watch", "watch_taken");
+        When(watch, "", "watch_taken");
+        OnDesk(workdesk, watch);
+        var gun = Thing("Револьвер", new Vector3(1.15f, 0.82f, 3.1f), new Vector3(0.48f, 0.12f, 0.3f), RevolverOnCloth, 0);
+        Use(gun, Kind.Inspect, "Револьвер", "Взять револьвер", "Шесть камор. Из одной пахнет свежим порохом.", "revolver", "revolver_taken");
+        When(gun, "", "revolver_taken");
+        OnDesk(workdesk, gun);
+        var photo = Thing("Фото девочки", new Vector3(-1.15f, 0.82f, 3.45f), new Vector3(0.3f, 0.38f, 0.16f), Portrait("portrait_b", 0.24f, 0.32f), 0);
+        photo.transform.Find("Object").rotation = Quaternion.Euler(0, 180, 0);
+        Use(photo, Kind.Inspect, "Фотография", "Рассмотреть фотографию", "Девочка лет семи. Имя на обороте стёрто, но пальцы сами ищут это место.");
+        OnDesk(workdesk, photo);
+        var diary = Thing("Записная книжка", new Vector3(0.68f, 0.82f, 3.6f), new Vector3(0.26f, 0.06f, 0.34f), Dossier(leather, false), 0);
+        Use(diary, Kind.Inspect, "Записная книжка", "Открыть записную книжку", target: "journal");
+        OnDesk(workdesk, diary);
+        var file = Thing("Папка с делом", new Vector3(1.4f, 0.82f, 3.55f), new Vector3(0.34f, 0.06f, 0.42f), Dossier(linen, false), 0);
+        Use(file, Kind.Inspect, "Папка с делом", "Открыть папку", "Дело о пропавшем ребёнке. Закрыто вашей рукой.\n\nИмя залито чернилами, листы с выводами вырваны.");
+        OnDesk(workdesk, file);
+
+        var drawing = Thing("Рисунок Эмили", new Vector3(0.15f, 0.82f, 3.65f), new Vector3(0.36f, 0.05f, 0.46f), Sheet("letter", "F2E6C8", 0.32f, 0.42f), 0);
+        Use(drawing, Kind.Inspect, "Рисунок Эмили", "Взять рисунок", ItemDb.Items["emily_drawing"].description, "emily_drawing", "emily_drawing_found");
+        When(drawing, "inherit_drawing", "emily_drawing_found");
+        OnDesk(workdesk, drawing);
 
         // Записка, которую прошлый Артур оставил себе перед тринадцатым ударом.
         foreach (var m in Inheritance.Messages)
         {
-            var note = Paper("Записка " + m.id, new Vector3(-2.3f, 0, 3.4f));
+            var note = Thing("Записка " + m.id, new Vector3(-0.15f, 0.83f, 2.88f), new Vector3(0.3f, 0.05f, 0.36f), Sheet("letter", "E8E0CC", 0.24f, 0.3f, true), 0);
             Use(note, Kind.Inspect, "Записка из прошлой ночи", "Прочитать записку", m.text + "\n\nВаш почерк. Вы оставили её себе перед тринадцатым ударом.", "note_inherited", "inherited_message_read");
             When(note, "inherit_" + m.id.Substring(4));
+            OnDesk(workdesk, note);
         }
-        var drawing = Thing("Рисунок Эмили", new Vector3(0.15f, 0.82f, 3.65f), new Vector3(0.36f, 0.05f, 0.46f), Sheet("letter", "F2E6C8", 0.32f, 0.42f), 0);
-        Use(drawing, Kind.Inspect, "Рисунок Эмили", "Взять рисунок", ItemDb.Items["emily_drawing"].description, "emily_drawing", "emily_drawing_found");
-        When(drawing, "inherit_drawing", "emily_drawing_found");
-
-        var watch = Thing("Часы", new Vector3(0.15f, 0.82f, 3.0f), new Vector3(0.3f, 0.08f, 0.34f), PocketWatch, 0);
-        Use(watch, Kind.Inspect, "Карманные часы", "Взять карманные часы", "Часы идут назад. Если сжать их в кулаке, мир замирает (Q).", "pocket_watch", "watch_taken");
-        var gun = Thing("Револьвер", new Vector3(1.15f, 0.82f, 3.1f), new Vector3(0.48f, 0.12f, 0.3f), RevolverOnCloth, 0);
-        Use(gun, Kind.Inspect, "Револьвер", "Взять револьвер", "Шесть камор. Из одной пахнет свежим порохом.", "revolver", "revolver_taken");
-        var photo = Thing("Фото девочки", new Vector3(-3.6f, 0, 0.9f), new Vector3(0.3f, 0.38f, 0.16f), Portrait("portrait_b", 0.24f, 0.32f));
-        Use(photo, Kind.Inspect, "Фотография", "Рассмотреть фотографию", "Девочка лет семи. Имя на обороте стёрто, но пальцы сами ищут это место.");
+        VisitStage();
 
         // Газета из завтра: появляется, когда Элеонора её приносит. На снимке потом проступает констебль.
         var news = Thing("Газета", new Vector3(2.9f, 0, 1.2f), new Vector3(0.42f, 0.05f, 0.52f), Sheet("newspaper", "D8D0BC", 0.38f, 0.48f));
@@ -358,8 +380,12 @@ public static partial class SceneBuilder
         // ---------- Глава I: убийство, которого ещё не было ----------
         // Разбитый фонарь и констебль Хейл.
         BrokenLamp(new Vector3(-5.5f, 0.15f, 9));
-        var hale = Constable("Констебль Хейл", new Vector3(-3.2f, 0, 11));
+        var hale = Constable("Констебль Хейл", new Vector3(-2.4f, 0, 10.5f));
         Use(hale, Kind.Talk, "Констебль Эдвард Хейл", "Поговорить с констеблем", target: "hale");
+        Walks(hale, new Vector3(-2.4f, 0, 16.5f), 0.85f);
+        var witness = Witness("Свидетель из петли", new Vector3(2.3f, 0, 12.5f), 0, false);
+        Use(witness, Kind.Talk, "Свидетель из петли", "Выслушать свидетеля", target: "street_witness");
+        Walks(witness, new Vector3(2.3f, 0, 4.5f), 0.6f);
         var lamp = EchoMark("Эхо у фонаря", new Vector3(-3.3f, 0, 8.6f));
         Use(lamp, Kind.Echo, "Эхо у разбитого фонаря", "Увидеть эхо (прошлая ночь)",
             "Дождь замирает. Прошлая ночь: выстрел — и фонарь брызжет стеклом. Хейл бежит к площади. Бьёт колокол. Потом — ещё один хлопок, и Хейл оборачивается к северным воротам, где стоит человек в вашем пальто.\n\nДорожка записана в журнал (J, «Хронология»).",

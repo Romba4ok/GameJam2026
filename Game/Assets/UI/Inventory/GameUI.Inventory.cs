@@ -426,16 +426,24 @@ public partial class GameUI
         var item = ItemDb.Items[invPick];
         var sheet = InventoryLayout.Sheet;
         var memory = invSheet == "memory";
+        if (!memory)
+        {
+            // Документ в руках выглядит так же, как там, где его нашли.
+            var page = Leaves.Of(invPick, item.name, item.description);
+            var noted = page.note != "" ? TextHeight(page.note, 25, sheet.width - 40) + 30 : 0;
+            DrawLeaf(page, new Rect(sheet.x, sheet.y, sheet.width, sheet.height - noted), alpha);
+            DrawNote(page.note, sheet, alpha);
+            return;
+        }
         Picture(BookArt("sheet"), new Rect(sheet.x - 24, sheet.y - 24, sheet.width + 48, sheet.height + 48), alpha);
         Typeset(new Rect(sheet.x + 50, sheet.y + 42, sheet.width - 100, 110), item.name, 46, Print, alpha, true, TextAnchor.MiddleCenter, true);
         Picture(BookArt("rule"), new Rect(sheet.x + 90, sheet.y + 160, sheet.width - 180, 7), alpha);
-        var body = memory ? MemoryText(item) : item.description;
-        var view = new Rect(sheet.x + 70, sheet.y + 190, sheet.width - 140, memory ? 420 : 500);
+        var body = MemoryText(item);
+        var view = new Rect(sheet.x + 70, sheet.y + 190, sheet.width - 140, 420);
         var height = TextHeight(body, 33, view.width - 24);
         sheetScroll = GUI.BeginScrollView(view, sheetScroll, new Rect(0, 0, view.width - 24, height));
         Typeset(new Rect(0, 0, view.width - 24, height), body, 33, Print, alpha, false, TextAnchor.UpperCenter, true);
         GUI.EndScrollView();
-        if (!memory) return;
         var choices = new[] { ("Поглотить", "absorb"), ("Сохранить", "keep") };
         for (var i = 0; i < choices.Length; i++)
         {

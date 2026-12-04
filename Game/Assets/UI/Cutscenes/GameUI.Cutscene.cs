@@ -11,11 +11,11 @@ public partial class GameUI
 {
     public static readonly (string id, string title)[] Cutscenes =
     {
-        ("wake", "Пробуждение"), ("thirteen", "Тринадцатый час"), ("creature", "Первое существо"),
+        ("wake", "Пробуждение"), ("visit", "Стук в дверь"), ("thirteen", "Тринадцатый час"), ("creature", "Первое существо"),
         ("memory", "Потерянное воспоминание"), ("truth", "Раскрытие истины"), ("meeting", "Финальная встреча"),
     };
 
-    // Сцены, которые начинаются сами, когда в локации появился сюжетный флаг. Остальные две зовут напрямую.
+    // Сцены, которые начинаются сами, когда в локации появился сюжетный флаг. Остальные зовут напрямую.
     static readonly (string id, string location, string flag)[] CutTriggers =
     {
         ("thirteen", "London", "london_reached"), ("creature", "Clockmaker", "workshop_entered"),
@@ -83,7 +83,7 @@ public partial class GameUI
 
     IEnumerator Scene(string id)
     {
-        yield return id == "wake" ? Wake() : id == "thirteen" ? Thirteen() : id == "creature" ? Creature()
+        yield return id == "wake" ? Wake() : id == "visit" ? Visit() : id == "thirteen" ? Thirteen() : id == "creature" ? Creature()
             : id == "memory" ? Memory() : id == "truth" ? Truth() : Meeting();
         EndCutscene(true);
     }
@@ -229,8 +229,76 @@ public partial class GameUI
         eyes = 0;
         yield return CutShot(V(0.65f, 1.55f, 3.75f), V(0.35f, 1.2f, 3.3f), V(0.15f, 0.85f, 3f), V(0.15f, 0.85f, 3f), "",
             "Карманные часы на столе идут назад. Секунда за секундой.", 5.5f, backwards, 45f);
+    }
+
+    // Элеонора стучит в дверь кабинета, отдаёт Артуру запечатанное письмо и уходит.
+    IEnumerator Visit()
+    {
+        var stage = Stage("visit");
+        var guest = stage ? stage.transform.Find("Guest") : null;
+        if (guest)
+        {
+            var rest = guest.position;
+            var turned = guest.rotation;
+            guest.gameObject.SetActive(false);
+            undo.Add(() => { if (guest) { guest.SetPositionAndRotation(rest, turned); guest.gameObject.SetActive(true); } });
+        }
+        Place(V(2.5f, 0.05f, 4.1f), V(5f, 0, 4.1f));
+        // Рука с конвертом протянута к Артуру; зонт из этой руки на время убран, иначе торчит копьём.
+        var umbrella = guest ? Fx.Find(guest, "Eleanor_Umbrella") : null;
+        if (umbrella)
+        {
+            umbrella.gameObject.SetActive(false);
+            undo.Add(() => { if (umbrella) umbrella.gameObject.SetActive(true); });
+        }
+        var arm = guest ? Fx.Find(guest, "Arm_R") : null;
+        if (arm)
+        {
+            var down = arm.localRotation;
+            arm.localRotation = down * Quaternion.Euler(-68f, 0, 0);
+            undo.Add(() => { if (arm) arm.localRotation = down; });
+        }
+        var offered = V(3.34f, 1.17f, 4.3f);
+        var raised = arm ? arm.localRotation : Quaternion.identity;
+        var knocked = 0;
+        yield return CutShot(V(0.9f, 1.8f, 5.9f), V(1.7f, 1.7f, 5.6f), V(5f, 1.5f, 4f), V(5f, 1.45f, 4f), "",
+            "Тишину разрывает стук в дверь. Кто-то пришёл за полночь.", 4.5f,
+            (k, t) =>
+            {
+                if (knocked > 1 || t < 0.4f + knocked * 1.8f) return;
+                knocked++;
+                global::Sounds.Knock();
+            });
+        Sounds.Play(Sfx.Door);
+        if (guest) guest.gameObject.SetActive(true);
+        var envelope = Temporary("Envelope", offered).transform;
+        Fx.Part(envelope, PrimitiveType.Cube, Vector3.zero, new Vector3(0.012f, 0.17f, 0.27f), Fx.Mat(Hex("D9CBA6"), false));
+        foreach (var side in new[] { -1, 1 })
+            Fx.Part(envelope, PrimitiveType.Sphere, new Vector3(side * 0.01f, 0, 0), new Vector3(0.012f, 0.055f, 0.055f), Fx.Mat(Hex("8E2A22"), false));
+        var light = Glow(envelope, Hex("FFD9A0"), 1.4f);
+        light.intensity = 0.7f;
+        yield return CutShot(V(2f, 1.75f, 6.1f), V(2.5f, 1.6f, 5.7f), V(3.2f, 1.3f, 4f), V(3.15f, 1.25f, 4f), "Элеонора",
+            "«Артур, меня просили отдать это ровно в полночь. На конверте твой почерк».", 6f);
+        yield return CutShot(V(2.5f, 1.65f, 5.9f), V(2.7f, 1.5f, 5.5f), V(3.25f, 1.2f, 4.15f), V(3.05f, 1.2f, 4.15f), "",
+            "Элеонора протягивает запечатанное письмо. Артур берёт его.", 5f,
+            (k, t) => envelope.position = Vector3.Lerp(offered, V(2.82f, 1.14f, 4.22f), Mathf.SmoothStep(0, 1, (t - 1.8f) / 2.2f)), 45f);
+        yield return CutShot(V(3.9f, 1.75f, 5.3f), V(3.7f, 1.7f, 5f), V(2.5f, 1.5f, 4.1f), V(2.5f, 1.45f, 4.1f), "Артур",
+            "«Почерк мой. Но я этого не писал».", 4.5f, null, 45f);
+        yield return CutShot(V(1.4f, 1.8f, 6.2f), V(1.5f, 1.75f, 6.1f), V(3.8f, 1.2f, 4f), V(4.6f, 1.2f, 4f), "Элеонора",
+            "«Прочти. Я сейчас вернусь — услышишь стук, впусти меня».", 5f,
+            (k, t) =>
+            {
+                if (!guest) return;
+                if (arm) arm.localRotation = Quaternion.Slerp(raised, raised * Quaternion.Euler(68f, 0, 0), t / 0.8f);
+                var way = Mathf.SmoothStep(0, 1, (t - 1.8f) / 2.6f);
+                guest.position = Vector3.Lerp(V(3.9f, 0, 4f), V(4.75f, 0, 4f), way);
+                guest.rotation = Quaternion.Euler(0, Mathf.Lerp(-90f, 90f, Mathf.Clamp01((t - 1.2f) / 0.6f)), 0);
+            });
+        if (guest) guest.gameObject.SetActive(false);
+        envelope.gameObject.SetActive(false);
+        Sounds.Play(Sfx.Door);
         yield return CutShot(V(-0.35f, 1.9f, 1.9f), V(-0.6f, 1.5f, 2.45f), V(-0.55f, 0.85f, 3f), V(-0.6f, 0.85f, 3.02f), "",
-            "Рядом письмо. Почерк ваш. Но вы не помните, чтобы его писали.", 6f, backwards, 45f);
+            "Письмо ложится на стол рядом с часами и револьвером.", 5.5f, null, 45f);
     }
 
     IEnumerator Thirteen()

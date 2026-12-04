@@ -23,10 +23,11 @@ public static class Director
         switch (it.kind)
         {
             case Interactable.Kind.Inspect:
-                if (it.item != "") state.Give(it.item);
+                var taken = it.item != "" && state.Give(it.item);
                 state.SetFlag(it.flag);
                 if (it.flag == "true_brake_found") ui.Show(it.title, it.text, ("Дальше", () => ui.PlayCutscene("meeting", ui.FirstArthur)));
-                else ui.Show(it.title, it.text);
+                else if (it.item == "" && (it.title == "Правая защёлка" || it.title == "Настоящий тормоз")) ui.Show(it.title, it.text);
+                else ui.Read(it.item != "" ? it.item : it.title, it.title, it.text, taken);
                 break;
             case Interactable.Kind.Door:
                 state.SetFlag(it.flag);
@@ -56,6 +57,9 @@ public static class Director
                 else if (!main.Player.HasAbility("unlock_restore")) ui.Show(it.title, it.lockedText);
                 else if (state.Restore(target, RestoreCost, it.flag)) ui.Show(it.title, it.text);
                 else ui.Notify("Не хватает временной энергии. Временной якорь рядом восстановит её.");
+                break;
+            case Interactable.Kind.Desk:
+                ui.OpenDesk(it);
                 break;
             case Interactable.Kind.Board:
                 ui.Open("board");
@@ -105,7 +109,7 @@ public static class Director
                 ui.OpenQuestion(parts[1]);
                 break;
             case "cipher":
-                if (state.Has("first_launch_heard")) ui.Show(it.title, ItemDb.Items["doc_first_launch"].description);
+                if (state.Has("first_launch_heard")) ui.Read("doc_first_launch", it.title, ItemDb.Items["doc_first_launch"].description);
                 else ui.Open("cipher");
                 break;
             case "bells":

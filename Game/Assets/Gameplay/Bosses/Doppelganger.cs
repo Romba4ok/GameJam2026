@@ -16,7 +16,12 @@ public class Doppelganger : Enemy
     public bool Shielded => Destroyed < 3;
     public float EleanorWait { get; private set; } = 3f;
 
-    float shot = 2f, pulse = 6f, zone = 2.5f, dodge, strafe = 1f;
+    const float TurnSpeed = 420f, SlideTime = 0.25f;
+
+    float shot = 2f, pulse = 6f, zone = 2.5f, dodge, strafe = 1f, flip, slide, stride;
+    bool closing, backing;
+    Vector3 slideStep, walked;
+    Transform legLeft, legRight;
 
     protected override void Configure()
     {
@@ -35,6 +40,9 @@ public class Doppelganger : Enemy
     {
         var model = Model(GameplayConfig.Current.bossModel);
         var gunArm = Fx.Find(model, "Arm_R");
+        legLeft = Fx.Find(model, "Leg_L");
+        legRight = Fx.Find(model, "Leg_R");
+        walked = transform.position;
         gunArm.localRotation = Quaternion.Euler(-80, 0, 5);
         Fx.Find(model, "Arm_L").localRotation = Quaternion.Euler(-6, 0, -5);
         // Тот же револьвер, что у Артура, в той же кисти.
@@ -105,13 +113,40 @@ public class Doppelganger : Enemy
 
     protected override void Think(float dt, PlayerController player)
     {
-        if (!Sees(player)) { MoveTo(player.transform.position, Speed, dt); return; }
+        var facing = transform.rotation;
+        flip -= dt;
+        if (slide > 0)
+        {
+            // Уклонение: быстрый скользящий шаг вместо мгновенного скачка.
+            var part = Mathf.Min(dt, slide);
+            slide -= part;
+            if (!Blocked(slideStep.normalized, slideStep.magnitude * part / SlideTime + 0.1f)) transform.position += slideStep * (part / SlideTime);
+        }
+        if (!Sees(player)) { if (slide <= 0) MoveTo(player.transform.position, Speed, dt); return; }
         var to = Flat(player.transform.position - transform.position);
         var distance = to.magnitude;
-        var side = Vector3.Cross(Vector3.up, to.normalized) * strafe;
-        if (distance > 11f) MoveTo(player.transform.position, Speed, dt);
-        else if (!MoveTo(transform.position + (distance < 5f ? -to.normalized + side : side), Speed * 0.8f, dt)) strafe = -strafe;
-        Face(to);
+        // Пороги с запасом: на границе дистанции он не мечется туда-сюда.
+        if (distance > 12f) closing = true;
+        else if (distance < 9f) closing = false;
+        if (distance < 4.5f) backing = true;
+        else if (distance > 6.5f) backing = false;
+        if (slide <= 0)
+        {
+            if (closing) MoveTo(player.transform.position, Speed, dt);
+            else
+            {
+                var side = Vector3.Cross(Vector3.up, to.normalized) * strafe;
+                var goal = transform.position + (backing ? side * 0.6f - to.normalized : side) * 2f;
+                // Упёрся: сторону меняем не чаще раза в секунду, иначе он дрожит на месте.
+                // Прижат спиной: отступить некуда, уходит вбок.
+                if (!MoveTo(goal, Speed * 0.8f, dt) && !(backing && MoveTo(transform.position + side * 2f, Speed * 0.8f, dt)) && flip <= 0)
+                {
+                    strafe = -strafe;
+                    flip = 1.2f;
+                }
+            }
+        }
+        if (to.sqrMagnitude > 0.001f) transform.rotation = Quaternion.RotateTowards(facing, Quaternion.LookRotation(to), TurnSpeed * dt);
 
         if ((shot -= dt) <= 0)
         {
@@ -147,11 +182,24 @@ public class Doppelganger : Enemy
             if (!Blocked(step, 2f))
             {
                 Fx.Echo(transform, transform.position, 0.4f);
-                transform.position += step * 2f;
+                slideStep = step * 2f;
+                slide = SlideTime;
                 dodge = 2.5f;
             }
         }
         return false;
+    }
+
+    protected override void Show()
+    {
+        base.Show();
+        // Шаг по пройденному пути: на месте ноги замирают.
+        var moved = Flat(transform.position - walked).magnitude;
+        walked = transform.position;
+        stride = moved > 0.0005f ? stride + Mathf.Min(moved, 0.2f) * 4.5f : Mathf.MoveTowards(stride, Mathf.Round(stride / Mathf.PI) * Mathf.PI, Time.deltaTime * 6f);
+        var swing = Mathf.Sin(stride) * 24f;
+        if (legLeft) legLeft.localRotation = Quaternion.Euler(swing, 0, 0);
+        if (legRight) legRight.localRotation = Quaternion.Euler(-swing, 0, 0);
     }
 
     protected override string Deflect => "Пули проходят сквозь него: он держится вне времени. Разбейте три временных якоря.";

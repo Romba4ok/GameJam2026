@@ -63,6 +63,34 @@ public static partial class SceneBuilder
         stage.SetActive(false);
     }
 
+    // Вещь лежит на столе и берётся из окна стола: сама в мире не выбирается.
+    static void OnDesk(GameObject table, GameObject thing)
+    {
+        thing.transform.SetParent(table.transform, true);
+        thing.GetComponent<Interactable>().enabled = false;
+        foreach (var spark in thing.GetComponentsInChildren<global::Glint>()) UnityEngine.Object.DestroyImmediate(spark.gameObject);
+    }
+
+    // Элеонора на пороге кабинета с письмом: нужна только кат-сцене «Стук в дверь».
+    static void VisitStage()
+    {
+        var stage = Group("Cutscene visit");
+        var guest = Node("Guest", new Vector3(3.9f, 0, 4f), -90, stage.transform);
+        Human(guest, "Eleanor");
+        Point(stage.transform, new Vector3(3.2f, 2.4f, 5f), "FFC98A", 4f, 1.4f);
+        stage.SetActive(false);
+    }
+
+    // Ходит по улице туда и обратно. Поворачивается весь человек, поэтому тело смотрит прямо по корню.
+    static void Walks(GameObject person, Vector3 to, float speed)
+    {
+        person.transform.Find("Body").localRotation = Quaternion.identity;
+        var walk = person.AddComponent<Patrol>();
+        walk.from = person.transform.position;
+        walk.to = to;
+        walk.speed = speed;
+    }
+
     // Зеркало, девочка Эмили и предыдущий Артур — плоским отражением в стекле.
     static void PastStage(Vector3 at)
     {

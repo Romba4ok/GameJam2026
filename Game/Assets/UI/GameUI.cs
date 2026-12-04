@@ -17,7 +17,7 @@ public partial class GameUI : MonoBehaviour
     readonly List<(string text, float until)> notices = new List<(string, float)>();
     string modalTitle = "", modalBody = "", returnTo = "menu";
     int tab, hours = 12, minutes;
-    float echoUntil, width;
+    float echoUntil, width, modalAt;
     Vector2 scroll;
     GUIStyle title, label, small, button;
 
@@ -39,6 +39,7 @@ public partial class GameUI : MonoBehaviour
         else if (panel == "board") BoardOpened();
         else if (panel == "inventory") InventoryOpened();
         else if (panel == "quests") QuestsOpened();
+        else if (panel == "journal") journalAt = Time.unscaledTime;
         else OptionsOpened(panel);
     }
 
@@ -46,6 +47,7 @@ public partial class GameUI : MonoBehaviour
 
     public void Show(string heading, string body, params (string, Action)[] options)
     {
+        modalAt = Time.unscaledTime;
         modalTitle = heading;
         modalBody = body;
         Choices.Clear();
@@ -71,7 +73,11 @@ public partial class GameUI : MonoBehaviour
 
     public void EchoFlash() => echoUntil = Time.unscaledTime + 6f;
 
-    public void Prologue() => PlayCutscene("wake", PrologueWindow);
+    public void Prologue()
+    {
+        ForgetPickups(); // находки прошлой ночи не всплывают в новой
+        PlayCutscene("wake", () => PlayCutscene("visit", PrologueWindow));
+    }
 
     void PrologueWindow()
     {
@@ -80,7 +86,7 @@ public partial class GameUI : MonoBehaviour
         Show(looped ? $"Снова полночь. Ночь {S.Cycles + 1}" : "Пролог. Второй стук",
             (looped
                 ? "Дождь. Тринадцать ударов. Вы снова просыпаетесь за столом. Часы идут назад, на столе письмо вашей рукой" + (S.Inherited != "" ? " — и ещё одна записка, которую вы оставили себе." : ".")
-                : "Дождь. Тиканье часов. Вы просыпаетесь за рабочим столом. Последнее, что вы помните, — как закрыли дело о пропавшем ребёнке.\n\nКарманные часы на столе идут назад. Рядом письмо, написанное вашей рукой.")
+                : "Дождь. Тиканье часов. Вы просыпаетесь за рабочим столом. Последнее, что вы помните, — как закрыли дело о пропавшем ребёнке.\n\nЭлеонора принесла письмо, написанное вашей рукой. Подойдите к столу и посмотрите, что на нём лежит.")
             + "\n\nWASD — идти, мышь — смотреть, E — взаимодействовать, T — эхо прошлого.\nПолный список клавиш: Esc, «Управление».");
     }
 
@@ -219,6 +225,16 @@ public partial class GameUI : MonoBehaviour
             UpdateQuests(); // так же: Esc и K закрывают только журнал
             return;
         }
+        if (Panel == "doc" || Panel == "desk")
+        {
+            // Esc и Enter закрывают только это окно: паузу и инвентарь поверх него не открываем.
+            if (Controls.Down("pause") || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+            {
+                if (Panel == "doc") CloseDocument();
+                else Close();
+            }
+            return;
+        }
         if (Panel == "pause") UpdatePause();
         else if (Panel == "upgrades") UpdateUpgrades();
         if (Controls.Down("pause"))
@@ -262,7 +278,11 @@ public partial class GameUI : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
         Overlays();
-        if (M.Playing && Panel == "") Hud();
+        if (M.Playing && Panel == "")
+        {
+            Hud();
+            DrawPickups();
+        }
         var scaled = GUI.matrix;
         DrawMenuLayer();
         GUI.matrix = scaled;
@@ -272,7 +292,9 @@ public partial class GameUI : MonoBehaviour
             case "pause": if (!Revealed) DrawPause(); break; // настройки ещё растворяются
             case "modal": Modal(); break;
             case "inventory": DrawInventory(); break;
-            case "journal": Journal(); break;
+            case "journal": DrawJournal(); break;
+            case "doc": DrawDocument(); break;
+            case "desk": DrawDesk(); break;
             case "quests": DrawQuests(); break;
             case "board": DrawBoard(); break;
             case "upgrades": DrawUpgrades(); break;
@@ -286,7 +308,7 @@ public partial class GameUI : MonoBehaviour
             case "cutscene": DrawCutscene(); break;
         }
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
-        if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && Panel != "cutscene" && !InMainMenu) DrawNotices();
+        if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "doc" && Panel != "desk" && Panel != "upgrades" && Panel != "debug" && Panel != "cutscene" && !InMainMenu) DrawNotices();
         DrawCurtain();
     }
 
@@ -304,38 +326,8 @@ public partial class GameUI : MonoBehaviour
                     break;
                 }
         });
-    }
-
-    void Journal()
-    {
-        Window("Журнал расследования", Leather, 900, 600, () =>
-        {
-            tab = GUILayout.Toolbar(tab, new[] { "Документы", "Улики", "Свидетели", "Хронология", "Воспоминания", "Достижения" }, button);
-            scroll = GUILayout.BeginScrollView(scroll);
-            if (tab == 3) Chronology();
-            else if (tab == 5)
-            {
-                foreach (var a in Achievements.All)
-                    GUILayout.Label((S.Unlocked.Contains(a.flag) ? "★ " : "☆ ") + $"<b>{a.title}</b> — {a.description}", label);
-            }
-            else if (tab == 4)
-            {
-                foreach (var fate in S.Inventory.Fates)
-                    GUILayout.Label($"{ItemDb.Items.GetValueOrDefault(fate.Key)?.name ?? fate.Key}: {FateName(fate.Value)}", label);
-            }
-            else
-            {
-                foreach (var id in S.Inventory.Items.Keys)
-                {
-                    var item = ItemDb.Items[id];
-                    var show = tab == 0 ? item.type == "document" : tab == 2 ? id.StartsWith("testimony_") : item.type == "evidence";
-                    if (show) GUILayout.Label($"<b>{item.name}</b>\n{item.description}\n", label);
-                }
-            }
-            GUILayout.EndScrollView();
-            if (tab == 3) ChronologyButtons();
-            if (Button("Закрыть (J)")) Close();
-        });
+        // Окно с одной кнопкой «Закрыть» закрывается и щелчком мимо.
+        if (Panel == "modal" && Choices.Count == 1 && Choices[0].label == "Закрыть" && ClickedOutside(new Rect(width / 2 - 360, 100, 720, 520), modalAt)) Close();
     }
 
     static string FateName(string fate) =>
