@@ -3,7 +3,12 @@ guid: d5fabc95c023965468b42ca4ac852959
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Bronze
+    second: {fileID: 2100000, guid: 305acddf10979ee4d8b9ea2ab1734f4a, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -3,7 +3,17 @@ guid: 30c0918b956f3b9488d1079e2a73e6fb
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OF_Coat
+    second: {fileID: 2100000, guid: 7f5cf534c1f8bc843b84b40591ba30d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

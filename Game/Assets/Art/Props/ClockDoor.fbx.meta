@@ -3,7 +3,52 @@ guid: 37fabc9512668e24ea3d130dbadda461
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Gold
+    second: {fileID: 2100000, guid: b219e5eef25c36c4189c474e5d94ef73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DR_Trim
+    second: {fileID: 2100000, guid: 17210ead24fdefd418ff27e7ef7a0c9c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DR_Wood
+    second: {fileID: 2100000, guid: a82ad278cd6460a47bb18ebde3deb4f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Bronze
+    second: {fileID: 2100000, guid: 305acddf10979ee4d8b9ea2ab1734f4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Dial
+    second: {fileID: 2100000, guid: 28b62b0257e39d648bec69f33f7ae267, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Ink
+    second: {fileID: 2100000, guid: 7efc738671c372a4dbcbbe0ba674e546, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Iron
+    second: {fileID: 2100000, guid: 33d559e18794d804fa03fa83154aa521, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Stone
+    second: {fileID: 2100000, guid: c4a906e42dff44d41ba43d3279d719c6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

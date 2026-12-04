@@ -3,7 +3,22 @@ guid: 1a8054d7f8cfc45429706d29dface2c8
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LN_BlackPaint
+    second: {fileID: 2100000, guid: be946a87504f6a44bb3b1eeb2d8cd2af, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Flame
+    second: {fileID: 2100000, guid: 01e5a523256a18f41ad86766bb929ee6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_LampGlass
+    second: {fileID: 2100000, guid: 01c7da53c89825f459ed2c77f9b4562a, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

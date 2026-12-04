@@ -3,7 +3,42 @@ guid: ddc8bbf30e4e1fc4ebed1e34cbb2ecbd
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Bone
+    second: {fileID: 2100000, guid: 28eb6d9a4555ef14b9e31bb2249a4378, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Eye
+    second: {fileID: 2100000, guid: e393446f52235b74eadf157639226ddc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Hide
+    second: {fileID: 2100000, guid: 219d6752aea848141a8504817c53368e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_HideDark
+    second: {fileID: 2100000, guid: a317d325b7c80984f8a07c64b8d1f584, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TE_Maw
+    second: {fileID: 2100000, guid: b79e8cd14d8193a4b9b42928aa801f3d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Dial
+    second: {fileID: 2100000, guid: 28b62b0257e39d648bec69f33f7ae267, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

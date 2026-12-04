@@ -3,7 +3,22 @@ guid: 8e8ea1127ef36ff4386b2f12016d815d
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Mahogany
+    second: {fileID: 2100000, guid: 088c60c63dd65ba42a91333ede835444, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Velvet
+    second: {fileID: 2100000, guid: ac44f874f6b849741a337e786e57596b, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

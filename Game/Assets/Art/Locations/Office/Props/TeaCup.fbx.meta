@@ -3,7 +3,17 @@ guid: 87d08df237a483145b06ea67e79e55ab
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OF_China
+    second: {fileID: 2100000, guid: ea8072a19233e9a448c31b1dc127b232, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OF_Tea
+    second: {fileID: 2100000, guid: 1ccb7fd271d2ed540815f3ba3c3db098, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

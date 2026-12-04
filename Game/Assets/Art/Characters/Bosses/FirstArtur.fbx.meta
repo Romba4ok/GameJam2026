@@ -3,7 +3,57 @@ guid: 33aa13fbf2b4b3847b20dcd53fffada2
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_Coat
+    second: {fileID: 2100000, guid: 939ed0b7f8e60a94f88ef4dd8b62714a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_Dark
+    second: {fileID: 2100000, guid: 0a78e648aac5d11419a45dc1ca481449, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_Rift
+    second: {fileID: 2100000, guid: 5fb1cce100bb4584ca60bac0d5eae682, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_Skin
+    second: {fileID: 2100000, guid: 739e10eae95ccd245baad1e84d14e79d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Gold
+    second: {fileID: 2100000, guid: b219e5eef25c36c4189c474e5d94ef73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Hair
+    second: {fileID: 2100000, guid: 6215d96966c1e7e4f8521999e6403aa6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Shirt
+    second: {fileID: 2100000, guid: e474f0a945cd0d944858403576e28b59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Trousers
+    second: {fileID: 2100000, guid: b4539dc5ccd87234dafd9214ffb8a41c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Vest
+    second: {fileID: 2100000, guid: affb1ab45d4fbbf4f944d1a2069e11f0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

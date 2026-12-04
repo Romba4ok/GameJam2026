@@ -3,7 +3,12 @@ guid: 9d6988b72f0042d4eac0adc7e31e45bc
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_ClothDark
+    second: {fileID: 2100000, guid: bcdb2d5320088c540ae98bccb6166dbe, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

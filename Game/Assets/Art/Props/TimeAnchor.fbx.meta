@@ -3,7 +3,32 @@ guid: a502899bddb88f44b960f9b97df75d5e
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AN_Crystal
+    second: {fileID: 2100000, guid: da7b3aeab2153c1448ba3ce5c57f5fb8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Gold
+    second: {fileID: 2100000, guid: b219e5eef25c36c4189c474e5d94ef73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_MagicBlue
+    second: {fileID: 2100000, guid: 5bc097a8e311eaf49a89d349dbefe028, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Stone
+    second: {fileID: 2100000, guid: c4a906e42dff44d41ba43d3279d719c6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

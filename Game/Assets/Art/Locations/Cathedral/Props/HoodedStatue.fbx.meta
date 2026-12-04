@@ -3,7 +3,27 @@ guid: 3560aca6ce5e48d4c8ad4f0890455d51
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Statue
+    second: {fileID: 2100000, guid: f8e0424c2d1ae72439b0eabc06a14739, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Ink
+    second: {fileID: 2100000, guid: 7efc738671c372a4dbcbbe0ba674e546, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Stone
+    second: {fileID: 2100000, guid: c4a906e42dff44d41ba43d3279d719c6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_StoneDark
+    second: {fileID: 2100000, guid: 3325badd83c21814fb6091ccc46de150, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -3,7 +3,22 @@ guid: d176992972ca5294b888b6eae33bf021
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Flame
+    second: {fileID: 2100000, guid: 01e5a523256a18f41ad86766bb929ee6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Stone
+    second: {fileID: 2100000, guid: c4a906e42dff44d41ba43d3279d719c6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Wax
+    second: {fileID: 2100000, guid: 69d2b7bc313824740bc4d17e4517f633, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

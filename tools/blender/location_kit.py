@@ -748,6 +748,14 @@ def export(path, top):
     meshes = {o.data for o in objs if o.type == "MESH"}
     inv = C_UNITY.inverted()
     for me in meshes:
+        # Многоугольники после вырезов (окна, двери) Unity бьёт на треугольники сам и иногда выбрасывает
+        # как «самопересекающиеся» — получаются дыры. Делим их здесь.
+        if any(len(p.vertices) > 4 for p in me.polygons):
+            bm = bmesh.new()
+            bm.from_mesh(me)
+            bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4], quad_method="BEAUTY", ngon_method="EAR_CLIP")
+            bm.to_mesh(me)
+            bm.free()
         me.transform(C_UNITY)
     for o in objs:
         o.matrix_world = C_UNITY @ saved[o] @ inv
