@@ -56,6 +56,8 @@ public partial class GameUI : MonoBehaviour
         if (Choices.Count == 0) Choices.Add(("Закрыть", null));
         Panel = "modal";
         scroll = Vector2.zero;
+        look = LookFor(heading);
+        picked = 0;
     }
 
     public void Choose(int index)
@@ -100,8 +102,11 @@ public partial class GameUI : MonoBehaviour
             ("Первый Артур", "«Не я. Мы. Мне нужен один голос. Её последние слова. Ещё одна ночь — и она договорит»."),
             ("Первый Артур", "Он поднимает руку. Три временных якоря вспыхивают вокруг тормоза.\n«Первый откроется на миг. Второй стоит там, где ничего не останется. Третий не откроет никто… кроме неё»."),
         };
-        void Say(int i) => Show(lines[i].Item1, lines[i].Item2,
-            (i + 1 < lines.Length ? "Дальше" : "К бою", i + 1 < lines.Length ? () => Say(i + 1) : (Action)null));
+        void Say(int i)
+        {
+            Show(lines[i].Item1, lines[i].Item2, (i + 1 < lines.Length ? "Дальше" : "К бою", i + 1 < lines.Length ? () => Say(i + 1) : (Action)null));
+            talking = true;
+        }
         Say(0);
     }
 
@@ -115,7 +120,9 @@ public partial class GameUI : MonoBehaviour
         if (options.Count == 0)
         {
             Show(node.speaker, node.text);
-            talking = true;
+            // Показания и снимок — большим окном с картинкой, остальные разговоры идут полосой снизу.
+            look = resolved == "hale_first" ? "hale" : resolved == "street_witness" ? "witness" : resolved == "eleanor_photo" ? "eleanor" : "";
+            talking = look == "";
             return;
         }
         Show(node.speaker, node.text, options.Select(o => (o.label, (Action)(() =>
@@ -127,46 +134,7 @@ public partial class GameUI : MonoBehaviour
         talking = true;
     }
 
-    // Разговор: полоса внизу экрана, мир виден. Enter продолжает, цифры выбирают ответ.
     bool talking;
-
-    void UpdateTalk()
-    {
-        if (Choices.Count == 1 && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) Choose(0);
-        else
-            for (var i = 0; i < Choices.Count && i < 9; i++)
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i))
-                {
-                    Choose(i);
-                    break;
-                }
-    }
-
-    void DrawTalk()
-    {
-        var w = Mathf.Min(1000f, width - 40);
-        var text = label.CalcHeight(new GUIContent(modalBody), w - 60);
-        var many = Choices.Count > 1;
-        var h = Mathf.Min(620f, 76 + text + (many ? Choices.Count * 48 : 40));
-        var rect = new Rect(width / 2 - w / 2, 706 - h, w, h);
-        Frame(rect, Navy);
-        GUI.Label(new Rect(rect.x, rect.y + 8, w, 36), modalTitle, title);
-        GUILayout.BeginArea(new Rect(rect.x + 30, rect.y + 56, w - 60, h - 66));
-        scroll = GUILayout.BeginScrollView(scroll);
-        GUILayout.Label(modalBody, label);
-        GUILayout.EndScrollView();
-        if (many)
-        {
-            for (var i = 0; i < Choices.Count; i++)
-                if (Button($"{i + 1}. {Choices[i].label}"))
-                {
-                    Choose(i);
-                    break;
-                }
-        }
-        else if (Button("Enter — " + (Choices[0].label == "Закрыть" ? "закрыть" : Choices[0].label.ToLower()))) Choose(0);
-        GUILayout.EndArea();
-    }
 
     public void MemoryChoice(string id)
     {
@@ -174,6 +142,7 @@ public partial class GameUI : MonoBehaviour
         if (S.Inventory.ActionsFor(id).Count == 0) return;
         void Use(string action) => S.UseMemory(id, action);
         Show(item.name, MemoryText(item), ("Поглотить: усилить часы", () => Use("absorb")), ("Сохранить и взять с собой", () => Use("keep")));
+        look = "memory";
     }
 
     static string MemoryText(Item item)
@@ -277,9 +246,9 @@ public partial class GameUI : MonoBehaviour
             else if (Panel == "desk" && Controls.Down("pause")) Close();
             return;
         }
-        if (Panel == "modal" && talking)
+        if (Panel == "modal")
         {
-            UpdateTalk();
+            UpdateModal();
             if (Panel != "modal") return;
         }
         if (Panel == "pause") UpdatePause();
@@ -307,6 +276,7 @@ public partial class GameUI : MonoBehaviour
         // «E» на листе закрывает его здесь, после всех Update: иначе то же нажатие открыло бы лист снова.
         if (Panel == "doc" && Time.unscaledTime - leafAt > 0.25f && Controls.Down("interact")) CloseDocument();
         else if (Panel == "desk") UpdateDesk();
+        else if (Panel == "modal" && talking && Choices.Count == 1 && Time.unscaledTime - modalAt > 0.25f && Controls.Down("interact")) Choose(0);
         if (Panel != "cutscene") EndCutscene(false); // сцену перебило другое окно
         var playing = M.Playing && Panel == "" && !S.Dead && !M.Busy;
         M.Player.SetControlsEnabled(playing);
@@ -364,64 +334,10 @@ public partial class GameUI : MonoBehaviour
 
     void Modal()
     {
-        if (talking)
-        {
-            DrawTalk();
-            return;
-        }
-        Window(modalTitle, Navy, 720, 520, () =>
-        {
-            scroll = GUILayout.BeginScrollView(scroll);
-            GUILayout.Label(modalBody, label);
-            GUILayout.EndScrollView();
-            for (var i = 0; i < Choices.Count; i++)
-                if (Button(Choices[i].label))
-                {
-                    Choose(i);
-                    break;
-                }
-        });
-        // Окно с одной кнопкой «Закрыть» закрывается и щелчком мимо.
-        if (Panel == "modal" && Choices.Count == 1 && Choices[0].label == "Закрыть" && ClickedOutside(new Rect(width / 2 - 360, 100, 720, 520), modalAt)) Close();
+        if (talking) DrawTalk();
+        else DrawModal();
     }
 
     static string FateName(string fate) =>
         fate == "absorb" ? "поглощено" : fate == "restore" ? "восстановлено" : fate == "sacrifice" ? "пожертвовано" : "сохранено";
-
-    void ClockPanel()
-    {
-        Window("Часовой замок", Navy, 520, 340, () =>
-        {
-            GUILayout.Label($"{hours:00}:{minutes:00}", title);
-            GUILayout.BeginHorizontal();
-            if (Button("Часы −")) hours = (hours + 22) % 12 + 1;
-            if (Button("Часы +")) hours = hours % 12 + 1;
-            if (Button("Минуты −")) minutes = (minutes + 45) % 60;
-            if (Button("Минуты +")) minutes = (minutes + 15) % 60;
-            GUILayout.EndHorizontal();
-            GUILayout.Space(14);
-            if (Button("Повернуть механизм") && !TryClock(hours, minutes)) Notify("Стрелки вернулись назад. Где-то здесь есть подсказка.");
-            if (Button("Отойти")) Close();
-        });
-    }
-
-    void EndingScreen()
-    {
-        Fill(new Rect(0, 0, width, 720), S.Ending == "dawn" ? Hex("5A4630") : Coal);
-        var ending = Endings.All.GetValueOrDefault(S.Ending) ?? new[] { "Конец", "" };
-        GUI.Label(new Rect(0, 110, width, 50), ending[0], title);
-        GUI.Label(new Rect(width / 2 - 360, 200, 720, 330), Endings.Epilogue(S.Ending, S.Flags, S.Inventory), label);
-        var again = S.Ending == "midnight";
-        Sprite("rule", new Rect(width / 2 - 220, 190, 440, 12), Color.white);
-        if (GUI.Button(new Rect(width / 2 - 160, 540, 320, 48), again ? "Проснуться" : "В главное меню", button))
-        {
-            if (again) M.NewCycle();
-            else
-            {
-                M.Playing = false;
-                SaveSystem.Erase();
-                Open("menu");
-            }
-        }
-    }
 }

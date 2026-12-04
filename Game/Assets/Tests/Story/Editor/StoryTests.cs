@@ -12,12 +12,36 @@ public static class StoryTests
 {
     public static (string, Action)[] Suites => new (string, Action)[]
     {
-        ("story.leaves", LeafSuite),
+        ("story.leaves", LeafSuite), ("world.faces", FaceSuite),
         ("inventory", InventorySuite), ("progression", ProgressionSuite), ("quests", QuestSuite), ("prologue", PrologueSuite),
         ("investigation", InvestigationSuite), ("asylum", AsylumSuite), ("archive", ArchiveSuite), ("dialogs", DialogSuite),
         ("inheritance", InheritanceSuite), ("endings", EndingSuite), ("cycles", CycleSuite), ("achievements", AchievementSuite),
         ("checkpoints", CheckpointSuite), ("save", SaveSuite), ("world", WorldSuite),
     };
+
+    // Накладывающиеся грани: меньшая выдвигается наружу, крупная и неподвижная остаются.
+    static void FaceSuite()
+    {
+        Mesh Plate(float size) => new Mesh
+        {
+            vertices = new[] { new Vector3(0, 0, 0), new Vector3(0, 0, size), new Vector3(size, 0, size), new Vector3(size, 0, 0) },
+            triangles = new[] { 0, 1, 2, 0, 2, 3 },
+        };
+        var space = new GameObject("faces").transform;
+        Defight.Part Add(float size, bool movable) => new Defight.Part { node = space, mesh = Plate(size), movable = movable };
+        var floor = Add(2f, false);
+        var rug = Add(1f, true);
+        var fringe = Add(0.5f, true);
+        var apart = Add(1f, true);
+        var far = apart.mesh.vertices;
+        for (var i = 0; i < far.Length; i++) far[i] += Vector3.right * 5f;
+        apart.mesh.vertices = far;
+        var moved = Defight.Solve(space, new System.Collections.Generic.List<Defight.Part> { floor, rug, fringe, apart });
+        Check(!moved.ContainsKey(floor) && !moved.ContainsKey(apart), "пол и отдельная плита остались на месте");
+        Check(moved.ContainsKey(rug) && moved.ContainsKey(fringe) && moved[rug][0].y > 0.001f && moved[fringe][0].y > moved[rug][0].y + 0.001f,
+            "ковёр встал над полом, а кайма над ковром");
+        UnityEngine.Object.DestroyImmediate(space.gameObject);
+    }
 
     static GameState New() => new GameState { Player = new FakePlayer() };
     static FakePlayer Of(GameState s) => (FakePlayer)s.Player;

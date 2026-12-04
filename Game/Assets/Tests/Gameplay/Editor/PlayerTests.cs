@@ -53,6 +53,8 @@ public static class PlayerTests
         Check(c.revolverModel && c.ammoNormal && c.ammoTemporal && c.ammoEcho, "модели револьвера и патронов подключены");
         int Loaded() => p.GetComponentsInChildren<Transform>().Count(t => t.name.StartsWith("Round_"));
         p.Model.Animate(0, true, false, false, p.Gun, 1f);
+        var head = Fx.Find(p.transform, "Head").position.y;
+        Check(p.Model.Muzzle.position.y < head - 0.15f, "выстрел идёт из пистолета у груди, а не от головы: дуло " + p.Model.Muzzle.position.y + ", голова " + head);
         Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.36f,
             "в поднятой руке дуло смотрит вперёд, револьвер не перевёрнут: " + p.Model.Muzzle.position);
         Check(Loaded() == 6, "в барабане видно 6 патронов");

@@ -32,7 +32,7 @@ public class PlayerModel : MonoBehaviour
     Transform body;
     Limb legLeft, legRight, armLeft, armRight;
     Light watch;
-    float walk, raise, glow, spin, spinTo, cock;
+    float walk, raise, glow, spin, spinTo, cock, lift;
     Transform cylinder, hammer;
     Quaternion cylinderRest, hammerRest;
     readonly GameObject[] rounds = new GameObject[6];
@@ -178,12 +178,17 @@ public class PlayerModel : MonoBehaviour
         glow = 1f;
     }
 
-    public void Recoil()
+    // Рука вытянута чуть ниже горизонта: дуло на высоте груди, а не перед лицом.
+    const float AimPitch = 80f;
+
+    // rise — вертикаль выстрела (y направления): ствол смотрит туда же, куда летит пуля.
+    public void Recoil(float rise = 0f)
     {
         raise = 1.25f;
         spinTo += 60f;
         cock = 35f;
-        Arm(armRight, -110f, 1f); // сразу, чтобы трасса шла из поднятого дула
+        lift = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(rise, -1f, 1f)) * Mathf.Rad2Deg, -30f, 35f);
+        Arm(armRight, -AimPitch - lift, 1f); // сразу и без отдачи, чтобы трасса шла из дула
     }
 
     public void Animate(float speed, bool aiming, bool dodging, bool dead, Revolver gun, float dt)
@@ -205,7 +210,7 @@ public class PlayerModel : MonoBehaviour
         Leg(legRight, -swing, Mathf.Max(0, Mathf.Cos(walk)) * stride * 50f);
         raise = Mathf.MoveTowards(raise, aiming ? 1f : 0f, dt * 3f);
         var aim = Mathf.Clamp01(raise);
-        Arm(armRight, Mathf.Lerp(swing * 0.6f, -90f, aim) - Mathf.Max(0, raise - 1f) * 80f, aim);
+        Arm(armRight, Mathf.Lerp(swing * 0.6f, -AimPitch - lift, aim) - Mathf.Max(0, raise - 1f) * 32f, aim);
         Arm(armLeft, -swing * 0.6f, 0);
         var turn = 0f;
         if (swingShare > 0)

@@ -268,7 +268,9 @@ public static partial class SceneBuilder
         var light = Point(root.transform, new Vector3(0.65f, 1.4f, 0.3f), "6FC4EA", 4.5f, 1.1f);
         light.gameObject.AddComponent<Shimmer>();
         Particles("Echo dust", at + new Vector3(0.65f, 1.1f, 0.3f), new Vector3(2.4f, 2f, 1.6f), 40, 4f, 0.02f, 0.05f, new Vector3(0, 0.12f, 0), spark).transform.SetParent(root.transform, true);
-        Text(stamp, at + new Vector3(0.6f, 2.6f, 0), "8FD6F0").transform.SetParent(root.transform, true);
+        var words = Text(stamp, at + new Vector3(0.6f, 2.6f, 0), "8FD6F0");
+        words.AddComponent<FaceCamera>();
+        words.transform.SetParent(root.transform, true);
         When(root, showWhen);
         return root;
     }

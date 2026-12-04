@@ -17,6 +17,7 @@ public class Autopilot : MonoBehaviour
     bool cutProbe; // "-cutscenes": только кат-сцены, каждый кадр снимком
     bool viewProbe; // "-views": снимки локаций и Часового после новых моделей
     bool paperProbe; // "-papers": стол, бумаги, журнал, прохожие и движение Первого Артура
+    bool windowProbe; // "-windows": окна и разговоры по макетам, стекло у двери, надпись над эхо, выстрел
     float deadline;
     string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
 
@@ -39,6 +40,7 @@ public class Autopilot : MonoBehaviour
         pilot.shots = args[at + 1];
         pilot.cutProbe = args.Contains("-cutscenes");
         pilot.paperProbe = args.Contains("-papers");
+        pilot.windowProbe = args.Contains("-windows");
         pilot.viewProbe = args.Contains("-views");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
@@ -1044,6 +1046,104 @@ public class Autopilot : MonoBehaviour
         Application.Quit(0);
     }
 
+    IEnumerator WindowProbe()
+    {
+        IEnumerator Snap(string name, float wait = 0.7f)
+        {
+            yield return Wait(wait);
+            ScreenCapture.CaptureScreenshot(Path.Combine(shots, name + ".png"));
+            yield return Wait(0.3f);
+        }
+        IEnumerator Shows(string name, Action open, bool talk = false)
+        {
+            CloseDialogs();
+            open();
+            Check(M.UI.Panel == "modal" && M.UI.Talking == talk, (talk ? "разговор снизу: " : "окно: ") + name);
+            yield return Snap(name);
+        }
+        yield return Wait(1f);
+        M.NewGame();
+        yield return Ready();
+        M.UI.SkipCutscene();
+        yield return Wait(1f);
+        CloseDialogs();
+        yield return Ready();
+        S.SetFlag("second_knock_answered");
+        P.SpawnAt(new Vector3(2.6f, 0.2f, 1.3f), Quaternion.Euler(0, 90, 0), false);
+        P.View.Yaw = 90;
+        yield return Snap("palm", 3f);
+        P.View.enabled = false; // крупный план стекла
+        P.View.Lens.transform.position = new Vector3(2.8f, 1.7f, 0.5f);
+        P.View.Lens.transform.LookAt(new Vector3(4.95f, 1.5f, 1.9f));
+        yield return Snap("palm_close");
+        P.View.enabled = true;
+
+        M.UI.DebugGo("street");
+        yield return Ready();
+        M.UI.SkipCutscene();
+        yield return Wait(0.5f);
+        CloseDialogs();
+        S.SetFlag("seen_lamp");
+        foreach (var (name, z, yaw) in new[] { ("label_front", 8.5f, 0f), ("label_back", 17f, 180f) })
+        {
+            P.SpawnAt(new Vector3(-2.6f, 0.2f, z), Quaternion.Euler(0, yaw, 0), false);
+            P.View.Yaw = yaw;
+            yield return Snap(name, 2.5f);
+        }
+        yield return Wait(8f); // уведомления уходят
+        yield return Shows("w_door", () => M.UI.Show("Дверь на улицу", "Ещё рано. Письмо, стук в дверь, часы и револьвер: сначала разберитесь, что происходит в кабинете."));
+        yield return Shows("w_echo", () => M.UI.Show("Эхо у разбитого фонаря", "Дождь замирает. Прошлая ночь: выстрел — и фонарь брызжет стеклом. Хейл бежит к площади. Бьёт колокол.\n\nДорожка записана в журнал (J, «Хронология»)."));
+        yield return Shows("w_missing", () => M.UI.Show("Эхо: карточка пропавшей", "Чернила поднимаются над бумагой. Призрачная рука — ваша рука — выводит: «Элеонора Уорд, Блекфраерс-лейн».\n\nТа же ошибка в названии улицы, что и в некрологе. Вы уже расследовали её исчезновение."));
+        yield return Shows("w_memory", () => M.UI.Show("Редкое воспоминание", "Кто-то поёт ребёнку. Это воспоминание плотнее прочих: им можно вытащить человека из временной петли — или усилить часы."));
+        yield return Shows("w_hale", () => M.UI.Dialog("hale_first"));
+        yield return Shows("w_witness", () => M.UI.Dialog("street_witness"));
+        yield return Shows("w_eleanor", () => M.UI.Dialog("eleanor_photo"));
+        yield return Shows("t_eleanor", () => M.UI.Dialog("eleanor_l1"), true);
+        yield return Shows("t_voice", () => M.UI.Dialog("door_answer"), true);
+        yield return Shows("t_long", () => M.UI.Dialog("messenger"), true);
+        yield return Shows("t_arthur", () => M.UI.FirstArthur(), true);
+        for (var i = 0; i < 6 && M.UI.Panel == "modal"; i++) M.UI.Choose(0);
+        yield return Shows("t_choices", () => M.UI.Dialog("door_knock2"), true);
+        M.UI.Close();
+        var memory = ItemDb.Items.First(p => p.Value.type == "memory" && p.Value.unique && !p.Value.sacrificable).Key;
+        S.Give(memory);
+        yield return Shows("w_memchoice", () => M.UI.MemoryChoice(memory));
+        M.UI.Close();
+        S.SetFlag("boss_defeated");
+        yield return Shows("w_final1", () => M.UI.EndingChoice());
+        M.UI.Choose(0);
+        yield return Snap("w_final2");
+        M.UI.Choose(M.UI.Choices.Count - 1);
+        yield return Snap("w_final3");
+        M.UI.Close();
+        M.UI.Open("clock");
+        yield return Snap("w_clock");
+        M.UI.Close();
+        Check(S.ChooseEnding("midnight"), "выбрана концовка");
+        M.UI.Open("ending");
+        yield return Snap("e_midnight");
+        M.UI.Close();
+
+        M.UI.DebugGo("workshop");
+        yield return Ready();
+        M.UI.SkipCutscene();
+        yield return Wait(0.5f);
+        CloseDialogs();
+        keepAlive = true;
+        Sustain();
+        yield return Wait(8f);
+        P.View.Yaw = 25;
+        yield return Wait(0.6f);
+        var shot = P.Fire(At + Vector3.up * 1.4f + Quaternion.Euler(0, 25, 0) * Vector3.forward * 12f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "shot.png"));
+        Check(shot != null && P.Model.Muzzle.position.y - At.y < 1.55f, "выстрел идёт от пистолета у груди: " + (P.Model.Muzzle.position.y - At.y));
+        yield return Wait(0.4f);
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+
     IEnumerator PaperProbe()
     {
         IEnumerator Snap(string name)
@@ -1226,6 +1326,11 @@ public class Autopilot : MonoBehaviour
         if (viewProbe)
         {
             yield return ViewProbe();
+            yield break;
+        }
+        if (windowProbe)
+        {
+            yield return WindowProbe();
             yield break;
         }
         if (paperProbe)

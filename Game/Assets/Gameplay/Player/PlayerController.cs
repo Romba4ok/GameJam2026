@@ -387,7 +387,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         aimHold = 0.6f;
         var flat = new Vector3(direction.x, 0, direction.z);
         if (flat.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(flat);
-        Model.Recoil();
+        Model.Recoil(direction.y);
         var result = Shoot(chest, direction, kind);
         View.Kick(1.6f);
         Fx.Flash(Model.Muzzle.position, Fx.Present);

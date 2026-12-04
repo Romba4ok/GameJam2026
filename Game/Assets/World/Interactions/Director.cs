@@ -26,7 +26,7 @@ public static class Director
                 var taken = it.item != "" && state.Give(it.item);
                 state.SetFlag(it.flag);
                 if (it.flag == "true_brake_found") ui.Show(it.title, it.text, ("Дальше", () => ui.PlayCutscene("meeting", ui.FirstArthur)));
-                else if (it.item == "" && (it.title == "Правая защёлка" || it.title == "Настоящий тормоз")) ui.Show(it.title, it.text);
+                else if (it.item == "memory_lullaby" || it.item == "" && (it.title == "Правая защёлка" || it.title == "Настоящий тормоз")) ui.Show(it.title, it.text);
                 else ui.Read(it.item != "" ? it.item : it.title, it.title, it.text, taken);
                 break;
             case Interactable.Kind.Door:

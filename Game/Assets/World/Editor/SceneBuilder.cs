@@ -153,6 +153,7 @@ public static partial class SceneBuilder
         NewRoom();
         fill();
         if (name == "Clockmaker" || name == "Asylum" || name == "Cathedral") Navigation(name);
+        Debug.Log($"Наложения граней, {name}: сдвинуто деталей {Defight.Scene()}");
         Optimise();
         EditorSceneManager.SaveScene(scene, $"{Scenes}/{name}.unity");
     }
@@ -383,8 +384,16 @@ public static partial class SceneBuilder
         var knock2 = Zone("Второй стук", new Vector3(4.1f, 0, 4), new Vector3(0.6f, 2.2f, 2.6f), "FFC98A");
         Use(knock2, Kind.Talk, "Дверь", "Подойти к двери", target: "door_knock2");
         When(knock2, "photo_changed", "second_knock_answered");
-        var palm = Zone("Отпечаток ладони", new Vector3(4.45f, 0, 2.0f), new Vector3(0.5f, 2.2f, 0.9f), "6FC4EA");
-        Quad(palm.transform, new Vector3(0.48f, 1.55f, 0), 0.16f, 0.2f, Overlay("Palm", "letter", new Color(0.55f, 0.85f, 1f, 0.55f), false), Rot(0, -90, 0));
+        // Запотевшее стекло в узком окне рядом с дверью: на нём и остаётся отпечаток.
+        var fog = Group("Запотевшее стекло", new Vector3(4.95f, 0, 1.75f)).transform;
+        Quad(fog, new Vector3(0.01f, 1.55f, 0), 0.62f, 1.24f, Transparent("FogGlass", "Universal Render Pipeline/Lit", new Color(0.42f, 0.55f, 0.66f, 0.62f)), Rot(0, -90, 0), "Glass");
+        foreach (var side in new[] { -1, 1 })
+        {
+            Decor("Glass frame", new Vector3(4.95f, 1.55f + side * 0.66f, 1.75f), new Vector3(0.09f, 0.08f, 0.78f), darkwood, fog);
+            Decor("Glass frame", new Vector3(4.95f, 1.55f, 1.75f + side * 0.35f), new Vector3(0.09f, 1.24f, 0.08f), darkwood, fog);
+        }
+        var palm = Zone("Отпечаток ладони", new Vector3(4.45f, 0, 1.75f), new Vector3(0.5f, 2.2f, 0.9f), "6FC4EA");
+        Quad(palm.transform, new Vector3(0.48f, 1.55f, 0), 0.27f, 0.36f, Overlay("Palm", "palm", new Color(0.82f, 0.94f, 1f, 0.9f), false), Rot(0, -90, 0));
         Use(palm, Kind.Echo, "Эхо: отпечаток ладони", "Коснуться отпечатка (эхо)",
             "Стекло холодеет. В коридоре проступает Элеонора — промокшая, запыхавшаяся, из прошлой ночи. Она успела добежать до двери перед самым сбросом и прижала ладонь к стеклу: «Здесь уже тринадцать…»\n\nОна гаснет. Эхо помнит то, что мир забыл.",
             flag: "corridor_echo_seen", echo: "palm");
