@@ -24,7 +24,7 @@ public class GameplayConfig : ScriptableObject
     [Header("Модели из Assets/Art")]
     public GameObject revolverModel;
     public GameObject ammoNormal, ammoTemporal, ammoEcho;
-    public GameObject arturModel, bossModel, clockworkModel, facelessModel, forgottenModel, timeEaterModel, anchorModel;
+    public GameObject heroModel, bossModel, clockworkModel, facelessModel, forgottenModel, timeEaterModel, anchorModel;
 
     [Header("Награды")]
     public float energyPerKill = 15f, energyPerTimeEater = 30f;

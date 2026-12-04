@@ -1,4 +1,5 @@
 # Ресурсы
+Картинки экрана «Улучшения» (`Game/Assets/UI/Upgrades/Resources/Upgrades/`) вырезаны скриптом `tools/menu/prepare_upgrades.py` из макета, предоставленного Romba4ok (разрешены ли джемом такие картинки, нужно подтвердить); значки и кнопки взяты из уже имеющихся экранов.
 
 Временное окружение собирается кодом, звуки синтезируются (`World/Atmosphere/Sounds.cs`). Сторонние текстуры (ambientCG, CC0) и шрифт Old Standard TT (OFL) перечислены в `Game/Assets/World/Placeholder/LICENSES.md`.
 Основой проекта служит шаблон Unity Universal 3D.

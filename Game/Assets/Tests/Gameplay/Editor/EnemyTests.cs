@@ -42,8 +42,10 @@ public static class EnemyTests
         var anchor = BossAnchor.Spawn(new Vector3(4, 0, 9));
         Check(Part(anchor, "TimeAnchor_Crystal") && Part(anchor, "TimeAnchor_Ring_3"), "якорь босса: кристалл и кольца");
         var hero = TestWorld.Create();
-        Check(Part(hero, "Light_Magic").position.z > hero.transform.position.z && Part(hero, "Arm_R").position.x > Part(hero, "Arm_L").position.x,
-            "Артур смотрит вперёд, часы спереди");
+        Check(Part(hero, "Watch").position.z > hero.transform.position.z && Part(hero, "RightUpperArm").position.x > Part(hero, "LeftUpperArm").position.x,
+            "герой смотрит вперёд, свет часов спереди");
+        var skin = hero.GetComponentsInChildren<SkinnedMeshRenderer>().First(r => r.name == "Body").bounds;
+        Check(skin.min.y > -0.15f && skin.min.y < 0.25f && skin.max.y > 1.55f && skin.max.y < 2.1f, "герой стоит на полу, рост " + skin.size.y.ToString("0.00"));
     }
 
     // Люди и мебель из Assets/Art: материалы URP на месте, части, на которые опирается SceneBuilder, не пропали.

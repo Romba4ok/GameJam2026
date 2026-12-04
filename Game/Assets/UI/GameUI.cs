@@ -183,6 +183,8 @@ public partial class GameUI : MonoBehaviour
             UpdateQuests(); // так же: Esc и K закрывают только журнал
             return;
         }
+        if (Panel == "pause") UpdatePause();
+        else if (Panel == "upgrades") UpdateUpgrades();
         if (Controls.Down("pause"))
         {
             if (Panel == "") Open("pause");
@@ -230,13 +232,13 @@ public partial class GameUI : MonoBehaviour
 
         switch (Panel)
         {
-            case "pause": if (!Revealed) Pause(); break; // настройки ещё растворяются
+            case "pause": if (!Revealed) DrawPause(); break; // настройки ещё растворяются
             case "modal": Modal(); break;
             case "inventory": DrawInventory(); break;
             case "journal": Journal(); break;
             case "quests": DrawQuests(); break;
             case "board": DrawBoard(); break;
-            case "upgrades": UpgradePanel(); break;
+            case "upgrades": DrawUpgrades(); break;
             case "clock": ClockPanel(); break;
             case "death": DrawExpired(); break;
             case "ending": EndingScreen(); break;
@@ -245,18 +247,6 @@ public partial class GameUI : MonoBehaviour
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
         if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && !InMainMenu) DrawNotices();
         DrawCurtain();
-    }
-
-    void Pause()
-    {
-        Window("Пауза", Navy, 440, 380, () =>
-        {
-            if (Button("Продолжить")) Close();
-            if (Button("Сохранить")) { M.Save(); Notify("Сохранено."); }
-            if (Button("Настройки")) { returnTo = "pause"; Open("settings"); }
-            if (Button("Управление")) { returnTo = "pause"; Open("controls"); }
-            if (Button("В главное меню")) M.ToMenu();
-        });
     }
 
     void Modal()
@@ -308,30 +298,6 @@ public partial class GameUI : MonoBehaviour
 
     static string FateName(string fate) =>
         fate == "absorb" ? "поглощено" : fate == "restore" ? "восстановлено" : fate == "sacrifice" ? "пожертвовано" : "сохранено";
-
-    void UpgradePanel()
-    {
-        Window($"Механизм часов · фрагментов: {S.Inventory.Count("fragment")}", Navy, 960, 560, () =>
-        {
-            GUILayout.BeginHorizontal();
-            foreach (var branch in new[] { "Прошлое", "Настоящее", "Будущее" })
-            {
-                GUILayout.BeginVertical(GUILayout.Width(298));
-                GUILayout.Label(branch, title);
-                foreach (var u in Progression.All.Where(u => u.branch == branch))
-                {
-                    var owned = S.Progression.Upgrades.Contains(u.id);
-                    GUI.enabled = !owned && S.Progression.CanBuy(u.id, S.Inventory);
-                    if (Button(owned ? "✔ " + u.name : $"{u.name} — {u.cost}") && !S.Buy(u.id)) Notify("Улучшение не поддерживается персонажем.");
-                    GUI.enabled = true;
-                }
-                GUILayout.EndVertical();
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.FlexibleSpace();
-            if (Button("Закрыть")) Close();
-        });
-    }
 
     void ClockPanel()
     {

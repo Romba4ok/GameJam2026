@@ -264,12 +264,14 @@ public static partial class SceneBuilder
     {
         var root = Group(name, floor);
         var yaw = Mathf.Abs(floor.x) < 0.5f ? 180 : floor.x > 0 ? -115 : 115; // лицом к середине комнаты
+        if (height > 0) {
         var stand = Node("Stand", floor + Vector3.up * height / 2, 0, root.transform);
         Solid(stand, Vector3.zero, new Vector3(0.7f, height, 0.7f));
         var table = Node("Table", floor, 0, root.transform);
         L(table, Vector3.zero, darkwood, 18, P(0, 0), P(0.26f, 0), P(0.24f, 0.04f), P(0.07f, 0.1f), P(0.055f, 0.35f), P(0.085f, height * 0.55f), P(0.045f, height - 0.12f), P(0.12f, height - 0.06f));
         L(table, Vector3.zero, wood, 24, P(0, height - 0.06f), P(0.37f, height - 0.06f), P(0.4f, height - 0.035f), P(0.39f, height - 0.004f), P(0, height));
         L(table, Vector3.zero, velvet, 24, P(0.3f, height), P(0.29f, height + 0.006f), P(0, height + 0.006f));
+        }
         var item = Node("Object", floor + Vector3.up * (height + size.y / 2 + 0.01f), yaw, root.transform);
         Solid(item, Vector3.zero, size);
         look(item);

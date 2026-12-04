@@ -122,9 +122,18 @@ public class Autopilot : MonoBehaviour
         var it = Find(title);
         if (it == null) { Fail("нет активного объекта: " + title); yield break; }
         var goal = it.Point;
-        var lineZ = Mathf.Abs(goal.x) < 0.5f ? goal.z + (At.z < goal.z ? -1.7f : 1.7f) : goal.z;
-        yield return Walk(0, At.z);
-        yield return Walk(0, lineZ);
+        var office = M.LoadedLocation == "Office";
+        var lane = office ? -2.2f : 0f; // посреди кабинета стоит стол
+        var lineZ = Mathf.Abs(goal.x - lane) < 0.5f ? goal.z + (At.z < goal.z ? -1.7f : 1.7f) : goal.z;
+        var desk = office && goal.y < 1.2f && goal.z > 2.7f && goal.z < 3.5f && goal.x > -1f && goal.x < 1.8f; // вещи на столе берут спереди
+        var door = office && goal.x > 4f; // к двери обходят стол и кресло сзади
+        if (desk) lineZ = 1.9f;
+        if (door) lineZ = 5.5f;
+        if (office && goal.z > 7f) lineZ = goal.z - 1.4f;
+        yield return Walk(lane, At.z);
+        yield return Walk(lane, lineZ);
+        if (desk) yield return Walk(goal.x, lineZ);
+        if (door) yield return Walk(3.9f, lineZ);
         var until = Time.realtimeSinceStartup + 10f;
         while (M.FindFocus() != it)
         {
@@ -244,11 +253,11 @@ public class Autopilot : MonoBehaviour
         var inside = true;
         foreach (var yaw in new[] { 0f, 45f, -45f, 90f, -90f })
         {
-            yield return Walk(0, -3.2f);
+            yield return Walk(-2.2f, 1f);
             P.View.Yaw = yaw;
             yield return Wait(0.7f);
             var lens = P.View.Lens.transform.position;
-            inside &= Mathf.Abs(lens.x) < 5f && lens.z > -4.85f && lens.z < 6.85f && lens.y < 4f && lens.y > 0.2f;
+            inside &= Mathf.Abs(lens.x) < 5f && lens.z > -0.05f && lens.z < 7.9f && lens.y < 4.7f && lens.y > 0.2f;
         }
         P.View.Yaw = 0;
         Check(inside, "камера не проходит сквозь стены кабинета");
@@ -608,7 +617,7 @@ public class Autopilot : MonoBehaviour
         // Пробные предметы только в памяти: без события изменения они не попадают в сохранение.
         var fragments = S.Inventory.Count("fragment");
         S.Inventory.Add("memory_lullaby");
-        S.Inventory.Add("doc_letter");
+        var borrowed = S.Inventory.Add("doc_letter");
         ui.InventoryPick("doc_letter");
         yield return Shot("04b_long_text");
         ui.InventoryTab(0);
@@ -626,7 +635,7 @@ public class Autopilot : MonoBehaviour
         Check(had == 0 && S.Inventory.Count("memory_emily") == 1 && S.Inventory.Fate("memory_emily") == "" && S.Inventory.Count("fragment") == fragments,
             "просмотр ничего не тратит и не начисляет");
         S.Inventory.Remove("memory_emily");
-        S.Inventory.Remove("doc_letter");
+        if (borrowed) S.Inventory.Remove("doc_letter");
         ui.InventoryTab(3);
         ui.InventoryTab(0);
         yield return Shot("04b_memories_now");
@@ -730,11 +739,11 @@ public class Autopilot : MonoBehaviour
         Check(M.LoadedLocation == "Office" && M.UI.Panel == "modal", "новая игра открывает пролог в кабинете");
         CloseDialogs();
         yield return Shot("01_office");
-        yield return Survey("office", View(0, 2.5f, -4.1f, 0, 1.2f, 3), View(-3.6f, 2.6f, 5.9f, 1.6f, 1f, -1), View(1.2f, 2.1f, -1.2f, -4.5f, 1.3f, 3), View(1.4f, 1.9f, -0.6f, 4.8f, 1.2f, -1.4f), View(1.2f, 1.7f, -0.9f, 2.5f, 1f, 0.1f));
+        yield return Survey("office", View(0, 2.5f, 0.4f, 0, 1.2f, 5), View(-3.8f, 2.8f, 6.8f, 1.6f, 1f, 1.5f), View(2.2f, 2.2f, 1, -3.5f, 1.5f, 7.5f), View(-2.5f, 2.2f, 2, 4.8f, 1.2f, 4.5f), View(0.4f, 1.8f, 1.4f, 0.2f, 0.85f, 3.1f));
         yield return CameraStaysInside();
-        yield return Walk(0, 0.4f);
-        yield return Walk(-1.4f, 0.5f);
-        P.View.Yaw = -80;
+        yield return Walk(-2.2f, 0.9f);
+        yield return Walk(-2.8f, 0.9f);
+        P.View.Yaw = -90;
         yield return Shot("01b_prompt");
         Check(M.UI.HudShown >= 1f && M.UI.HudPrompt.StartsWith("[E] "), "HUD виден, подсказка у предмета с настоящей клавишей: " + M.UI.HudPrompt);
         P.View.Yaw = 0;

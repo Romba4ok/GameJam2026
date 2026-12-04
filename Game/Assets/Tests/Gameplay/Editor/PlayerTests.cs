@@ -33,6 +33,9 @@ public static class PlayerTests
         Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.36f,
             "в поднятой руке дуло смотрит вперёд, револьвер не перевёрнут: " + p.Model.Muzzle.position);
         Check(Loaded() == 6, "в барабане видно 6 патронов");
+        Transform Bone(string name) => p.GetComponentsInChildren<Transform>().First(t => t.name == name);
+        Check(Bone("LeftHand").position.y < Bone("LeftUpperArm").position.y - 0.35f, "герой не стоит в позе T: свободная рука опущена");
+        Check(Bone("RightHand").position.z > Bone("RightUpperArm").position.z + 0.35f, "при прицеле правая рука вытянута вперёд");
         TestWorld.Shoot(p, new Vector3(0, 1.4f, 20));
         p.Model.Animate(0, true, false, false, p.Gun, 1f);
         Check(Loaded() == 5, "после выстрела патронов на один меньше");

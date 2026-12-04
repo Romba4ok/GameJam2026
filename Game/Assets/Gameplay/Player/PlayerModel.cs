@@ -1,10 +1,36 @@
 using System.Linq;
 using UnityEngine;
 
-// Артур: модель из Assets/Art с процедурной анимацией.
+// Главный герой: модель Reginald Vanderbilt из Assets/Art. Своих анимаций у неё нет, поэтому кости
+// гуманоидного скелета поворачиваются кодом в осях модели относительно позы T.
 public class PlayerModel : MonoBehaviour
 {
-    Transform legLeft, legRight, armLeft, armRight, body;
+    class Bone
+    {
+        readonly Transform t;
+        readonly Quaternion rest, frame;
+        public readonly Vector3 along; // куда кость смотрит в позе T, в осях модели
+
+        public Bone(Transform model, string name, string end)
+        {
+            t = Fx.Find(model, name);
+            rest = t.localRotation;
+            frame = Quaternion.Inverse(model.rotation) * t.rotation;
+            along = model.InverseTransformDirection(Fx.Find(model, end).position - t.position).normalized;
+        }
+
+        public void Turn(Quaternion delta) => t.localRotation = rest * (Quaternion.Inverse(frame) * delta * frame);
+    }
+
+    class Limb
+    {
+        public Bone upper, lower;
+    }
+
+    const float Size = 0.95f; // 1,89 м модели против 1,8 м капсулы
+
+    Transform body;
+    Limb legLeft, legRight, armLeft, armRight;
     Light watch;
     float walk, raise, glow, spin, spinTo, cock;
     Transform cylinder, hammer;
@@ -15,24 +41,39 @@ public class PlayerModel : MonoBehaviour
     public void Build()
     {
         body = Fx.Pivot(transform, "Body", Vector3.zero);
-        var model = Instantiate(GameplayConfig.Current.arturModel, body, false).transform;
-        legLeft = Fx.Find(model, "Leg_L");
-        legRight = Fx.Find(model, "Leg_R");
-        armLeft = Fx.Find(model, "Arm_L");
-        armRight = Fx.Find(model, "Arm_R");
-        BuildGun();
-        watch = Fx.Find(model, "Light_Magic").gameObject.AddComponent<Light>();
+        var model = Instantiate(GameplayConfig.Current.heroModel, body, false).transform;
+        model.localScale *= Size;
+        var animator = model.GetComponent<Animator>();
+        if (animator) animator.enabled = false;
+        Limb Make(string side, string upper, string lower, string end) => new Limb
+        {
+            upper = new Bone(model, side + upper, side + lower),
+            lower = new Bone(model, side + lower, side + end),
+        };
+        legLeft = Make("Left", "UpperLeg", "LowerLeg", "Foot");
+        legRight = Make("Right", "UpperLeg", "LowerLeg", "Foot");
+        armLeft = Make("Left", "UpperArm", "LowerArm", "Hand");
+        armRight = Make("Right", "UpperArm", "LowerArm", "Hand");
+        BuildGun(model);
+        Arm(armLeft, 0, 0);
+        Arm(armRight, 0, 0);
+        var chest = Fx.Pivot(Fx.Find(model, "UpperChest"), "Watch", Vector3.zero);
+        chest.position = model.TransformPoint(0.08f, 1.22f, 0.2f);
+        watch = chest.gameObject.AddComponent<Light>();
         watch.color = Fx.Past;
         watch.range = 1.8f;
         watch.intensity = 0.35f;
     }
 
-    // Модель смотрит дулом в +Z, а опущенная рука направлена вниз.
-    void BuildGun()
+    // Револьвер вложен в правую кисть в позе T: дулом вдоль руки, верхом вперёд; опущенная рука смотрит им вниз.
+    void BuildGun(Transform model)
     {
-        var gun = Fx.Pivot(armRight, "Revolver", new Vector3(0, -0.6f, 0.02f));
-        gun.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
-        gun.localScale = Vector3.one * 1.4f; // настоящие 27 см теряются рядом с крупными руками фигуры
+        var hand = Fx.Find(model, "RightHand");
+        var along = model.TransformDirection(armRight.lower.along);
+        var gun = Fx.Pivot(hand, "Revolver", Vector3.zero);
+        gun.position = hand.position + along * 0.075f - model.up * 0.025f;
+        gun.rotation = Quaternion.LookRotation(along, model.forward);
+        gun.localScale = Vector3.one * (1.15f / hand.lossyScale.x);
         Muzzle = gun;
         var prefab = GameplayConfig.Current.revolverModel;
         if (!prefab) return;
@@ -44,6 +85,22 @@ public class PlayerModel : MonoBehaviour
         if (cylinder) cylinderRest = cylinder.localRotation;
         if (hammer) hammerRest = hammer.localRotation;
         for (var i = 0; i < rounds.Length; i++) rounds[i] = Find("Round_" + (i + 1))?.gameObject;
+    }
+
+    // pitch: взмах вперёд (минус) и назад; aim 1 — рука выпрямлена и не отведена в сторону.
+    static void Arm(Limb arm, float pitch, float aim)
+    {
+        var out_ = Mathf.Sign(arm.upper.along.x) * 0.17f * (1f - aim);
+        var lowered = Quaternion.FromToRotation(arm.upper.along, new Vector3(out_, -1f, 0f).normalized);
+        arm.upper.Turn(Quaternion.Euler(pitch, 0, 0) * lowered);
+        var bend = 16f * (1f - aim) * Mathf.Deg2Rad;
+        arm.lower.Turn(Quaternion.FromToRotation(arm.lower.along, arm.lower.along * Mathf.Cos(bend) + Vector3.forward * Mathf.Sin(bend)));
+    }
+
+    static void Leg(Limb leg, float pitch, float knee)
+    {
+        leg.upper.Turn(Quaternion.Euler(pitch, 0, 0));
+        leg.lower.Turn(Quaternion.Euler(knee, 0, 0));
     }
 
     // Патрон выбранного вида всплывает у плеча, чтобы было видно, чем стреляем.
@@ -82,7 +139,7 @@ public class PlayerModel : MonoBehaviour
         raise = 1.25f;
         spinTo += 60f;
         cock = 35f;
-        armRight.localRotation = Quaternion.Euler(-110f, 0, 0); // сразу, чтобы трасса шла из поднятого дула
+        Arm(armRight, -110f, 1f); // сразу, чтобы трасса шла из поднятого дула
     }
 
     public void Animate(float speed, bool aiming, bool dodging, bool dead, Revolver gun, float dt)
@@ -97,12 +154,15 @@ public class PlayerModel : MonoBehaviour
             if (rounds[i]) rounds[i].SetActive(i < gun.Ammo);
 
         walk += dt * speed * 2.1f;
-        var swing = Mathf.Sin(walk) * Mathf.Min(1f, speed / 4.8f) * 35f;
-        legLeft.localRotation = Quaternion.Euler(swing, 0, 0);
-        legRight.localRotation = Quaternion.Euler(-swing, 0, 0);
+        var stride = Mathf.Min(1f, speed / 4.8f);
+        var swing = Mathf.Sin(walk) * stride * 32f;
+        // Колено сгибается у той ноги, что идёт вперёд.
+        Leg(legLeft, swing, Mathf.Max(0, -Mathf.Cos(walk)) * stride * 50f);
+        Leg(legRight, -swing, Mathf.Max(0, Mathf.Cos(walk)) * stride * 50f);
         raise = Mathf.MoveTowards(raise, aiming ? 1f : 0f, dt * 3f);
-        armRight.localRotation = Quaternion.Euler(Mathf.Lerp(swing * 0.6f, -90f, Mathf.Clamp01(raise)) - Mathf.Max(0, raise - 1f) * 80f, 0, 0);
-        armLeft.localRotation = Quaternion.Euler(-swing * 0.6f, 0, 0);
+        var aim = Mathf.Clamp01(raise);
+        Arm(armRight, Mathf.Lerp(swing * 0.6f, -90f, aim) - Mathf.Max(0, raise - 1f) * 80f, aim);
+        Arm(armLeft, -swing * 0.6f, 0);
         body.localRotation = Quaternion.Euler(dead ? -82f : dodging ? 28f : 0f, 0, 0);
         body.localPosition = new Vector3(0, dead ? 0.15f : dodging ? -0.18f : Mathf.Abs(Mathf.Cos(walk)) * 0.04f * Mathf.Min(1f, speed), 0);
         glow = Mathf.MoveTowards(glow, 0, dt * 1.2f);

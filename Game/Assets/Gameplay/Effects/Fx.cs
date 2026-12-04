@@ -156,6 +156,20 @@ public static class Fx
             for (var i = 0; i < parts.Length; i++) parts[i] = Ghost;
             copy.AddComponent<MeshRenderer>().sharedMaterials = parts;
         }
+        foreach (var skin in source.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            if (skin.name.Contains("Hair")) continue;
+            var baked = new Mesh();
+            skin.BakeMesh(baked, true);
+            var copy = new GameObject("Skin");
+            copy.transform.SetPositionAndRotation(skin.transform.position - source.position + position, skin.transform.rotation);
+            copy.transform.SetParent(root.transform, true);
+            copy.AddComponent<MeshFilter>().sharedMesh = baked;
+            var parts = new Material[baked.subMeshCount];
+            for (var i = 0; i < parts.Length; i++) parts[i] = Ghost;
+            copy.AddComponent<MeshRenderer>().sharedMaterials = parts;
+            Object.Destroy(baked, life + 0.1f);
+        }
         root.AddComponent<FxFade>().life = life;
     }
 }
