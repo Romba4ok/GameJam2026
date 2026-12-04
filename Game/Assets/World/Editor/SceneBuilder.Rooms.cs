@@ -218,9 +218,48 @@ public static partial class SceneBuilder
     }
 
     // Модель из Art/Characters/People: лицом в +Z, ноги на полу.
-    static Transform Human(Transform body, string name)
+    static Transform Human(Transform body, string name) => name == "Eleanor" ? Heroine(body) : Model(body, "Characters/People/" + name, yaw: 0);
+
+    // Элеонора по эскизу (Art/Characters/Eleanor): гуманоидный скелет в позе T. Руки опускаются здесь,
+    // а материалы глаз, губ и волос собираются по образцу Реджинальда: файлы художника не меняются.
+    static Transform Heroine(Transform body)
     {
-        return Model(body, "Characters/People/" + name, yaw: 0);
+        var model = Model(body, "Characters/Eleanor/Eleanor", yaw: 0);
+        foreach (var animator in model.GetComponentsInChildren<Animator>()) animator.enabled = false;
+        var looks = HeroineLooks();
+        foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>())
+        {
+            skin.sharedMaterials = skin.sharedMaterials.Select(m => looks.TryGetValue(m.name, out var own) ? own : m).ToArray();
+            if (skin.name != "Body") skin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+        foreach (var side in new[] { "Left", "Right" })
+        {
+            Transform upper = Fx.Find(model, side + "UpperArm"), lower = Fx.Find(model, side + "LowerArm"), hand = Fx.Find(model, side + "Hand");
+            var outward = Mathf.Sign(model.InverseTransformPoint(upper.position).x);
+            upper.rotation = Quaternion.FromToRotation(lower.position - upper.position, model.TransformDirection(outward * 0.24f, -1f, 0)) * upper.rotation;
+            lower.rotation = Quaternion.FromToRotation(hand.position - lower.position, model.TransformDirection(outward * 0.08f, -1f, 0.24f)) * lower.rotation;
+        }
+        return model;
+    }
+
+    static System.Collections.Generic.Dictionary<string, Material> HeroineLooks()
+    {
+        var looks = new System.Collections.Generic.Dictionary<string, Material>();
+        void Like(string name, string texture = "", string hex = "")
+        {
+            var m = Asset("Eleanor_" + name, "Universal Render Pipeline/Lit");
+            m.CopyPropertiesFromMaterial(AssetDatabase.LoadAssetAtPath<Material>($"Assets/Art/Characters/Reginald/Materials/Reginald_{name}.mat"));
+            if (texture != "") m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Art/Characters/Eleanor/Eleanor_{texture}.png"));
+            if (hex != "") m.SetColor("_BaseColor", Hex(hex));
+            EditorUtility.SetDirty(m);
+            looks["Eleanor_" + name] = m;
+        }
+        Like("Eye", "Eye");
+        Like("LipSkin", "Lips");
+        Like("HairCards", "HairStrands");
+        Like("HairCap", "HairBase");
+        Like("Hair", hex: "3C2A1E");
+        return looks;
     }
 
     static GameObject Constable(string name, Vector3 at) => Person(name, at, -100, body =>

@@ -87,6 +87,10 @@ public static class EnemyTests
               && Has("Characters/People/Witness", "Afterimage_1") && Has("Characters/People/Witness", "Afterimage_2"), "люди: фонарь констебля и повторы свидетеля");
         Check(Has("Props/Furniture/Mirror", "Mirror_Crack") && Has("Props/Furniture/AjarDoor", "AjarDoor_Hinge") && Has("Props/Furniture/Banner", "Banner_Cloth")
               && Has("Props/Furniture/Workbench", "Light_Warm"), "мебель: подвижные части и пустышки");
+        var heroine = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Characters/Eleanor/Eleanor.fbx");
+        var tall = heroine.GetComponentsInChildren<SkinnedMeshRenderer>().Max(r => r.bounds.max.y);
+        Check(new[] { "LeftUpperArm", "RightLowerArm", "RightHand", "LeftUpperLeg", "RightLowerLeg" }.All(n => Fx.Find(heroine.transform, n))
+              && Mathf.Abs(tall - 1.76f) < 0.12f, "Элеонора: гуманоидный скелет, рост " + tall.ToString("0.00"));
         var lantern = Fx.Find(Load("Props/Furniture/GrandDoor").transform, "Light_Warm").position;
         Check(lantern.z > 0.5f && lantern.y > 2.8f, "дверь: фонарь над входом спереди");
         Check(Mathf.Abs(Fx.Find(Load("Props/Furniture/StreetLamp").transform, "Light_Warm").position.y - 3.45f) < 0.1f, "уличный фонарь горит на высоте 3,45");

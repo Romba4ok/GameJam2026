@@ -1139,6 +1139,15 @@ public class Autopilot : MonoBehaviour
         M.UI.SkipCutscene();
         CloseDialogs();
         keepAlive = true;
+        S.SetFlag("eleanor_met");
+        yield return Wait(8f);
+        var lady = Find("Элеонора Уорд");
+        if (!Check(lady, "Элеонора в кабинете")) yield break;
+        var her = lady.transform;
+        var face = her.Find("Body").forward;
+        yield return Series("eleanor", () => her.position + Vector3.up * 1.05f, face * 2.2f + Vector3.Cross(Vector3.up, face) * 0.7f + Vector3.up * 0.25f, 0.2f, 1.6f);
+        yield return Series("eleanor_face", () => her.position + Vector3.up * 1.6f, face * 0.8f + Vector3.up * 0.02f, 0.2f);
+        yield return Series("eleanor_side", () => her.position + Vector3.up * 0.9f, Vector3.Cross(Vector3.up, face) * 2.6f + Vector3.up * 0.2f, 0.2f);
         yield return Go("street");
         yield return Wait(12f); // всплывающие находки уходят
         foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) Destroy(foe.gameObject);

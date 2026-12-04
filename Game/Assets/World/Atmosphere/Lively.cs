@@ -24,7 +24,7 @@ public class Lively : MonoBehaviour
         }
     }
 
-    Part armLeft, armRight, legLeft, legRight, lantern, reticule;
+    Part armLeft, armRight, legLeft, legRight, kneeLeft, kneeRight, lantern, reticule;
     Part[] echoes; // призрачные повторы свидетеля: тело и правая рука каждого
     Vector3 rest, last;
     Quaternion turned;
@@ -40,10 +40,12 @@ public class Lively : MonoBehaviour
             var found = names.Select(n => Fx.Find(transform, n)).FirstOrDefault(t => t);
             return new Part { t = found, rest = found ? found.localRotation : Quaternion.identity, home = found ? found.localPosition : Vector3.zero };
         }
-        armLeft = Make("Arm_L");
-        armRight = Make("Arm_R");
-        legLeft = Make("Leg_L");
-        legRight = Make("Leg_R");
+        armLeft = Make("Arm_L", "LeftUpperArm"); // вторые имена — кости гуманоидного скелета
+        armRight = Make("Arm_R", "RightUpperArm");
+        legLeft = Make("Leg_L", "LeftUpperLeg");
+        legRight = Make("Leg_R", "RightUpperLeg");
+        kneeLeft = Make("LeftLowerLeg");
+        kneeRight = Make("RightLowerLeg");
         lantern = Make("Constable_Lantern");
         reticule = Make("Eleanor_Reticule");
         echoes = new[] { Make("Afterimage_1"), Make("Afterimage_1_Arm_R"), Make("Afterimage_2"), Make("Afterimage_2_Arm_R") };
@@ -101,7 +103,7 @@ public class Lively : MonoBehaviour
         var breath = Mathf.Sin(t * 1.7f);
         var shift = Mathf.Sin(t * 0.47f);
         var step = Mathf.Sin(stride);
-        var skirt = !legLeft.t; // у платья ног нет: шаг читается по качанию юбки
+        var skirt = !legLeft.t || kneeLeft.t; // платье: шаг читается ещё и по качанию юбки
         var talk = talking ? 1f : 0f;
         if (manner == "bed")
         {
@@ -122,8 +124,11 @@ public class Lively : MonoBehaviour
         transform.localScale = new Vector3(1, 1 + breath * 0.006f, 1);
 
         var axis = transform.right;
-        legLeft.Pose(axis, step * 22f * gait);
-        legRight.Pose(axis, -step * 22f * gait);
+        var reach = skirt ? 17f : 22f;
+        legLeft.Pose(axis, step * reach * gait);
+        legRight.Pose(axis, -step * reach * gait);
+        kneeLeft.Pose(axis, Mathf.Max(0, -Mathf.Cos(stride)) * 28f * gait);
+        kneeRight.Pose(axis, Mathf.Max(0, Mathf.Cos(stride)) * 28f * gait);
         swing = -step * (skirt ? 10f : 16f) * gait;
         var idle = (1 - gait) * 2.5f;
         armLeft.Pose(axis, swing + Mathf.Sin(t * 1.15f) * idle - talk * Mathf.Max(0, Mathf.Sin(t * 1.9f)) * 22f);

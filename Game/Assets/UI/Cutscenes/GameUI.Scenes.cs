@@ -51,6 +51,8 @@ public partial class GameUI
         // Кисть: своей кости у модели нет, поэтому берём дальний конец руки.
         public Vector3 Hand()
         {
+            var palm = Fx.Find(root, "RightHand");
+            if (palm) return palm.position;
             var shape = right ? right.GetComponentsInChildren<Renderer>().FirstOrDefault(r => !r.name.Contains("Umbrella")) : null;
             return shape ? right.position + (shape.bounds.center - right.position) * 1.8f : root.position + Vector3.up * 1.1f + body.forward * 0.4f;
         }
