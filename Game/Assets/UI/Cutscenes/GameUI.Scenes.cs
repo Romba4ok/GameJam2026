@@ -14,8 +14,8 @@ public partial class GameUI
     {
         public Transform root, body, left, right, umbrella;
         public Quaternion restLeft, restRight;
+        public Lively life; // шаг, дыхание и руки: сцена только ведёт фигуру и просит протянуть руку
 
-        // Ног у платья нет: шаг читается по рукам и лёгкому подпрыгиванию.
         public void Walk(float share, float time, params Vector3[] path)
         {
             if (Walls.Watching) Walls.Check(root, path);
@@ -29,11 +29,8 @@ public partial class GameUI
                 i++;
             }
             var moving = share > 0 && share < 1;
-            root.position = Vector3.MoveTowards(path[i - 1], path[i], passed) + Vector3.up * (moving ? Mathf.Abs(Mathf.Sin(time * 7f)) * 0.035f : 0);
+            root.position = Vector3.MoveTowards(path[i - 1], path[i], passed);
             if (moving) Turn(path[i] - path[i - 1]);
-            var swing = moving ? Mathf.Sin(time * 7f) * 16f : 0;
-            if (left) left.localRotation = restLeft * Quaternion.Euler(swing, 0, 0);
-            if (right) right.localRotation = restRight * Quaternion.Euler(-swing, 0, 0);
         }
 
         void Turn(Vector3 way)
@@ -47,7 +44,8 @@ public partial class GameUI
         // Правая рука вперёд на pitch градусов.
         public void Offer(float pitch)
         {
-            if (right) right.localRotation = restRight * Quaternion.Euler(-pitch, 0, 0);
+            if (life) life.Offer = pitch;
+            else if (right) right.localRotation = restRight * Quaternion.Euler(-pitch, 0, 0);
         }
 
         // Кисть: своей кости у модели нет, поэтому берём дальний конец руки.
@@ -69,7 +67,7 @@ public partial class GameUI
             undo.Add(() => { if (sway) sway.enabled = true; });
         }
         var body = figure.Find("Body");
-        var actor = new Actor { root = figure, body = body ? body : figure, left = Fx.Find(figure, "Arm_L"), right = Fx.Find(figure, "Arm_R"), umbrella = Fx.Find(figure, "Eleanor_Umbrella") };
+        var actor = new Actor { root = figure, life = figure.GetComponentInChildren<Lively>(true), body = body ? body : figure, left = Fx.Find(figure, "Arm_L"), right = Fx.Find(figure, "Arm_R"), umbrella = Fx.Find(figure, "Eleanor_Umbrella") };
         if (actor.left) actor.restLeft = actor.left.localRotation;
         if (actor.right) actor.restRight = actor.right.localRotation;
         var at = figure.position;
@@ -85,6 +83,7 @@ public partial class GameUI
             if (actor.right) actor.right.localRotation = actor.restRight;
             if (actor.umbrella) actor.umbrella.gameObject.SetActive(held);
             figure.gameObject.SetActive(shown);
+            if (actor.life) actor.life.Settle();
         });
         return actor;
     }

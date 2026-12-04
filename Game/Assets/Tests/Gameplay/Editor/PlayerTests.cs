@@ -5,7 +5,64 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.hero", Hero) };
+
+    // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
+    static void People()
+    {
+        var root = new GameObject("walker").transform;
+        var pose = new GameObject("Pose").transform;
+        pose.SetParent(root, false);
+        Transform Limb(string name)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(pose, false);
+            return t;
+        }
+        Transform leg = Limb("Leg_L"), arm = Limb("Arm_R");
+        var life = pose.gameObject.AddComponent<Lively>();
+        life.Step(0.05f, null, false);
+        var widest = 0f;
+        for (var i = 0; i < 40; i++)
+        {
+            root.position += Vector3.forward * 0.05f;
+            life.Step(0.05f, null, false);
+            widest = Mathf.Max(widest, Quaternion.Angle(leg.localRotation, Quaternion.identity));
+        }
+        Check(widest > 12f, "идущий переставляет ноги: " + widest.ToString("0"));
+        var held = leg.localRotation;
+        root.position += Vector3.forward * 0.1f;
+        life.Step(0f, null, false);
+        Check(leg.localRotation == held, "в остановленном времени поза замерла");
+        for (var i = 0; i < 40; i++) life.Step(0.05f, null, false);
+        Check(Quaternion.Angle(leg.localRotation, Quaternion.identity) < 1f, "на месте ноги стоят прямо");
+        life.Offer = 70f;
+        life.Step(0.05f, null, false);
+        Check(Mathf.Abs(Quaternion.Angle(arm.localRotation, Quaternion.identity) - 70f) < 6f, "сцена протягивает правую руку");
+        for (var i = 0; i < 30; i++) life.Step(0.05f, new Vector3(2f, 0, 0), false);
+        Check(pose.forward.x > 0.4f, "поворачивается к герою рядом");
+        UnityEngine.Object.DestroyImmediate(root.gameObject);
+    }
+
+    static void Hero()
+    {
+        var p = TestWorld.Create();
+        var body = p.transform.Find("Body");
+        void Live(float seconds, bool dead = false)
+        {
+            for (var t = 0f; t < seconds; t += 0.02f) p.Model.Animate(0, false, false, dead, p.Gun, 0.02f);
+        }
+        Live(0.5f);
+        p.Model.Flinch();
+        p.Model.Animate(0, false, false, false, p.Gun, 0.02f);
+        Check(body.up.z < -0.05f, "от урона корпус отшатывается назад");
+        Live(1f);
+        Check(Mathf.Abs(body.up.z) < 0.03f, "и выпрямляется");
+        Live(0.2f, true);
+        Check(body.up.y > 0.8f, "умирая, сначала подкашивается");
+        Live(1.2f, true);
+        Check(body.up.y < 0.3f, "потом лежит");
+    }
 
     static void Upgrades()
     {

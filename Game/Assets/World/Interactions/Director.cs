@@ -19,6 +19,7 @@ public static class Director
 
         if (it.kind == Interactable.Kind.Door) Sounds.Play(Sfx.Door);
         else if (it.kind == Interactable.Kind.Inspect) Sounds.Play(Sfx.Paper);
+        if (PlayerController.Current) PlayerController.Current.Model.Use();
 
         switch (it.kind)
         {
@@ -79,6 +80,7 @@ public static class Director
                 break;
             case Interactable.Kind.Witness:
             case Interactable.Kind.Talk:
+                Lively.Speaker = it.transform.root;
                 ui.Dialog(it.target);
                 break;
             case Interactable.Kind.Final:

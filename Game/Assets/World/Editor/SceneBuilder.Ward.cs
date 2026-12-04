@@ -24,15 +24,7 @@ public static partial class SceneBuilder
         var body = root.transform.Find("Body");
         body.position = floor - along * 0.86f + Vector3.up * 0.74f;
         body.rotation = Quaternion.LookRotation(Vector3.up, along);
-        var breath = body.GetComponent<Sway>();
-        breath.axis = Vector3.right;
-        breath.angle = 0.6f;
-        breath.speed = 1.7f;
-        foreach (var arm in body.GetComponentsInChildren<Sway>().Where(s => s.name.StartsWith("Arm_")))
-        {
-            arm.angle = 6f;
-            arm.speed = 2.6f;
-        }
+        Manner(root, "bed");
 
         var wool = Mat("Blanket", "5C6A62", 0.05f);
         B(bed, new Vector3(-head * 0.36f, 0.86f, 0), new Vector3(1.08f, 0.1f, 0.9f), wool, null, 0.04f);

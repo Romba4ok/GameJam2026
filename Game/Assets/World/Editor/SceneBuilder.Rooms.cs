@@ -196,27 +196,31 @@ public static partial class SceneBuilder
             hit.height = 1.6f;
         }
         var body = Node("Body", at, yaw, root.transform);
-        figure(body);
-        if (solid)
-        {
-            var breath = body.gameObject.AddComponent<Sway>();
-            breath.angle = 0.7f;
-            breath.speed = 1.1f;
-        }
+        var pose = Living(body);
+        figure(pose);
         root.AddComponent<NavMeshModifier>().ignoreFromBuild = true;
         return root;
+    }
+
+    // Дыхание, шаг и жесты: поворачивается вложенный узел, а само «Body» остаётся кат-сценам и Patrol.
+    static Transform Living(Transform body)
+    {
+        var pose = Node("Pose", body.position, 0, body);
+        pose.localPosition = Vector3.zero;
+        pose.localRotation = Quaternion.identity;
+        pose.gameObject.AddComponent<Lively>();
+        return pose;
+    }
+
+    static void Manner(GameObject person, string manner)
+    {
+        foreach (var one in person.GetComponentsInChildren<Lively>(true)) one.manner = manner;
     }
 
     // Модель из Art/Characters/People: лицом в +Z, ноги на полу.
     static Transform Human(Transform body, string name)
     {
-        var model = Model(body, "Characters/People/" + name, yaw: 0);
-        foreach (var arm in new[] { "Arm_L", "Arm_R" })
-        {
-            var part = Fx.Find(model, arm);
-            if (part) Swing(part, Vector3.right, 2.2f, arm == "Arm_L" ? 1.15f : 0.95f);
-        }
-        return model;
+        return Model(body, "Characters/People/" + name, yaw: 0);
     }
 
     static GameObject Constable(string name, Vector3 at) => Person(name, at, -100, body =>
@@ -226,7 +230,9 @@ public static partial class SceneBuilder
     });
 
     // Свидетель из петли и его мерцающие повторы; освобождённый — без них.
-    static GameObject Witness(string name, Vector3 at, float yaw, bool looped) => Person(name, at, yaw, body =>
+    static GameObject Witness(string name, Vector3 at, float yaw, bool looped)
+    {
+        var person = Person(name, at, yaw, body =>
     {
         var model = Human(body, "Witness");
         foreach (var i in new[] { 1, 2 })
@@ -236,6 +242,9 @@ public static partial class SceneBuilder
             else copy.gameObject.SetActive(false);
         }
     });
+        Manner(person, "nervous");
+        return person;
+    }
 
     // Призрак эха: фигура из простых деталей полупрозрачным материалом.
     static void Spectral(Transform body) => Figured(body, new Figure.Look { coat = ghost, trousers = ghost, leather = ghost, skin = ghost, hair = ghost, metal = ghost, hat = true });
@@ -246,10 +255,11 @@ public static partial class SceneBuilder
         Figure.Head(body, look);
         foreach (var s in new[] { -1, 1 })
         {
-            var hip = Node("Hip", body.position, 0, body);
+            var side = s < 0 ? "_L" : "_R";
+            var hip = Node("Leg" + side, body.position, 0, body);
             hip.localPosition = new Vector3(s * 0.12f, 0.8f, 0);
             Figure.Leg(hip, look);
-            var shoulder = Node("Shoulder", body.position, 0, body);
+            var shoulder = Node("Arm" + side, body.position, 0, body);
             shoulder.localPosition = new Vector3(s * 0.34f, 1.38f, 0);
             shoulder.localRotation = Rot(s * 3, 0, s * 6);
             Figure.Arm(shoulder, look);
@@ -265,6 +275,7 @@ public static partial class SceneBuilder
             var figure = Person("Ghost " + i, at + offsets[i], i == 0 ? 65 : -115, Spectral, false);
             figure.transform.SetParent(root.transform, true);
             figure.transform.Find("Body").gameObject.AddComponent<Shimmer>();
+            Manner(figure, "echo");
         }
         var light = Point(root.transform, new Vector3(0.65f, 1.4f, 0.3f), "6FC4EA", 4.5f, 1.1f);
         light.gameObject.AddComponent<Shimmer>();

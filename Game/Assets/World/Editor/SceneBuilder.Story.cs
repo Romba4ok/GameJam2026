@@ -40,6 +40,7 @@ public static partial class SceneBuilder
     {
         var ghostly = Person(name, at, yaw, dress ? (Action<Transform>)SpectralEleanor : Spectral, false);
         ghostly.transform.Find("Body").gameObject.AddComponent<Shimmer>();
+        Manner(ghostly, "echo");
         Point(ghostly.transform, new Vector3(0, 1.3f, 0.3f), "6FC4EA", 3.5f, 0.9f).gameObject.AddComponent<Shimmer>();
         if (show != "") When(ghostly, show);
         return ghostly;
@@ -88,7 +89,7 @@ public static partial class SceneBuilder
     {
         var stage = Group("Cutscene visit");
         var guest = Node("Guest", new Vector3(3.9f, 0, 4f), -90, stage.transform);
-        Human(guest, "Eleanor");
+        Human(Living(guest), "Eleanor");
         Point(stage.transform, new Vector3(3.2f, 2.4f, 5f), "FFC98A", 4f, 1.4f);
         stage.SetActive(false);
     }
@@ -97,9 +98,6 @@ public static partial class SceneBuilder
     static void Walks(GameObject person, Vector3 to, float speed)
     {
         person.transform.Find("Body").localRotation = Quaternion.identity;
-        // Идущему руки ведёт Patrol вместе с ногами.
-        foreach (var sway in person.GetComponentsInChildren<Sway>())
-            if (sway.name.StartsWith("Arm_")) UnityEngine.Object.DestroyImmediate(sway);
         var walk = person.AddComponent<Patrol>();
         walk.from = person.transform.position;
         walk.to = to;

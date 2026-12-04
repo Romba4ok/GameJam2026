@@ -189,7 +189,7 @@ public static partial class SceneBuilder
     {
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
-                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>() || t.GetComponent<FlagRaise>()
+                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>() || t.GetComponent<FlagRaise>() || t.GetComponent<Lively>()
                 || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>()) // деталь, склеенная в общий батч, на экране не шевелится
                 return true;
         return false;
@@ -496,6 +496,7 @@ public static partial class SceneBuilder
         var messenger = Person("Человек в бордовом пальто", new Vector3(3.2f, 0, 33.5f), -140, body => Figured(body, Dressed("6E1F2A", "2A2024", true)));
         Use(messenger, Kind.Talk, "Человек в бордовом пальто", "Окликнуть", target: "messenger");
         When(messenger, "workshop_key_found", "messenger_met");
+        Manner(messenger, "nervous");
 
         var workshop = Door("Дверь мастерской", new Vector3(-6.68f, 0.15f, 31), "workshop", true);
         Use(workshop, Kind.Door, "Мастерская часовщика", "Открыть дверь мастерской", target: "Clockmaker", requires: Need("workshop_key_found"),

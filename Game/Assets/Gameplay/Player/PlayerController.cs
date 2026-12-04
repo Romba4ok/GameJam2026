@@ -183,6 +183,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
             return;
         }
         CaneOut = cane;
+        Model.Swap();
         if (cane) Gun.CancelReload();
         Sounds.Play(Sfx.Reload);
         GameEvents.RaiseHint(cane ? "В руке трость: ЛКМ — удар. B — вернуть револьвер." : "В руке револьвер. B — трость.");
@@ -229,6 +230,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         if (IsDead || Dodging || amount <= 0) return false;
         Health = Mathf.Max(0, Health - amount);
         LastHurt = Time.unscaledTime;
+        Model.Flinch();
         Sounds.Play(Sfx.Hurt);
         if (Health <= 0) Die();
         return true;
