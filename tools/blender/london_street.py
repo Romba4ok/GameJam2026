@@ -213,8 +213,8 @@ def ground(K, rt):
 
     Pd = Part("Puddles")
     for _ in range(30):
-        Pd.cyl((random.uniform(-3.6, 3.6), 0.024, random.uniform(1, 40)), random.uniform(0.3, 1.1), 0.002, K.puddle, n=14,
-               s=(1, 1, random.uniform(0.6, 2.5)), yaw=random.uniform(0, 180))
+        Pd.puddle((random.uniform(-3.6, 3.6), 0.036, random.uniform(1, 40)), random.uniform(0.3, 1.0), K,
+                  stretch=random.uniform(0.6, 2.2), yaw=random.uniform(0, 180), ripples=random.randint(1, 3))
     Pd.obj(parent=rt)
 
 

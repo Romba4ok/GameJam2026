@@ -215,8 +215,8 @@ def hall(K, rt):
     F.obj(parent=rt)
     Pd = Part("Puddles")
     for _ in range(22):
-        Pd.cyl((random.uniform(-5, 5), 0.004, random.uniform(2, 38)), random.uniform(0.3, 1.2), 0.003, K.puddle, n=14,
-               s=(1, 1, random.uniform(0.5, 2.0)), yaw=random.uniform(0, 180))
+        Pd.puddle((random.uniform(-5, 5), 0.006, random.uniform(2, 38)), random.uniform(0.3, 1.1), K,
+                  stretch=random.uniform(0.5, 2.0), yaw=random.uniform(0, 180), ripples=random.randint(0, 1))
     for _ in range(6):
         Pd.cyl((random.uniform(-4, 4), 0.006, random.uniform(3, 30)), random.uniform(0.15, 0.4), 0.002, K.blood, n=10,
                s=(1, 1, random.uniform(0.5, 2.0)), yaw=random.uniform(0, 180))

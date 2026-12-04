@@ -85,7 +85,20 @@ def leather():
     return shade, noise(0.015) + cracks * 2, 0.3
 
 
-KINDS = {"Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather}
+def water():
+    # Круги от капель дождя: затухающие волны вокруг случайных точек (расстояние с переносом через край, чтобы без швов).
+    y, x = np.mgrid[0:N, 0:N] / N
+    h = 0.15 * noise(0.05)
+    for _ in range(26):
+        cx, cy, R = rng.random(), rng.random(), rng.uniform(0.04, 0.16)
+        dx = np.abs(x - cx); dx = np.minimum(dx, 1 - dx)
+        dy = np.abs(y - cy); dy = np.minimum(dy, 1 - dy)
+        d = np.sqrt(dx * dx + dy * dy)
+        h += np.cos((d - R) * 2 * np.pi / 0.018) * np.exp(-((d - R) / 0.025) ** 2) * rng.uniform(0.4, 1.0)
+    return np.ones((N, N)), h, 0.6
+
+
+KINDS = {"Water": water, "Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather}
 
 
 def main():

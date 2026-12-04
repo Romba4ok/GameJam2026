@@ -51,8 +51,8 @@ def room(K, rt):
     for _ in range(12):
         r = random.uniform(-6, 6)
         f = random.uniform(2, 23)
-        P.cyl((r, 0.004, f), random.uniform(0.2, 0.6), 0.003, K.puddle, n=14, s=(1, 1, random.uniform(0.5, 1.6)),
-              yaw=random.uniform(0, 180))
+        P.puddle((r, 0.006, f), random.uniform(0.2, 0.6), K, stretch=random.uniform(0.5, 1.6),
+                 yaw=random.uniform(0, 180), ripples=random.randint(0, 1))
     P.obj(parent=rt)
 
     # Стены, пилястры, плинтус, карниз.

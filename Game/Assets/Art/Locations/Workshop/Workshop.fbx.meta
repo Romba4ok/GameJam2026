@@ -122,6 +122,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: WS_Ripple
+    second: {fileID: 2100000, guid: d32867d7f749904499107ed4b2189c2b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: WS_SkyGlow
     second: {fileID: 2100000, guid: a2ee2f42182e46d48bed1f8aa352ffba, type: 2}
   - first:
@@ -144,6 +149,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: WS_Wax
     second: {fileID: 2100000, guid: 69d2b7bc313824740bc4d17e4517f633, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_WetEdge
+    second: {fileID: 2100000, guid: bd4bc55ca9bea65478d4a5cb4064696a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

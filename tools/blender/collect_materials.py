@@ -59,6 +59,7 @@ def collect(path):
 # Текстура поверхности по словам в имени материала (первое совпадение) и размер одной плитки текстуры в метрах.
 # Светящимся и прозрачным текстура не нужна; кожа, волосы, бумага, книги и мелкие детали остаются гладкими.
 TEXTURES = [
+    ("Water", ("Puddle",), 1.5),
     ("Leather", ("Leather", "Hide", "Boots", "Strap"), 0.6),
     ("Wood", ("Wood", "Plank", "Mahogany", "Trim", "Box", "Cork"), 1.2),
     ("Metal", ("Iron", "Brass", "Bronze", "Gold", "Silver", "Enamel", "BlackPaint"), 0.8),

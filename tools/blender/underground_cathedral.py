@@ -181,8 +181,8 @@ def nave(K, rt):
             F.cyl((s * 3.6, 0.005, f), 1.3, 0.01, K.marble, n=40)
             F.torus((s * 3.6, 0.012, f), 0.7, 0.03, K.brass, axis="u", n=32, k=4)
     for _ in range(26):
-        F.cyl((random.uniform(-9, 9), 0.008, random.uniform(1, 36)), random.uniform(0.3, 1.2), 0.003, K.puddle, n=14,
-              s=(1, 1, random.uniform(0.5, 2.0)), yaw=random.uniform(0, 180))
+        F.puddle((random.uniform(-9, 9), 0.01, random.uniform(1, 36)), random.uniform(0.3, 1.1), K,
+                 stretch=random.uniform(0.5, 2.0), yaw=random.uniform(0, 180), ripples=random.randint(0, 1))
     # Дорожка с золотой каймой и знаками.
     F.box((0, 0.02, STAIR_F / 2), (2.2, 0.02, STAIR_F), K.carpet)
     for s in (-1, 1):
