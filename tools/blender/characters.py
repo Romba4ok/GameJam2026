@@ -33,6 +33,7 @@ def extra_materials(K):
     K.rift = material("BS_Rift", "8966B5", glow="8966B5", strength=8.0)
     K.fur = material("TE_Fur", "5A2A7A", rough=0.9)
     K.fur_dark = material("TE_FurDark", "321542", rough=0.95)
+    K.fur_under = material("TE_FurUnder", "1C0B26", rough=1.0)  # под прядями рук и ног: в щелях между волосками как тень
     K.fur_light = material("TE_FurLight", "8A4FB8", rough=0.85)
     K.bone = material("TE_Bone", "D2BFA6", rough=0.45)
     K.horn = material("TE_HornBone", "C2A88C", rough=0.4)
@@ -546,7 +547,7 @@ def time_eater(K):
             s = k / 4
             h = h0 - L * s
             a = a0 + drift * s
-            out = 0.012 + puff * s + (max(0.0, 0.7 - h) * 0.35)
+            out = 0.012 + puff * s + (max(0.0, 0.7 - h) * 0.18)  # приглажено: подол расходится чуть-чуть
             r = te_radius(max(h, 0.7)) + out
             p = (math.sin(a) * r, h, math.cos(a) * r * TE_DEPTH)
             if not clear(p):
@@ -561,30 +562,30 @@ def time_eater(K):
         a0 = rnd.uniform(-math.pi, math.pi) if i < 1000 else rnd.uniform(-1.1, 1.1)
         face = math.cos(a0) > 0.45 and h0 > 1.2
         L = rnd.uniform(0.12, 0.2) if face else rnd.uniform(0.28, 0.48)
-        pts, nrm = strand(h0, a0, L, rnd.uniform(0.02, 0.07), rnd.uniform(-0.15, 0.15))
+        pts, nrm = strand(h0, a0, L, rnd.uniform(0.01, 0.035), rnd.uniform(-0.05, 0.05))  # расчёсаны: лежат и текут вниз
         if len(pts) >= 3:
             F.add(pts, nrm, rnd.uniform(0.09, 0.15), rnd.randrange(FUR_COLUMNS))
-    # Грива на макушке: пряди торчат вверх и назад.
+    # Грива на макушке: зачёсана назад, лежит по голове.
     for i in range(70):
         a = rnd.uniform(-math.pi, math.pi)
         r0 = rnd.uniform(0.0, 0.18)
         x, z = math.sin(a) * r0, math.cos(a) * r0 * TE_DEPTH - 0.04
         h = 1.84 - r0 * 0.5
-        up, back_ = rnd.uniform(0.12, 0.24), rnd.uniform(0.08, 0.2)
-        pts = [(x + math.sin(a) * 0.08 * t, h + up * t - 0.1 * t * t, z - back_ * t * t) for t in (0, 0.33, 0.66, 1)]
-        F.add(pts, [(math.sin(a), 0.2, math.cos(a))] * 4, rnd.uniform(0.08, 0.13), rnd.randrange(FUR_COLUMNS), lift=0.4)
+        up, back_ = rnd.uniform(0.04, 0.09), rnd.uniform(0.14, 0.24)
+        pts = [(x + math.sin(a) * 0.04 * t, h + up * t - 0.16 * t * t, z - back_ * t) for t in (0, 0.33, 0.66, 1)]
+        F.add(pts, [(math.sin(a), 0.2, math.cos(a))] * 4, rnd.uniform(0.08, 0.13), rnd.randrange(FUR_COLUMNS), lift=0.25)
 
     # Пасть: тёмная губа, кольцо зубов, внутри светящаяся воронка.
     # Части для анимации: Maw (губа, зубы, пряди края) раскрывается, Vortex крутится, Lid_0..3 моргают, Leg_L/R шагают.
     mz = te_surface(maw_c[1], 0)[2]
     M, MF, VX = Part("Maw"), Cards("Maw_Fur"), Part("Vortex")
     M.sphere((0, maw_c[1], mz - 0.07), maw_R, K.maw, n=20, s=(1, 1, 0.3))
-    for i in range(60):  # пряди по краю пасти, два ряда, свисают наружу
+    for i in range(60):  # пряди по краю пасти, два ряда, лежат на теле и свисают вниз
         a = 2 * math.pi * i / 30 + rnd.uniform(-0.06, 0.06)
         rr = maw_R + (0.05 if i < 30 else 0.12)
-        L = rnd.uniform(0.1, 0.17)
-        d = (math.cos(a), math.sin(a) - 0.45)
-        pts = [(math.cos(a) * rr + d[0] * L * t, maw_c[1] + math.sin(a) * rr + d[1] * L * t, mz - 0.01 + 0.06 * t) for t in (0, 0.33, 0.66, 1)]
+        L = rnd.uniform(0.08, 0.13)
+        d = (math.cos(a) * 0.7, math.sin(a) * 0.7 - 0.6)
+        pts = [(math.cos(a) * rr + d[0] * L * t, maw_c[1] + math.sin(a) * rr + d[1] * L * t, mz - 0.01 + 0.015 * t) for t in (0, 0.33, 0.66, 1)]
         MF.add(pts, [(0, 0.3, 1)] * 4, rnd.uniform(0.08, 0.12), rnd.randrange(FUR_COLUMNS))
     M.torus((0, maw_c[1], mz), maw_R + 0.02, 0.065, K.gum, n=28, k=6)
     for arm in range(3):
@@ -628,18 +629,18 @@ def time_eater(K):
         x = s * 0.26
         LG, LF = Part("Leg_" + side), Cards("Leg_" + side + "_Fur")
         legs.append((LG, LF, (x, 0.62, 0.0)))
-        LG.tube([(x, 0.6, 0.0), (x, 0.09, 0.03)], 0.16, K.fur_dark, k=10)
+        LG.tube([(x, 0.6 - 0.51 * i / 10, 0.03 * i / 10) for i in range(11)], 0.14, K.fur_under, k=10)  # много колец: гнётся в колене; тёмная, как тень у корней
         LG.lathe((x, 0, 0.03), [(0.0, 0.0), (0.2, 0.0), (0.19, 0.1), (0.0, 0.14)], K.fur_dark, n=10, s=(1, 1, 1.15))
         for k in (-1.5, -0.5, 0.5, 1.5):  # четыре пальца, на каждом крючковатый коготь
             tx, tz = x + k * 0.075, 0.25 - abs(k) * 0.03
             LG.sphere((tx, 0.06, tz), 0.06, K.fur_dark, n=8, s=(1, 0.9, 1.2))
             hook(LG, (tx, 0.08, tz + 0.04), (0, 0.3, 1), (0, -1, 0), 0.075, 0.03, K.bone, arc=1.9)
-        for i in range(120):
+        for i in range(170):
             a = rnd.uniform(-math.pi, math.pi)
             h0 = rnd.uniform(0.12, 0.6)
             L = min(rnd.uniform(0.18, 0.3), h0 - 0.02)
             nx, nz = math.sin(a), math.cos(a)
-            pts = [(x + nx * (0.16 + 0.05 * t), h0 - L * t, 0.015 + nz * (0.16 + 0.05 * t)) for t in (0, 0.33, 0.66, 1)]
+            pts = [(x + nx * (0.13 + 0.05 * t), h0 - L * t, 0.015 + nz * (0.13 + 0.05 * t)) for t in (0, 0.33, 0.66, 1)]
             LF.add(pts, [(nx, 0.2, nz)] * 4, rnd.uniform(0.08, 0.13), rnd.randrange(FUR_COLUMNS))
         for i in range(36):  # бахрома над ступнёй, когти спереди остаются видны
             a = 2 * math.pi * i / 36 + rnd.uniform(-0.05, 0.05)
@@ -686,7 +687,7 @@ def time_eater(K):
         AF = Cards("Arm_" + side + "_Fur")
         sh = (s * 0.5, 1.38, 0.05)
         wr = (s * 0.7, 0.55, 0.14)
-        A.tube([(s * 0.44, 1.32, 0.05), wr], 0.12, K.fur_dark, k=10)
+        A.tube([tuple(sh[i] + (wr[i] - sh[i]) * (0.12 + 0.88 * j / 12) for i in range(3)) for j in range(13)], 0.095, K.fur_under, k=10)  # по оси прядей, много колец (гнётся в локте с шерстью), тонкая и тёмная, как тень у корней
         A.sphere((wr[0], wr[1] - 0.04, wr[2]), 0.13, K.fur_dark, n=10)
         A.sphere((wr[0], wr[1] - 0.12, wr[2] + 0.03), 0.12, K.fur_dark, n=10, s=(1.15, 0.8, 0.9))  # ладонь-лапа
         for k in (-1.5, -0.5, 0.5, 1.5):  # пальцы, когти загнуты вперёд и внутрь, как у медведя
@@ -698,28 +699,35 @@ def time_eater(K):
         axis = (P1 - P0).normalized()
         sideways = axis.cross(Vector((0, 0, 1))).normalized()
         fwd = axis.cross(sideways).normalized()
-        for i in range(260):
+        for i in range(420):
             t0 = rnd.uniform(0.04, 0.98)
             ang = rnd.uniform(0, 2 * math.pi)
             n = sideways * math.cos(ang) + fwd * math.sin(ang)
             L = rnd.uniform(0.2, 0.34)
             down = (axis * 0.75 + Vector((0, -1, 0)) * 0.25).normalized()
-            pts = [tuple(P0 + (P1 - P0) * t0 + n * (0.11 + 0.06 * t) + down * L * t) for t in (0, 0.33, 0.66, 1)]
+            pts = [tuple(P0 + (P1 - P0) * t0 + n * (0.08 + 0.05 * t) + down * L * t) for t in (0, 0.33, 0.66, 1)]
             AF.add(pts, [tuple(n)] * 4, rnd.uniform(0.08, 0.13), rnd.randrange(FUR_COLUMNS))
+        for i in range(160):  # подшёрсток: короткие пряди у самой руки, закрывают щели на сгибе локтя
+            t0 = rnd.uniform(0.04, 0.95)
+            ang = rnd.uniform(0, 2 * math.pi)
+            n = sideways * math.cos(ang) + fwd * math.sin(ang)
+            L = rnd.uniform(0.12, 0.18)
+            pts = [tuple(P0 + (P1 - P0) * t0 + n * (0.07 + 0.05 * t) + down * L * t) for t in (0, 0.33, 0.66, 1)]
+            AF.add(pts, [tuple(n)] * 4, rnd.uniform(0.09, 0.13), rnd.randrange(FUR_COLUMNS))
         W = Vector((wr[0], wr[1] - 0.04, wr[2]))
         for i in range(40):  # манжета вокруг запястья, свисает на когти
             ang = 2 * math.pi * i / 30 + rnd.uniform(-0.08, 0.08)
             n = sideways * math.cos(ang) + fwd * math.sin(ang)
             L = rnd.uniform(0.15, 0.21)
-            pts = [tuple(W + n * (0.12 + 0.07 * t) + Vector((0, 0.04 - L * t, 0))) for t in (0, 0.33, 0.66, 1)]
+            pts = [tuple(W + n * (0.08 + 0.08 * t) + Vector((0, 0.08 - L * t, 0))) for t in (0, 0.33, 0.66, 1)]
             AF.add(pts, [tuple(n)] * 4, rnd.uniform(0.08, 0.12), rnd.randrange(FUR_COLUMNS))
         for i in range(60):  # плечо: шапка прядей поверх стыка руки с телом
             ang = rnd.uniform(0, 2 * math.pi)
             n = sideways * math.cos(ang) + fwd * math.sin(ang)
             L = rnd.uniform(0.22, 0.32)
-            start = P0 + Vector((-s * 0.1, 0.08, 0)) + n * 0.06  # корень спрятан в теле
-            over = (n * 0.6 + Vector((s * 0.5, 0, 0)) + down).normalized()
-            pts = [tuple(start + over * L * t + n * 0.08 * t) for t in (0, 0.33, 0.66, 1)]
+            start = P0 + Vector((-s * 0.08, 0.13, 0)) + n * 0.05  # корень спрятан в теле выше плеча: пряди накрывают его сверху
+            over = (n * 0.15 + Vector((s * 0.2, 0, 0)) + down).normalized()  # ложатся по руке вниз, не торчат
+            pts = [tuple(start + over * L * t + n * 0.05 * t) for t in (0, 0.33, 0.66, 1)]
             AF.add(pts, [tuple(n)] * 4, rnd.uniform(0.1, 0.14), rnd.randrange(FUR_COLUMNS))
         arm = A.obj(pivot=sh, parent=rt)
         AF.obj(K.fur_cards, arm)
@@ -778,7 +786,8 @@ TE_SKIN = {
     "Maw": ("Mouth",), "Vortex": ("Swirl",),
     "Lid_0": ("Eyelid_0",), "Lid_1": ("Eyelid_1",), "Lid_2": ("Eyelid_2",), "Lid_3": ("Eyelid_3",),
     "Leg_L": ("Thigh_L", "Shin_L", "Foot_L"), "Leg_R": ("Thigh_R", "Shin_R", "Foot_R"),
-    "Arm_L": ("Chest", "UpperArm_L", "Forearm_L", "Hand_L"), "Arm_R": ("Chest", "UpperArm_R", "Forearm_R", "Hand_R"),
+    # Рука целиком на своих костях: иначе трубка у плеча остаётся с грудью, а пряди уходят с рукой — видна щель.
+    "Arm_L": ("UpperArm_L", "Forearm_L", "Hand_L"), "Arm_R": ("UpperArm_R", "Forearm_R", "Hand_R"),
 }
 
 

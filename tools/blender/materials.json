@@ -2054,6 +2054,18 @@
   },
   {
    "metal": 0.0,
+   "rough": 1.0,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "TE_FurUnder",
+   "color": "1C0B26",
+   "source": "characters.py",
+   "texture": null,
+   "tile": 0
+  },
+  {
+   "metal": 0.0,
    "rough": 0.6,
    "glow": null,
    "strength": 0.0,
