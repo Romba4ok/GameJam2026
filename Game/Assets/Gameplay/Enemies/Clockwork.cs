@@ -12,7 +12,8 @@ public class Clockwork : Enemy
 
     public bool CoreOpen => cycle % (Closed + Open) >= Closed;
     protected override bool Vulnerable => CoreOpen;
-    protected override string Deflect => "Броня. Ждите, пока откроется ядро; остановка времени (Q) удержит его открытым.";
+    protected override string Deflect => "Броня: пули отскакивают, трость пробивает вполсилы. В полную силу — по открытому ядру (Q удержит его).";
+    protected override float CaneThrough => 0.5f;
 
     protected override void Configure()
     {

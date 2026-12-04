@@ -142,6 +142,7 @@ public class Main : MonoBehaviour
         var inward = door.transform.Find("Frame").forward;
         Player.SpawnAt(door.transform.position + inward * 1.9f + Vector3.up * 0.08f, Quaternion.LookRotation(inward), false);
         Physics.SyncTransforms();
+        arrived = door.GetComponent<DoorSwing>();
         return true;
     }
 
@@ -156,10 +157,20 @@ public class Main : MonoBehaviour
             yield return null;
         }
         Curtain = 1;
+        arrived = null;
         yield return enter;
-        for (; Curtain > 0; Curtain -= Time.unscaledDeltaTime * 2.5f) yield return null;
+        var behind = arrived;
+        // Вышел из двери: пока темнота расходится, створки закрываются за спиной. Сцена управляет дверью сама.
+        for (var t = 0f; t < 1.3f || Curtain > 0; t += Time.unscaledDeltaTime)
+        {
+            Curtain = Mathf.Max(0, Curtain - Time.unscaledDeltaTime * 2.5f);
+            if (behind && UI.CutsceneId == "") behind.Pose(1f - Mathf.InverseLerp(0.3f, 1.2f, t));
+            yield return null;
+        }
         Curtain = 0;
     }
+
+    DoorSwing arrived;
 
     IEnumerator Enter(string location, bool restore, Action then)
     {

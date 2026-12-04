@@ -91,9 +91,10 @@ public static class Fx
     public static void Tracer(IList<Vector3> path, Color color)
     {
         if (!Application.isPlaying) return;
-        var line = Line("Tracer", color, 0.04f, 0.12f);
+        var line = Line("Tracer", color, 0.06f, 0.28f);
         line.positionCount = path.Count;
         for (var i = 0; i < path.Count; i++) line.SetPosition(i, path[i]);
+        BulletGlow.Spawn(path, color);
     }
 
     public static void Ring(Vector3 centre, float radius, Color color, float life, bool grow = true)

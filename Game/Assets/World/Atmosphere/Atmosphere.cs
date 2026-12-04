@@ -43,6 +43,10 @@ public class Atmosphere : MonoBehaviour
 
     void Update()
     {
+        // На слабой видеокарте больше всего стоит число точек; надписи и окна остаются в полном разрешении.
+        // В редакторе не трогаем: правка настроек конвейера осела бы в файле.
+        if (!Application.isEditor && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
+            pipeline.renderScale = LowQuality ? 0.7f : 1f;
         var dt = Time.unscaledDeltaTime;
         stop.weight = Mathf.MoveTowards(stop.weight, TimeController.Stopped ? 1 : 0, dt * 5f);
         slow.weight = Mathf.MoveTowards(slow.weight, TimeController.Slowed && !TimeController.Stopped ? 1 : 0, dt * 2.5f);

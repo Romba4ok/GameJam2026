@@ -18,6 +18,7 @@ public partial class GameUI
         // Ног у платья нет: шаг читается по рукам и лёгкому подпрыгиванию.
         public void Walk(float share, float time, params Vector3[] path)
         {
+            if (Walls.Watching) Walls.Check(root, path);
             var total = 0f;
             for (var n = 1; n < path.Length; n++) total += Vector3.Distance(path[n - 1], path[n]);
             var passed = Mathf.Clamp01(share) * total;
@@ -115,6 +116,16 @@ public partial class GameUI
         return share => { if (swing) swing.Pose(Mathf.Clamp01(share)); };
     }
 
+    // За этой дверью на время сцены нет комнаты: только чернота.
+    void Blackness(string name)
+    {
+        var found = Root(name);
+        var dark = found ? found.transform.Find("Frame/Doorway") : null;
+        if (!dark) return;
+        dark.gameObject.SetActive(true);
+        undo.Add(() => { if (dark) dark.gameObject.SetActive(false); });
+    }
+
     // Все шестерни локации: power 1 — как обычно, 0 — стоят, меньше нуля — назад.
     Action<float> Wheels()
     {
@@ -158,7 +169,8 @@ public partial class GameUI
             });
         Sounds.Play(Sfx.Door);
         guest.root.gameObject.SetActive(true);
-        guest.root.position = V(3.6f, 0, 4f);
+        var porch = V(6.9f, 0, 4f); // за порогом
+        guest.root.position = porch;
         var envelope = Temporary("Envelope", V(3.15f, 1.15f, 4.3f)).transform;
         Fx.Part(envelope, PrimitiveType.Cube, Vector3.zero, new Vector3(0.012f, 0.17f, 0.27f), Fx.Mat(Hex("D9CBA6"), false));
         foreach (var side in new[] { -1, 1 })
@@ -172,7 +184,8 @@ public partial class GameUI
             (k, t) =>
             {
                 door(t / 0.7f);
-                guest.Offer(70f * Span(t, 0.8f, 1f));
+                guest.Walk((t - 0.5f) / 1.9f, t, porch, V(3.6f, 0, 4f));
+                guest.Offer(70f * Span(t, 2.3f, 0.8f));
                 envelope.position = guest.Hand();
             });
         yield return CutShot(V(3.05f, 1.55f, 5.75f), V(3.05f, 1.4f, 5.45f), V(3.05f, 1.15f, 4.2f), V(3f, 1.15f, 4.2f), "",
@@ -189,9 +202,9 @@ public partial class GameUI
             "«Прочти. Я сейчас вернусь — услышишь стук, впусти меня».", 5f,
             (k, t) =>
             {
-                guest.Walk((t - 1.4f) / 2.6f, t, V(3.6f, 0, 4f), V(4.8f, 0, 4f));
+                guest.Walk((t - 0.8f) / 2.6f, t, V(3.6f, 0, 4f), porch);
                 envelope.position = Mine();
-                door(1f - (t - 4.2f) / 0.6f);
+                door(1f - (t - 3.5f) / 0.9f); // створки сходятся уже за её спиной
             });
         guest.root.gameObject.SetActive(false);
         envelope.gameObject.SetActive(false);
@@ -226,8 +239,8 @@ public partial class GameUI
             "Элеонора входит. С пальто стекает вода, в руке свёрнутая газета.", 4.5f,
             (k, t) =>
             {
-                door(t);
-                her.Walk((t - 0.8f) / 2.2f, t, V(4.75f, 0, 4f), V(3.9f, 0, 3.6f));
+                door(t / 0.8f);
+                her.Walk((t - 0.5f) / 3f, t, V(6.9f, 0, 4f), V(4.6f, 0, 4f), V(3.3f, 0, 3.7f));
                 her.Offer(40f);
                 paper.position = Held();
             });
@@ -235,9 +248,9 @@ public partial class GameUI
             "«Артур, посмотри на дату. Она завтрашняя».", 5f,
             (k, t) =>
             {
-                door(1f - t);
-                her.Walk(t / 3f, t, V(3.9f, 0, 3.6f), V(3.65f, 0, 2.5f), table);
-                if (t > 3f) her.Face(spot);
+                door(1f - t / 0.9f); // сначала дверь закрывается за ней, потом она идёт к столику
+                her.Walk((t - 0.9f) / 2.4f, t, V(3.3f, 0, 3.7f), V(3.2f, 0, 2.6f), table);
+                if (t > 3.3f) her.Face(spot);
                 her.Offer(40f);
                 paper.position = Held();
             });
@@ -270,6 +283,7 @@ public partial class GameUI
     IEnumerator Palm()
     {
         var door = DoorLeaves("Дверь на улицу");
+        Blackness("Дверь на улицу");
         var mark = Root("Отпечаток ладони");
         HideHero();
         var prints = new List<Material>();
@@ -308,27 +322,28 @@ public partial class GameUI
         Place(V(4.2f, 0.2f, -3.1f), V(4.2f, 0, 6f));
         Sounds.Play(Sfx.Door);
         var step = V(4.7f, 0.1f, -1.6f);
+        var inside = V(8.3f, 0.15f, -2f); // за дверью кабинета
         yield return CutShot(V(1.1f, 2.1f, -4.4f), V(1.6f, 2f, -4f), V(5.2f, 1.2f, -2f), V(4.6f, 1.2f, -1.8f), "Элеонора",
             "«Не вздумай идти один. Это и моя ночь».", 5f,
             (k, t) =>
             {
-                door(t);
-                her.Walk((t - 0.8f) / 2f, t, V(6.2f, 0.15f, -2f), step);
-                if (t > 2.8f) her.Face(Hero.transform.position);
+                door(t / 0.8f);
+                her.Walk((t - 0.5f) / 2.6f, t, inside, V(5.8f, 0.15f, -2f), step);
+                if (t > 3.1f) her.Face(Hero.transform.position);
             });
         yield return CutShot(V(0.5f, 2.7f, -3.2f), V(0.2f, 2.7f, 3f), step, step, "Элеонора",
             "«Расспроси констебля. А я буду ждать у соборной арки: там мы с тобой слышали колокол».", 6.5f,
             (k, t) =>
             {
                 door(1f - t);
-                her.Walk(t / 6f, t, step, V(2.8f, 0.05f, 1.5f), V(2.8f, 0, 9f));
+                her.Walk(t / 6f, t, step, V(1.2f, 0.05f, 1.5f), V(0.6f, 0, 9f));
                 Watching(her.root.position + V(0, 1.2f, 0));
             });
         yield return CutShot(V(-0.4f, 2.5f, 8.6f), V(0.6f, 2.1f, 11.6f), V(2.8f, 1.3f, 10f), V(3.6f, 1.3f, 15f), "",
             "Она встаёт у арки. Золотая метка на экране всегда показывает, куда идти дальше.", 6f,
             (k, t) =>
             {
-                her.Walk(t / 4.2f, t, V(2.8f, 0, 9f), V(2.8f, 0, 12.5f), V(3.6f, 0, 15f));
+                her.Walk(t / 4.2f, t, V(0.6f, 0, 9f), V(0.9f, 0, 13f), V(3.6f, 0, 15f));
                 if (t > 4.2f) her.Face(V(0, 0, 13f));
                 Watching(her.root.position + V(0, 1.2f, 0));
             });
@@ -364,7 +379,7 @@ public partial class GameUI
 
     IEnumerator CathedralEleanor() => Arrives(V(0.4f, 2.8f, 17.5f), V(2.2f, 2.5f, 19f),
         "Элеонора спускается в собор следом и обходит площадки, чтобы встать у правого рычага машины.",
-        "«Я буду держать заслонку. Только скажи какую».", V(3f, 0, 15f), V(5.4f, 0, 19f), V(7.2f, 0, 22.5f));
+        "«Я буду держать заслонку. Только скажи какую».", V(3f, 0, 15f), V(3f, 0, 21.4f), V(4.6f, 0, 22.4f), V(7.2f, 0, 22.5f));
 
     // Порядок трёх мест у камеры: куда смотреть и где совмещать.
     IEnumerator Cell()
@@ -425,7 +440,7 @@ public partial class GameUI
                 spin(0);
                 sun.intensity = 2.6f;
                 if (her == null) return;
-                her.Walk(t / 4f, t, V(7.2f, 0, 22.5f), V(3.8f, 0, 24.2f), V(1.9f, 0, 25.9f));
+                her.Walk(t / 4f, t, V(7.2f, 0, 22.5f), V(4.4f, 0, 22.4f), V(1.9f, 0, 25.9f)); // в обход колонны
                 if (t > 4f) her.Face(Hero.transform.position);
             });
     }
@@ -483,7 +498,7 @@ public partial class GameUI
             {
                 spin(0.3f);
                 if (her == null) return;
-                her.Walk(t / 6.5f, t, V(7.2f, 0, 22.5f), V(4f, 0, 18f), V(1.2f, 0, 9f));
+                her.Walk(t / 6.5f, t, V(7.2f, 0, 22.5f), V(4.4f, 0, 22.4f), V(3f, 0, 21f), V(3f, 0, 15f), V(1.2f, 0, 9f));
                 Watching(her.root.position + V(0, 1.2f, 0));
             });
     }

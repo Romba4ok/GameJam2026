@@ -72,6 +72,10 @@ public static class CombatTests
         TestWorld.Run(p, 1f);
         Check(ahead.Health == hp - GameplayConfig.Current.caneDamage && behind.Health == hp, "трость ранит переднего один раз, заднего не достаёт");
         Check(!p.Striking && p.Fire(far) == null, "без револьвера трость есть, а выстрела нет");
+        var armored = TestWorld.Enemy<Clockwork>("clockwork", new Vector3(0, 0, 30), "clockwork_armored");
+        var full = armored.Health;
+        Check(!armored.CoreOpen && !armored.Hit(25f, armored.Centre, false, BulletKind.Normal) && armored.Bash(20f, armored.Centre) && armored.Health == full - 10f,
+            "закрытую броню Часового пуля не берёт, а трость пробивает вполсилы");
     }
 
     static void Ricochet()

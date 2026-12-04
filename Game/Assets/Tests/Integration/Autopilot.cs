@@ -1348,6 +1348,7 @@ public class Autopilot : MonoBehaviour
         yield return Wait(1f);
         if (newCuts)
         {
+            Walls.Watching = true;
             M.NewGame();
             yield return Wait(0.5f);
             M.UI.SkipCutscene();
@@ -1380,6 +1381,9 @@ public class Autopilot : MonoBehaviour
             yield return Scene("end_dawn", "end:dawn");
             yield return Scene("end_last_sacrifice", "end:last_sacrifice");
             yield return Scene("end_midnight", "end:midnight");
+            foreach (var bump in Walls.Bumps) Debug.Log("ПУТЬ ЗАДЕВАЕТ " + bump);
+            Check(Walls.Bumps.Count == 0, "в кат-сценах никто не идёт сквозь стены, вещи и людей: задето " + Walls.Bumps.Count);
+            Walls.Watching = false;
             // Новые окна и подсказки: по снимку на каждое. Состояние с чистого листа, чтобы загадки были не решены.
             M.NewGame();
             yield return Wait(0.5f);
@@ -1431,6 +1435,24 @@ public class Autopilot : MonoBehaviour
             M.UI.Close();
             yield return Go("workshop");
             yield return Look("new_ammo", new Vector3(1.6f, 1.9f, 2f), new Vector3(4.2f, 0.7f, 4.5f));
+            // За открытой дверью видна комната: выход мастерской и дверь кабинета с улицы.
+            foreach (var swing in FindObjectsByType<DoorSwing>(FindObjectsSortMode.None)) swing.Pose(1);
+            yield return Look("new_door_workshop", new Vector3(0.9f, 1.9f, 4.4f), new Vector3(0, 1.5f, 0));
+            P.SpawnAt(new Vector3(0, 0.05f, 8f), Quaternion.identity, true);
+            P.Fire(new Vector3(0, 1.4f, 20f));
+            yield return Wait(0.08f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(shots, "new_bullet.png"));
+            yield return Wait(0.5f);
+            M.UI.Open("pause");
+            M.UI.Open("settings");
+            yield return Wait(1f);
+            yield return Shot("new_settings");
+            M.UI.Close();
+            yield return Go("street");
+            foreach (var swing in FindObjectsByType<DoorSwing>(FindObjectsSortMode.None)) swing.Pose(1);
+            yield return Look("new_door_office", new Vector3(2.6f, 1.9f, -1.2f), new Vector3(6.5f, 1.4f, -2f));
+            yield return Look("new_door_asylum", new Vector3(2.8f, 1.9f, 3.6f), new Vector3(6.5f, 1.4f, 5f));
+            yield return Go("workshop");
             P.SpawnAt(new Vector3(0, 0.05f, 21.3f), Quaternion.identity, true);
             P.View.Yaw = 0;
             yield return Shot("new_gear");

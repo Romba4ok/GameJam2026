@@ -70,7 +70,7 @@ public class Lamps : MonoBehaviour
     {
         lamps = FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.type != LightType.Directional).ToArray();
         var focus = eye.position + eye.forward * 4f;
-        chosen = lamps.Where(l => l.enabled && l.intensity > 0.4f && l.range >= 3.5f)
+        chosen = lamps.Where(l => l.enabled && l.intensity > 0.4f && l.range >= 3.5f && !l.GetComponent<FxFade>()) // вспышка выстрела тени не занимает
             .OrderBy(l => Vector3.Distance(l.transform.position, focus) - l.intensity - (System.Array.IndexOf(chosen, l) >= 0 ? 1f : 0f))
             .Take(Shadowed).ToArray();
         foreach (var lamp in chosen) lamp.shadowNearPlane = 0.35f; // корпус самого фонаря свой свет не загораживает

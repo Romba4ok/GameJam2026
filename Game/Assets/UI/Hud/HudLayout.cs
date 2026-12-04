@@ -16,6 +16,7 @@ public static class HudLayout
     public static Rect Objective(float w) => new Rect(w - 372, 10, 350, 190);
     public static Rect Abilities(float w, float h) => new Rect(w / 2 - 410, h - 175, 820, 172);
     public static Rect Hints(float h) => new Rect(20, h - 50, 316, 36);
+    public static Rect Keys(float h) => new Rect(20, h - 268, 230, 210); // какая клавиша что делает
     public static Rect Ammo(float w, float h) => new Rect(w - 254, h - 224, 232, 108);
     public static Rect Fragments(float w, float h) => new Rect(w - 195, h - 102, 173, 58);
 

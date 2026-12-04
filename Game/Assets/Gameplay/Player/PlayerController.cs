@@ -107,7 +107,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         View.Look(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
         if (Controls.Down("weapon_gun")) SelectCane(false);
         else if (Controls.Down("weapon_cane")) SelectCane(true);
-        else if (Input.mouseScrollDelta.y != 0) SelectCane(!CaneOut);
+        else if (Controls.Down("swap_weapon") || Input.mouseScrollDelta.y != 0) SelectCane(!CaneOut);
         View.Aiming = Gunning && Controls.Held("aim");
         var input = new Vector3(
             (Controls.Held("move_right") ? 1 : 0) - (Controls.Held("move_left") ? 1 : 0), 0,
@@ -160,8 +160,8 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
 
     public bool Dodge(Vector3 wish)
     {
-        if (IsDead || dodgeWait > 0) return false;
-        dodgeDirection = wish.sqrMagnitude > 0.01f ? wish.normalized : -transform.forward;
+        if (IsDead || dodgeWait > 0 || wish.sqrMagnitude <= 0.01f) return false; // на месте рывка нет
+        dodgeDirection = wish.normalized;
         dodgeLeft = C.dodgeTime;
         dodgeWait = C.dodgeCooldown;
         Sounds.Play(Sfx.Dodge);
@@ -185,7 +185,7 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         CaneOut = cane;
         if (cane) Gun.CancelReload();
         Sounds.Play(Sfx.Reload);
-        GameEvents.RaiseHint(cane ? "В руке трость: ЛКМ — удар. 1 — вернуть револьвер." : "В руке револьвер. 2 — трость.");
+        GameEvents.RaiseHint(cane ? "В руке трость: ЛКМ — удар. B — вернуть револьвер." : "В руке револьвер. B — трость.");
     }
 
     public bool Strike()
@@ -214,7 +214,9 @@ public class PlayerController : MonoBehaviour, IPlayer, IDamageable
         {
             var target = hit.GetComponentInParent<IDamageable>();
             if (target == null || ReferenceEquals(target, this) || target.IsDead || !done.Add(target)) continue;
-            if (target.Hit(C.caneDamage, hit.ClosestPointOnBounds(chest), false, BulletKind.Normal)) Sounds.Play(Sfx.Metal);
+            var point = hit.ClosestPointOnBounds(chest);
+            var landed = target is Enemy foe ? foe.Bash(C.caneDamage, point) : target.Hit(C.caneDamage, point, false, BulletKind.Normal);
+            if (landed) Sounds.Play(Sfx.Metal);
         }
     }
 

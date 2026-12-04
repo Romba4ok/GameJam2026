@@ -20,6 +20,7 @@ public class AmmoBox : MonoBehaviour
         beacon = token.gameObject.AddComponent<Light>();
         beacon.color = gold;
         beacon.range = 3.5f;
+        token.gameObject.AddComponent<Halo>();
     }
 
     void Update()

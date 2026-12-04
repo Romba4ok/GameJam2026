@@ -31,7 +31,7 @@ public static class HudTests
             var scale = HudLayout.Scale(w, h);
             float width = w / scale, height = h / scale;
             var panels = new[] { HudLayout.Vitals, HudLayout.Boss(width), HudLayout.Objective(width), HudLayout.Abilities(width, height),
-                HudLayout.Hints(height), HudLayout.Ammo(width, height), HudLayout.Fragments(width, height) };
+                HudLayout.Hints(height), HudLayout.Keys(height), HudLayout.Ammo(width, height), HudLayout.Fragments(width, height) };
             var inside = panels.All(p => p.xMin >= 0 && p.yMin >= 0 && p.xMax <= width + 0.5f && p.yMax <= height + 0.5f);
             var apart = panels.All(p => panels.Count(o => o.Overlaps(p)) == 1);
             var centre = new Rect(width * 0.3f, height * 0.3f, width * 0.4f, height * 0.4f);

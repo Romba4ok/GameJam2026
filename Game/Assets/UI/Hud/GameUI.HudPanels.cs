@@ -330,6 +330,7 @@ public partial class GameUI
         HudWeapon();
         HudFragments();
         HudKeys();
+        HudControlList();
         HudTargetBar();
         HudPromptBox();
         GUI.matrix = screen;
@@ -521,12 +522,33 @@ public partial class GameUI
         HudLock(slot, centre, 30);
     }
 
-    // Что сейчас в руке и чем переключить.
+    // Что сейчас в руке и какой клавишей сменить.
     void HudWeapon()
     {
         var panel = HudLayout.Ammo(hudW, hudH);
-        var line = new Rect(panel.x - 150, panel.y - 70, panel.width + 160, 28);
-        HudWords(line, Hero.Gunning ? "1 ● револьвер    2 ○ трость" : "1 ○ револьвер    2 ● трость", 18, Cream);
+        var cap = new Rect(panel.x, panel.y - 74, 36, 30);
+        HudNine("frame_keycap", cap);
+        HudWords(new Rect(cap.x - 10, cap.y - 2, cap.width + 20, cap.height), HudKey("swap_weapon"), 21, Cream);
+        HudWords(new Rect(cap.xMax + 8, cap.y - 1, panel.width - 44, cap.height), Hero.Gunning ? "● револьвер  ○ трость" : "○ револьвер  ● трость", 18, Cream, 1f, TextAnchor.MiddleLeft);
+    }
+
+    static readonly (string action, string hint)[] HudControls =
+    {
+        ("attack", "выстрел / удар"), ("aim", "прицел"), ("reload", "перезарядка"), ("swap_weapon", "сменить оружие"),
+        ("interact", "действие"), ("sprint", "бег"), ("dodge", "рывок на ходу"),
+    };
+
+    void HudControlList()
+    {
+        var area = HudLayout.Keys(hudH);
+        var row = area.height / HudControls.Length;
+        for (var i = 0; i < HudControls.Length; i++)
+        {
+            var cap = new Rect(area.x, area.y + i * row + 2, 62, row - 4);
+            HudNine("frame_keycap", cap, 0.8f);
+            HudWords(new Rect(cap.x, cap.y - 2, cap.width, cap.height), HudKey(HudControls[i].action), 17, Cream, 0.9f);
+            HudWords(new Rect(cap.xMax + 8, cap.y - 1, area.width - 70, cap.height), HudControls[i].hint, 17, HudBronze, 0.85f, TextAnchor.MiddleLeft);
+        }
     }
 
     void HudAmmo(PlayerStats stats)

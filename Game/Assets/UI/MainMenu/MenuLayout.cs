@@ -15,7 +15,8 @@ public static class MenuLayout
 
     // Экран настроек по image/settings.png: панель, строки ползунков, дорожка и ход регулятора.
     public static readonly Rect SettingsPanel = new Rect(235, 152, 1202, 622), SettingsBack = new Rect(294, 654, 290, 80);
-    public static readonly float[] SliderRows = { 376, 467, 557 };
+    public static readonly float[] SliderRows = { 352, 430, 508 };
+    public const float ChoiceRow = 586; // строка переключателя под ползунками
     public const float TrackFrom = 735, TrackTo = 1260, KnobFrom = 744, KnobTo = 1244;
 
     public static float KnobX(float value) => Mathf.Lerp(KnobFrom, KnobTo, value);
@@ -66,6 +67,7 @@ public static class MenuLayout
         ("Перезарядка", new[] { "reload" }),
         ("Удар тростью", new[] { "melee" }),
         ("Револьвер или трость в руку", new[] { "weapon_gun", "weapon_cane" }),
+        ("Сменить оружие", new[] { "swap_weapon" }),
         ("Остановить время", new[] { "time_stop" }),
         ("Перемотать время", new[] { "time_rewind" }),
         ("Эхо прошлого", new[] { "time_echo" }),

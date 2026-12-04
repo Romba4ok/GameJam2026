@@ -19,6 +19,7 @@ public class Projectile : MonoBehaviour
         shot.damage = damage;
         shot.owner = owner;
         Fx.Part(go.transform, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.26f, Fx.Mat(Fx.Rift, true));
+        BulletGlow.Light(go, Fx.Rift);
         return shot;
     }
 

@@ -12,6 +12,7 @@ public partial class GameUI
         public Action press;          // кнопка
         public Func<float> get;       // ползунок громкости 0..1
         public Action<float> set;
+        public Func<string> choice;   // переключатель: что выбрано; press меняет
     }
 
     static readonly Color Ink = Hex("EAD9BD"), Faded = Hex("C5A98A"), Amber = Hex("E9B969");
@@ -63,6 +64,11 @@ public partial class GameUI
         list.Add(new Widget { label = "Музыка", get = () => sounds.Music, set = v => sounds.Music = v });
         list.Add(new Widget { label = "Эффекты", get = () => sounds.Effects, set = v => sounds.Effects = v });
         for (var i = 0; i < list.Count; i++) list[i].rect = new Rect(296, MenuLayout.SliderRows[i] - 36, 1100, 72);
+        list.Add(new Widget
+        {
+            label = "Графика", rect = new Rect(296, MenuLayout.ChoiceRow - 36, 1100, 72), choice = () => Atmosphere.LowQuality ? "простая" : "полная",
+            press = () => { Atmosphere.LowQuality = !Atmosphere.LowQuality; PlayerPrefs.Save(); },
+        });
         list.Add(new Widget { label = "Назад", rect = MenuLayout.SettingsBack, press = Back });
         return list;
     }
@@ -101,8 +107,14 @@ public partial class GameUI
             M.Sounds.Hover();
             PlayerPrefs.Save();
         }
-        var move = vertical != 0 ? vertical : slider ? 0 : down;
-        if (move != 0)
+        var choice = focus >= 0 && list[focus].choice != null;
+        var move = vertical != 0 ? vertical : slider || choice ? 0 : down;
+        if (choice && down != 0)
+        {
+            M.Sounds.Press();
+            list[focus].press();
+        }
+        else if (move != 0)
         {
             focus = focus < 0 ? 0 : (focus + move + list.Count) % list.Count;
             M.Sounds.Hover();
@@ -204,6 +216,7 @@ public partial class GameUI
         for (var i = 0; i < list.Count; i++)
         {
             if (panel == "controls") DrawControlsBack(list[i], active && focus == i, active);
+            else if (list[i].choice != null) DrawChoice(list[i], active && focus == i, content, active);
             else if (list[i].press != null) DrawPush(list[i], active && focus == i, content, active);
             else DrawSlider(list[i], i, active && (focus == i || dragging == i), content, active);
         }
@@ -223,6 +236,23 @@ public partial class GameUI
         Words(new Rect(rect.x, rect.y - 3, rect.width, rect.height), widget.label, 52, focused ? Color.Lerp(Ink, Color.white, 0.5f) : Ink, alpha);
         GUI.enabled = active;
         if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
+        {
+            M.Sounds.Press();
+            widget.press();
+        }
+        GUI.enabled = true;
+    }
+
+    void DrawChoice(Widget widget, bool lit, float alpha, bool active)
+    {
+        var y = widget.rect.center.y;
+        Words(new Rect(302, y - 38, 420, 72), widget.label, 50, lit ? Color.Lerp(Ink, Color.white, 0.5f) : Ink, alpha, TextAnchor.MiddleLeft);
+        var box = new Rect(MenuLayout.TrackFrom, y - 30, MenuLayout.TrackTo - MenuLayout.TrackFrom, 60);
+        Picture(MenuArt("back"), box, alpha);
+        if (lit) Border(box, Amber, alpha);
+        Words(new Rect(box.x, box.y - 3, box.width, box.height), "‹   " + widget.choice() + "   ›", 42, lit ? Color.white : Ink, alpha);
+        GUI.enabled = active;
+        if (GUI.Button(widget.rect, GUIContent.none, GUIStyle.none))
         {
             M.Sounds.Press();
             widget.press();

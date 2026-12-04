@@ -29,6 +29,7 @@ public static class PlayerTests
         var p = TestWorld.Create();
         var from = p.transform.position;
         var body = p.transform.Find("Body");
+        Check(!p.Dodge(Vector3.zero) && !p.Dodging, "стоя на месте, пробел не действует");
         Check(p.Dodge(Vector3.right), "рывок вбок начался");
         var leaned = 0f;
         for (var i = 0; i < 100 && p.Dodging; i++)
@@ -114,6 +115,6 @@ public static class PlayerTests
         p.ResetRun();
         Check(p.Health == 100f && p.Energy == 60f && p.Gun.Ammo == 6 && p.Gun.Reserve == 12 && !p.HasUpgrade("capacity_1")
               && !p.HasAbility("unlock_stop") && p.HasAbility("unlock_echo") && p.AmmoMode == BulletKind.Normal, "новая игра сбрасывает всё");
-        Check(Controls.Map.Count == 25 && Controls.Map.Values.Distinct().Count() == 25, "25 действий без повторяющихся клавиш");
+        Check(Controls.Map.Count == 26 && Controls.Map.Values.Distinct().Count() == 26, "26 действий без повторяющихся клавиш");
     }
 }

@@ -204,12 +204,29 @@ public abstract class Enemy : MonoBehaviour, IDamageable
             Refuse(point);
             return false;
         }
+        Hurt(damage, point);
+        return true;
+    }
+
+    // Сколько от удара тростью проходит сквозь защиту, от которой пуля отскакивает.
+    protected virtual float CaneThrough => 0f;
+
+    public bool Bash(float damage, Vector3 point)
+    {
+        if (IsDead) return false;
+        if (Vulnerable || CaneThrough <= 0) return Hit(damage, point, false, BulletKind.Normal);
+        Refuse(point);
+        Hurt(damage * CaneThrough, point);
+        return true;
+    }
+
+    void Hurt(float damage, Vector3 point)
+    {
         Health = Mathf.Max(0, Health - damage);
         Fx.Sparks(point, color, 6);
         Sounds.Play(Sfx.Hit);
         if (Current == State.Idle || Current == State.Patrol) Enter(State.Chase);
         if (Health <= 0) Die();
-        return true;
     }
 
     protected void Refuse(Vector3 point)

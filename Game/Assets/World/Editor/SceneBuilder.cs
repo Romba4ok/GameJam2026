@@ -155,6 +155,7 @@ public static partial class SceneBuilder
         NewRoom();
         fill();
         if (name == "Clockmaker" || name == "Asylum" || name == "Cathedral") Navigation(name);
+        Passages(name);
         Debug.Log($"Наложения граней, {name}: сдвинуто деталей {Defight.Scene()}");
         Sources();
         Optimise();
@@ -188,7 +189,7 @@ public static partial class SceneBuilder
     {
         for (; t; t = t.parent)
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
-                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>()
+                || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>() || t.GetComponent<FlagRaise>()
                 || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>()) // деталь, склеенная в общий батч, на экране не шевелится
                 return true;
         return false;
@@ -655,10 +656,12 @@ public static partial class SceneBuilder
         bladesLine.flag = "blades_passed";
         Decor("Danger line", new Vector3(0, 0.012f, 16f), new Vector3(12, 0.024f, 0.2f), wine);
         Cross(24, 6, brick, 4.5f);
-        var wheel = Wheel("gear_wheel", new Vector3(0, 1.7f, 23.5f), 3.3f, 1.3f, iron);
+        // Ступица выше головы: сквозь просвет проходят, а не продираются.
+        var wheel = Wheel("gear_wheel", new Vector3(0, 2.9f, 23.5f), 3.3f, 1.3f, iron);
+        wheel.gameObject.AddComponent<FlagRaise>().flag = "gear_passed";
         Crossing(wheel.gameObject, wheel, new Vector3(0, 0.05f, 21.6f), 23f, 24.6f, 2, false, "gear_passed",
             "Спицы шестерни отбрасывают вас. Замедлите её (C), дождитесь просвета внизу и остановите время (Q).");
-        Text("ПРОСВЕТ ВНИЗУ — ОСТАНОВИ ВРЕМЯ", new Vector3(0, 3.9f, 22.4f), "D9B66A");
+        Text("ПРОСВЕТ ВНИЗУ — ОСТАНОВИ ВРЕМЯ", new Vector3(0, 3.9f, 22.4f), "D9B66A").transform.localScale = Vector3.one * 0.5f;
         Cross(28, 6, brick, 4.5f);
 
         // Комната 3: Часовой слышит шаги и охраняет привод.
@@ -1034,6 +1037,7 @@ public static partial class SceneBuilder
         var exit = Door("Выход", new Vector3(0, 0, 0.2f), "exit");
         Use(exit, Kind.Door, "Выход с арены", "Выйти в меню", target: "Office");
         Navigation(name);
+        Passages(name);
         Sources();
         Optimise();
         EditorSceneManager.SaveScene(scene, $"{Arenas}/{name}.unity");

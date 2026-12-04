@@ -99,60 +99,75 @@ public static partial class SceneBuilder
     {
         Directory.CreateDirectory(Cuts);
         foreach (var filter in root.Cast<Transform>().Where(t => Plainly(t) == part).SelectMany(t => t.GetComponentsInChildren<MeshFilter>()))
+            Cut(filter, box, root.name + "_" + part);
+    }
+
+    static void Cut(MeshFilter filter, Bounds box, string name)
+    {
+        Directory.CreateDirectory(Cuts);
+        var removed = false;
+        var source = filter.sharedMesh;
+        var toWorld = filter.transform.localToWorldMatrix;
+        var points = source.vertices;
+        var normals = source.normals;
+        var uvs = source.uv;
+        // Прежние вершины остаются общими: иначе вырез в большой модели утраивал бы их число.
+        var newPoints = new List<Vector3>(points);
+        var newNormals = new List<Vector3>(normals);
+        var newUvs = new List<Vector2>(uvs.Length > 0 ? uvs : new Vector2[points.Length]);
+        var parts = new List<int>[source.subMeshCount];
+        for (var s = 0; s < source.subMeshCount; s++)
         {
-            var source = filter.sharedMesh;
-            var toWorld = filter.transform.localToWorldMatrix;
-            var points = source.vertices;
-            var normals = source.normals;
-            var uvs = source.uv;
-            var newPoints = new List<Vector3>();
-            var newNormals = new List<Vector3>();
-            var newUvs = new List<Vector2>();
-            var parts = new List<int>[source.subMeshCount];
-            for (var s = 0; s < source.subMeshCount; s++)
+            parts[s] = new List<int>();
+            var indices = source.GetTriangles(s);
+            for (var i = 0; i < indices.Length; i += 3)
             {
-                parts[s] = new List<int>();
-                var indices = source.GetTriangles(s);
-                for (var i = 0; i < indices.Length; i += 3)
+                var area = new Bounds(toWorld.MultiplyPoint3x4(points[indices[i]]), Vector3.zero);
+                for (var k = 1; k < 3; k++) area.Encapsulate(toWorld.MultiplyPoint3x4(points[indices[i + k]]));
+                if (!box.Intersects(area))
                 {
-                    var rest = new List<Corner>();
-                    for (var k = 0; k < 3; k++)
-                    {
-                        var v = indices[i + k];
-                        rest.Add(new Corner { at = points[v], world = toWorld.MultiplyPoint3x4(points[v]), normal = normals[v], uv = uvs.Length > 0 ? uvs[v] : Vector2.zero });
-                    }
-                    for (var face = 0; face < 6 && rest.Count > 2; face++)
-                    {
-                        var axis = face / 2;
-                        var sign = face % 2 == 0 ? -1f : 1f;
-                        var edge = sign < 0 ? box.min[axis] : box.max[axis];
-                        var outside = Split(rest, c => (c.world[axis] - edge) * sign, true);
-                        rest = Split(rest, c => (c.world[axis] - edge) * sign, false);
-                        for (var t = 2; t < outside.Count; t++)
-                            foreach (var c in new[] { outside[0], outside[t - 1], outside[t] })
-                            {
-                                parts[s].Add(newPoints.Count);
-                                newPoints.Add(c.at);
-                                newNormals.Add(c.normal);
-                                newUvs.Add(c.uv);
-                            }
-                    }
+                    for (var k = 0; k < 3; k++) parts[s].Add(indices[i + k]);
+                    continue;
                 }
+                var rest = new List<Corner>();
+                for (var k = 0; k < 3; k++)
+                {
+                    var v = indices[i + k];
+                    rest.Add(new Corner { at = points[v], world = toWorld.MultiplyPoint3x4(points[v]), normal = normals[v], uv = uvs.Length > 0 ? uvs[v] : Vector2.zero });
+                }
+                for (var face = 0; face < 6 && rest.Count > 2; face++)
+                {
+                    var axis = face / 2;
+                    var sign = face % 2 == 0 ? -1f : 1f;
+                    var edge = sign < 0 ? box.min[axis] : box.max[axis];
+                    var outside = Split(rest, c => (c.world[axis] - edge) * sign, true);
+                    rest = Split(rest, c => (c.world[axis] - edge) * sign, false);
+                    for (var t = 2; t < outside.Count; t++)
+                        foreach (var c in new[] { outside[0], outside[t - 1], outside[t] })
+                        {
+                            parts[s].Add(newPoints.Count);
+                            newPoints.Add(c.at);
+                            newNormals.Add(c.normal);
+                            newUvs.Add(c.uv);
+                        }
+                }
+                removed |= rest.Count > 2;
             }
-            var mesh = new Mesh { name = root.name + "_" + part, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, subMeshCount = parts.Length };
-            mesh.SetVertices(newPoints);
-            mesh.SetNormals(newNormals);
-            mesh.SetUVs(0, newUvs);
-            for (var s = 0; s < parts.Length; s++) mesh.SetTriangles(parts[s], s);
-            mesh.RecalculateTangents();
-            mesh.RecalculateBounds();
-            var path = $"{Cuts}/{mesh.name}.asset";
-            AssetDatabase.DeleteAsset(path);
-            AssetDatabase.CreateAsset(mesh, path);
-            filter.sharedMesh = mesh;
-            var collider = filter.GetComponent<MeshCollider>();
-            if (collider) collider.sharedMesh = mesh;
         }
+        if (!removed) return; // в коробку ничего не попало: модель остаётся как есть
+        var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32, subMeshCount = parts.Length };
+        mesh.SetVertices(newPoints);
+        mesh.SetNormals(newNormals);
+        mesh.SetUVs(0, newUvs);
+        for (var s = 0; s < parts.Length; s++) mesh.SetTriangles(parts[s], s);
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        var path = $"{Cuts}/{mesh.name}.asset";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CreateAsset(mesh, path);
+        filter.sharedMesh = mesh;
+        var collider = filter.GetComponent<MeshCollider>();
+        if (collider) collider.sharedMesh = mesh;
     }
 
     struct Corner
