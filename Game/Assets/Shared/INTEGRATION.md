@@ -64,6 +64,12 @@
 - Замена временной картинки: положить файл с тем же именем. `python -E tools/menu/prepare_inventory.py` перезаписывает всю папку по макету, ручные замены после него нужно вернуть.
 - Страницы по 12 предметов появляются сами, когда предметов в категории больше.
 
+## Доска расследования
+- Экран: `UI/Investigation/GameUI.Board.cs` (IMGUI), разметка и расстановка: `BoardLayout.cs` в пикселях 1920x1080.
+- На доске все предметы `ItemDb` с типом `document` или `evidence` и карманные часы, только из `S.Inventory`. Новый предмет появится сам; свой портрет добавляется в `BoardPortrait` и `BoardCaption`.
+- Выводы по-прежнему в `Investigation.All` и `GameState.Conclude`. Нити, места карточек и показанные улики лежат в `GameState.Board` (`BoardNotes`) и сохраняются в `SaveData`.
+- Картинки временные: `python -E tools/menu/prepare_investigation.py`; замена — положить файл с тем же именем и убрать его из скрипта.
+
 ## Модели
 Файлы лежат в `Assets/Art/` (их ведёт monami66, не перемещать). Подключение:
 1. поле в `Gameplay/Components/GameplayConfig.cs` и строка `Link(...)` в `SceneBuilder.GameplayAssets`;

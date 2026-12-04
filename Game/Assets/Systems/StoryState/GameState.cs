@@ -10,6 +10,7 @@ public class GameState
     public readonly Inventory Inventory = new Inventory();
     public readonly Progression Progression = new Progression();
     public readonly Quests Quests = new Quests();
+    public readonly BoardNotes Board = new BoardNotes();
     public readonly HashSet<string> Flags = new HashSet<string>();
     public readonly HashSet<string> Claimed = new HashSet<string>();
     public readonly HashSet<string> Restored = new HashSet<string>();
@@ -23,6 +24,7 @@ public class GameState
 
     public bool Has(string flag) => Flags.Contains(flag);
     void Touch() => Changed?.Invoke();
+    public void BoardChanged() => Touch(); // нить или карточка на доске: попадёт в автосохранение
 
     public void SetFlag(string flag)
     {
@@ -181,6 +183,7 @@ public class GameState
         Inventory.Clear();
         Progression.Clear();
         Quests.Completed.Clear();
+        Board.Clear();
         Flags.Clear();
         Claimed.Clear();
         Restored.Clear();
@@ -203,6 +206,7 @@ public class GameState
         d.upgrades.AddRange(Progression.Upgrades);
         foreach (var p in Inventory.Items) { d.itemIds.Add(p.Key); d.itemCounts.Add(p.Value); }
         foreach (var p in Inventory.Fates) { d.fateIds.Add(p.Key); d.fates.Add(p.Value); }
+        Board.Write(d);
         return d;
     }
 
@@ -225,6 +229,7 @@ public class GameState
                 Inventory.Items[d.itemIds[i]] = d.itemCounts[i];
         for (var i = 0; i < Math.Min(d.fateIds?.Count ?? 0, d.fates?.Count ?? 0); i++)
             if (d.fateIds[i] != null) Inventory.Fates[d.fateIds[i]] = d.fates[i];
+        Board.Read(d, Inventory, Flags);
         Progression.Reapply(Player);
         Touch();
     }
