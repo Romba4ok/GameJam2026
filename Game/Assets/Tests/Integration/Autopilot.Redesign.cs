@@ -165,6 +165,10 @@ public partial class Autopilot
             yield return Free("office_view0", new Vector3(0, 2.5f, 0.4f), new Vector3(0, 1.2f, 5));
             yield return Free("office_view1", new Vector3(-3.8f, 2.8f, 6.8f), new Vector3(1.6f, 1f, 1.5f));
             yield return Free("office_view2", new Vector3(2.2f, 2.2f, 1), new Vector3(-3.5f, 1.5f, 7.5f));
+            yield return Free("office_exit", new Vector3(1.6f, 2f, 2.4f), new Vector3(5f, 1.8f, 3.4f));
+            yield return Free("office_missing", new Vector3(-1.6f, 2f, 3.4f), new Vector3(-4.9f, 2.2f, 4.1f));
+            S.SetFlag("second_knock_answered");
+            yield return Free("office_palm", new Vector3(3.1f, 1.7f, 2.5f), new Vector3(4.95f, 1.5f, 1.75f));
             yield return Cost("office", new Vector3(-2.2f, 0.05f, 1.2f), 0);
         }
         if (Wanted("london"))
@@ -175,6 +179,10 @@ public partial class Autopilot
             yield return Free("london_view0", new Vector3(0, 3.2f, -3.5f), new Vector3(0, 2.4f, 20));
             yield return Free("london_view1", new Vector3(4.5f, 2.2f, 5), new Vector3(-5, 1f, 12));
             yield return Free("london_view2", new Vector3(-3, 2f, 18), new Vector3(4, 2.6f, 36));
+            yield return Free("london_lamp", new Vector3(-2.2f, 2f, 5.4f), new Vector3(-5.6f, 1.6f, 9.2f));
+            yield return Free("london_arch", new Vector3(0, 2.2f, 21.2f), new Vector3(0, 3f, 27f));
+            yield return Free("london_north", new Vector3(0, 2.4f, 28.5f), new Vector3(0, 4.5f, 45f));
+            yield return Free("london_south", new Vector3(0, 2.5f, 7f), new Vector3(0, 3f, -8f));
             yield return Cost("london", new Vector3(0, 0.05f, 2f), 0);
         }
         if (Wanted("asylum"))
