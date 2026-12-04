@@ -39,50 +39,76 @@ def extra_materials(K):
     K.door_trim = material("DR_Trim", "241510", rough=0.5)
 
 
-# ---------- Артур и его двойник ----------
-def detective(K, name, boss=False):
-    """Фигура в длинном пальто и цилиндре. Для босса пальто рваное, в тело вросли шестерни."""
-    coat = K.boss_coat if boss else K.coat
-    skin = K.boss_skin if boss else K.skin
-    trim = K.boss_dark if boss else K.leather_dk
+# ---------- Артур: общая основа для всех людей ----------
+def hero(K, name, look=None, boss=False):
+    """Модель Артура. look меняет только одежду и детали, тело, голова и точки вращения у всех одни:
+    так из неё же собраны босс (boss=True) и люди из сюжета (npcs.py).
+    Возвращает корень и словарь объектов {"Body", "Arm_L", "Arm_R", "Leg_L", "Leg_R"} для добавления деталей.
+
+    Ключи look: coat, vest, shirt, collar, trim, skin, hair, trousers, boots (False — босые ступни), glove,
+    hat ("top" или None), hat_mat, band, tails, lapels, belt, buttons, watch, moustache, brows, dress (материал юбки),
+    slim (сужение торса по X), hem (низ пальто), slot (пустышка для револьвера).
+    """
+    L = dict(coat=K.boss_coat if boss else K.coat, vest=K.vest, shirt=K.shirt, collar=K.boss_dark if boss else K.vest,
+             trim=K.boss_dark if boss else K.leather_dk, skin=K.boss_skin if boss else K.skin, hair=K.hair, trousers=K.trousers,
+             boots=None, glove=None, hat="top", hat_mat=K.hair, band=K.gold if boss else K.vest, tails=True, lapels=True,
+             belt=True, buttons=K.gold, watch=True, moustache=True, brows=15 if boss else -8, dress=None, slim=1.0, hem=0.42,
+             slot=not boss)
+    L.update(look or {})
+    coat, skin, trim = L["coat"], L["skin"], L["trim"]
+    boots = L["boots"] or trim
     rt = root(name)
     B = Part("Body")
     # Пальто: от бёдер до плеч, сзади длинные полы.
-    B.lathe((0, 0, 0), [(0.0, 1.5), (0.17, 1.5), (0.29, 1.41), (0.27, 1.2), (0.23, 1.05), (0.26, 0.98), (0.29, 0.6), (0.3, 0.42),
-                        (0.0, 0.42)], coat, n=20, s=(1, 1, 0.72))
-    B.box((0, 1.21, 0.16), (0.16, 0.5, 0.05), K.vest)
-    B.box((0, 1.36, 0.175), (0.08, 0.2, 0.03), K.shirt)
-    B.box((0, 1.42, 0.19), (0.05, 0.05, 0.02), K.boss_dark if boss else K.vest)
+    B.lathe((0, 0, 0), [(0.0, 1.5), (0.17, 1.5), (0.29, 1.41), (0.27, 1.2), (0.23, 1.05), (0.26, 0.98), (0.29, 0.6), (0.3, L["hem"]),
+                        (0.0, L["hem"])], coat, n=20, s=(L["slim"], 1, 0.72))
+    if L["vest"]:
+        B.box((0, 1.21, 0.16), (0.16, 0.5, 0.05), L["vest"])
+    if L["shirt"]:
+        B.box((0, 1.36, 0.175), (0.08, 0.2, 0.03), L["shirt"])
+    if L["collar"]:
+        B.box((0, 1.42, 0.19), (0.05, 0.05, 0.02), L["collar"])
     for s in (-1, 1):
-        B.box((s * 0.09, 1.3, 0.2), (0.07, 0.32, 0.02), trim, spin=s * 17)
+        if L["lapels"]:
+            B.box((s * 0.09 * L["slim"], 1.3, 0.2), (0.07, 0.32, 0.02), trim, spin=s * 17)
         B.box((s * 0.1, 1.5, 0.06), (0.14, 0.11, 0.05), coat, yaw=s * 35, tilt=12, spin=-s * 14)
-        B.box((s * 0.17, 0.83, 0.19), (0.15, 0.035, 0.03), trim, yaw=s * 32)
-    B.lathe((0, 0, 0), [(0.258, 0.98), (0.262, 1.0), (0.262, 1.045), (0.258, 1.065)], trim, n=20, s=(1.03, 1, 0.74))
-    B.box((0, 1.022, 0.2), (0.085, 0.07, 0.025), K.gold)
-    for i in range(3):
-        B.box((0.05, 1.13 + i * 0.1, 0.2 + i * 0.012), (0.028, 0.028, 0.018), K.gold)
+        if not L["dress"]:
+            B.box((s * 0.17 * L["slim"], 0.83, 0.19), (0.15, 0.035, 0.03), trim, yaw=s * 32)
+    if L["belt"]:
+        B.lathe((0, 0, 0), [(0.258, 0.98), (0.262, 1.0), (0.262, 1.045), (0.258, 1.065)], trim, n=20, s=(1.03 * L["slim"], 1, 0.74))
+        B.box((0, 1.022, 0.2), (0.085, 0.07, 0.025), K.gold)
+    if L["buttons"]:
+        for i in range(3):
+            B.box((0.05, 1.13 + i * 0.1, 0.2 + i * 0.012), (0.028, 0.028, 0.018), L["buttons"])
+    if L["dress"]:
+        B.lathe((0, 0, 0), [(0.0, 0.02), (0.46, 0.02), (0.43, 0.08), (0.3, 0.55), (0.25, 0.9), (0.24, 1.0), (0.0, 1.0)], L["dress"], n=24,
+                s=(1, 1, 0.82))
     # Полы пальто: у Артура цельные, у босса рваные.
-    for s in (-1, 1):
-        B.sheet((s * 0.12, 0.55, -0.2), 0.26, 0.5 if not boss else 0.62, coat, seed=s + (3 if boss else 0), wave=0.03,
-                tatter=0.6 if boss else 0.05, nx=4, ny=8, yaw=180 + s * 12, tilt=-8)
+    if L["tails"]:
+        for s in (-1, 1):
+            B.sheet((s * 0.12, 0.55, -0.2), 0.26, 0.5 if not boss else 0.62, coat, seed=s + (3 if boss else 0), wave=0.03,
+                    tatter=0.6 if boss else 0.05, nx=4, ny=8, yaw=180 + s * 12, tilt=-8)
     # Голова.
     B.cyl((0, 1.55, 0), 0.07, 0.1, skin, n=12)
     B.sphere((0, 1.69, 0), 0.118, skin, n=16, s=(1, 1.15, 1.04))
-    B.sphere((0, 1.715, -0.025), 0.128, K.hair, n=14, s=(1, 0.95, 0.95))
+    B.sphere((0, 1.715, -0.025), 0.128, L["hair"], n=14, s=(1, 0.95, 0.95))
     B.sphere((0, 1.675, 0.122), 0.022, skin, n=8, s=(0.8, 1.3, 1))
-    B.box((0, 1.635, 0.11), (0.06, 0.012, 0.01), K.hair)  # усы
+    if L["moustache"]:
+        B.box((0, 1.635, 0.11), (0.06, 0.012, 0.01), L["hair"])
     for s in (-1, 1):
         B.sphere((s * 0.045, 1.71, 0.108), 0.014, K.rift if boss else K.hair, n=8, s=(1, 0.6, 0.5))
-        B.box((s * 0.046, 1.735, 0.112), (0.04, 0.008, 0.01), K.hair, spin=s * (-8 if not boss else 15))
+        B.box((s * 0.046, 1.735, 0.112), (0.04, 0.008, 0.01), L["hair"], spin=s * L["brows"])
     # Цилиндр.
-    B.lathe((0, 0, 0), [(0.0, 1.79), (0.235, 1.79), (0.245, 1.806), (0.225, 1.81), (0.135, 1.806), (0.0, 1.806)], K.hair, n=24)
-    B.lathe((0, 0, 0), [(0.138, 1.805), (0.128, 1.9), (0.146, 2.03), (0.135, 2.045), (0.0, 2.045)], K.hair, n=24)
-    B.lathe((0, 0, 0), [(0.141, 1.822), (0.142, 1.865), (0.0, 1.865)], K.vest if not boss else K.gold, n=24)
+    if L["hat"] == "top":
+        B.lathe((0, 0, 0), [(0.0, 1.79), (0.235, 1.79), (0.245, 1.806), (0.225, 1.81), (0.135, 1.806), (0.0, 1.806)], L["hat_mat"], n=24)
+        B.lathe((0, 0, 0), [(0.138, 1.805), (0.128, 1.9), (0.146, 2.03), (0.135, 2.045), (0.0, 2.045)], L["hat_mat"], n=24)
+        B.lathe((0, 0, 0), [(0.141, 1.822), (0.142, 1.865), (0.0, 1.865)], L["band"], n=24)
     # Карманные часы на цепочке.
-    B.cyl((-0.19, 0.99, 0.19), 0.042, 0.02, K.gold, axis="f", n=20)
-    B.cyl((-0.19, 0.99, 0.2), 0.035, 0.004, K.blue_glow if not boss else K.rift, axis="f", n=20)
-    B.rod((-0.19, 1.03, 0.2), (0.0, 1.07, 0.205), 0.004, K.gold)
-    light_mark(rt, (-0.19, 0.99, 0.28), "Magic")
+    if L["watch"]:
+        B.cyl((-0.19, 0.99, 0.19), 0.042, 0.02, K.gold, axis="f", n=20)
+        B.cyl((-0.19, 0.99, 0.2), 0.035, 0.004, K.blue_glow if not boss else K.rift, axis="f", n=20)
+        B.rod((-0.19, 1.03, 0.2), (0.0, 1.07, 0.205), 0.004, K.gold)
+        light_mark(rt, (-0.19, 0.99, 0.28), "Magic")
     if boss:
         random.seed(13)
         for i in range(10):
@@ -93,32 +119,40 @@ def detective(K, name, boss=False):
         B.gear((0.12, 1.3, 0.2), 0.07, 8, 0.02, K.gold, axis="f")
         B.gear((-0.24, 0.62, 0.12), 0.06, 8, 0.02, K.brass, axis="f", yaw=-50)
         B.box((0.08, 1.74, 0.1), (0.012, 0.12, 0.01), K.rift, spin=20)
-    B.obj(parent=rt)
+    objs = {"Body": B.obj(parent=rt)}
     for s, side in ((-1, "L"), (1, "R")):
-        L = Part("Leg_" + side)
-        x = s * 0.12
-        L.lathe((x, 0, 0), [(0.0, 0.08), (0.062, 0.08), (0.074, 0.35), (0.095, 0.75), (0.0, 0.82)], K.trousers, n=12)
-        L.lathe((x, 0, 0), [(0.0, 0.04), (0.076, 0.04), (0.073, 0.22), (0.082, 0.24), (0.0, 0.24)], trim, n=12)
-        L.box((x, 0.045, 0.055), (0.15, 0.085, 0.27), trim)
-        L.obj(pivot=(x, 0.8, 0), parent=rt)
+        if not L["dress"]:
+            G = Part("Leg_" + side)
+            x = s * 0.12
+            G.lathe((x, 0, 0), [(0.0, 0.08), (0.062, 0.08), (0.074, 0.35), (0.095, 0.75), (0.0, 0.82)], L["trousers"], n=12)
+            if L["boots"] is False:
+                G.box((x, 0.03, 0.05), (0.1, 0.06, 0.22), skin)
+            else:
+                G.lathe((x, 0, 0), [(0.0, 0.04), (0.076, 0.04), (0.073, 0.22), (0.082, 0.24), (0.0, 0.24)], boots, n=12)
+                G.box((x, 0.045, 0.055), (0.15, 0.085, 0.27), boots)
+            objs["Leg_" + side] = G.obj(pivot=(x, 0.8, 0), parent=rt)
         A = Part("Arm_" + side)
         x = s * 0.34
         A.lathe((x, 0, 0), [(0.0, 0.88), (0.05, 0.88), (0.058, 1.1), (0.078, 1.34), (0.06, 1.42), (0.0, 1.435)], coat, n=12)
         A.lathe((x, 0, 0), [(0.062, 0.86), (0.062, 0.915), (0.0, 0.915)], trim, n=12)
-        A.box((x, 0.81, 0.008), (0.075, 0.11, 0.09), K.boss_dark if boss else K.leather_dk)
+        A.box((x, 0.81, 0.008), (0.075, 0.11, 0.09), L["glove"] or (K.boss_dark if boss else K.leather_dk))
         if boss:
             A.box((x, 0.64, 0.03), (0.07, 0.34, 0.09), K.boss_dark)
             A.sheet((x + s * 0.06, 1.0, -0.02), 0.08, 0.22, coat, seed=s, tatter=0.6, nx=2, ny=5, yaw=s * 90)
-        A.obj(pivot=(x, 1.38, 0), parent=rt)
+        objs["Arm_" + side] = A.obj(pivot=(x, 1.38, 0), parent=rt)
     if boss:
         for i, (p, R, sp) in enumerate((((-0.38, 1.68, 0.08), 0.17, 40), ((0.1, 1.2, 0.27), 0.12, -70))):
             G = Part("Gear_%d" % (i + 1))
             G.gear(p, R, 10, 0.04, K.gold, axis="f")
             G.obj(pivot=p, parent=rt)
         light_mark(rt, (0, 1.2, 0.4), "Magic")
-    else:
+    elif L["slot"]:
         root("RevolverSlot", (0.34, 0.78, 0.02), rt)
-    return rt
+    return rt, objs
+
+
+def detective(K, name, boss=False):
+    return hero(K, name, boss=boss)[0]
 
 
 # ---------- Пожиратель времени ----------
@@ -305,4 +339,5 @@ def main():
         render(out, top, {}, cfg, fast="--fast" in sys.argv)
 
 
-main()
+if __name__ == "__main__":
+    main()

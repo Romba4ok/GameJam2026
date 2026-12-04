@@ -11,6 +11,7 @@ public static class ApplyArtMaterials
     [System.Serializable] class Root { public List<Entry> materials; }
 
     const string Folder = "Assets/Art/Materials";
+    static readonly Dictionary<string, float> Soft = new Dictionary<string, float> { ["WS_WindowLit"] = 0.8f, ["WS_TowerFace"] = 0.9f };
     static readonly string[] ModelFolders = { "Assets/Art/Locations", "Assets/Art/Characters", "Assets/Art/Props" };
 
     public static void Run()
@@ -72,7 +73,9 @@ public static class ApplyArtMaterials
         if (!string.IsNullOrEmpty(e.glow) && e.strength > 0)
         {
             // В Blender сила свечения 1…10, в URP хватает множителя до ~4: иначе всё засвечено блумом.
-            m.SetColor("_EmissionColor", Hex(e.glow) * Mathf.Clamp(e.strength * 0.4f, 0.3f, 4f));
+            // Большие светящиеся поверхности (окна, циферблат башни) под блумом игры уходят в белое: им слабее.
+            var power = Soft.TryGetValue(e.name, out var soft) ? soft : Mathf.Clamp(e.strength * 0.4f, 0.3f, 4f);
+            m.SetColor("_EmissionColor", Hex(e.glow) * power);
             m.EnableKeyword("_EMISSION");
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         }

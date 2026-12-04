@@ -28,13 +28,13 @@
 ```
 
 ## Люди из сюжета (`npcs.py`)
-Основа — фигура Артура: тот же рост, голова и точки вращения `Leg_L/R` (±0.12, 0.8, 0) и `Arm_L/R` (±0.34, 1.38, 0), как в `Person()` из `SceneBuilder.Rooms.cs`. Меняются одежда и детали. Превью `previews/npcs_*.png`.
+Каждый собран из той же модели, что и Артур: функция `hero()` из `characters.py` строит тело, голову, руки и ноги, а `npcs.py` только меняет одежду, цвета и добавляет свои детали. Тот же рост, голова и точки вращения `Leg_L/R` (±0.12, 0.8, 0) и `Arm_L/R` (±0.34, 1.38, 0), как в `Person()` из `SceneBuilder.Rooms.cs`. Превью `previews/npcs_*.png`.
 
 | Модель | Файл | Треугольников | Как выглядит |
 |---|---|---|---|
-| Констебль Эдвард Хейл | `Characters/People/Constable.fbx` | ~3.3 тыс. | Тёмно-синий мундир, шлем-«бобби» со звездой, дежурная повязка, дубинка, фонарь в руке (`Light_Warm`) |
-| Элеонора | `Characters/People/Eleanor.fbx` | ~3.7 тыс. | Бордовое платье без ног (как `dress: true`), накидка, шляпка с пером, капли дождя, зонт и ридикюль |
-| Свидетель из петли | `Characters/People/Witness.fbx` | ~5.9 тыс. | Серая больничная рубаха, босой, ремни на запястьях; за ним `Afterimage_1`, `Afterimage_2` — полупрозрачные голубые повторы (`NP_Afterimage`), их можно смещать и мерцать |
+| Констебль Эдвард Хейл | `Characters/People/Constable.fbx` | ~3.6 тыс. | Тёмно-синий мундир, шлем-«бобби» со звездой, дежурная повязка, дубинка, фонарь в руке (`Light_Warm`) |
+| Элеонора | `Characters/People/Eleanor.fbx` | ~3.6 тыс. | Бордовое платье без ног (как `dress: true`), накидка, шляпка с пером, капли дождя, зонт и ридикюль |
+| Свидетель из петли | `Characters/People/Witness.fbx` | ~6 тыс. | Серая больничная рубаха, босой, ремни на запястьях; за ним `Afterimage_1`, `Afterimage_2` — полупрозрачные голубые повторы (`NP_Afterimage`), их можно смещать и мерцать |
 
 ```powershell
 & "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" -b --factory-startup --python tools/blender/npcs.py -- Game/Assets/Art/Characters/People tools/blender/previews

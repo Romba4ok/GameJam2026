@@ -78,8 +78,8 @@ def make_materials():
     k.dial = material("WS_Dial", "E2D6BC", rough=0.4)
     k.paper = material("WS_Paper", "D7C5A1", rough=0.85)
     k.ink = material("WS_Ink", "16161A", rough=0.5)
-    k.glass = material("WS_Glass", "C8D8E0", rough=0.05, alpha=0.18)
-    k.glass_night = material("WS_GlassNight", "2A3E58", rough=0.1, glow="1C2C40", strength=0.4, alpha=0.22)
+    k.glass = material("WS_Glass", "C8D8E0", metal=0.3, rough=0.02, alpha=0.25)
+    k.glass_night = material("WS_GlassNight", "2A3E58", metal=0.5, rough=0.02, glow="1C2C40", strength=0.4, alpha=0.35)
     k.bottle = material("WS_Bottle", "35503C", rough=0.1, alpha=0.6)
     k.bottle2 = material("WS_BottleAmber", "6A3E1C", rough=0.1, alpha=0.6)
     k.flame = material("WS_Flame", "FFB45E", glow="FFB45E", strength=25.0)
@@ -90,7 +90,7 @@ def make_materials():
     k.velvet = material("WS_Velvet", "752E35", rough=0.9)
     k.puddle = material("WS_Puddle", "1C222A", metal=0.3, rough=0.08)
     k.building = material("WS_Building", "121A24", rough=0.9)
-    k.window_lit = material("WS_WindowLit", "FFB066", glow="FFB066", strength=6.0)
+    k.window_lit = material("WS_WindowLit", "FFB066", metal=0.2, rough=0.03, glow="FFB066", strength=6.0)
     k.tower_face = material("WS_TowerFace", "F2E6C0", glow="F2E6C0", strength=4.0)
     k.rain = material("WS_Rain", "9FB8D0", glow="9FB8D0", strength=0.8, alpha=0.35)
     k.sky = material("WS_SkyGlow", "1E2A3A", glow="2A3A50", strength=1.2)
@@ -744,6 +744,18 @@ def depth(o):
 def export(path, top):
     """Переводит оси в Unity (Y вверх, вперёд +Z) прямо в данных и возвращает обратно после экспорта."""
     objs = sorted([top, *top.children_recursive], key=depth)
+    # Blender не даёт одинаковых имён: у второй фигуры части зовутся Body.001, Arm_L.002. В FBX им нужны чистые
+    # имена (Body, Arm_L), поэтому на время экспорта меняемся именами с тёзкой из другой модели.
+    renamed = []
+    for o in objs:
+        base, dot, num = o.name.rpartition(".")
+        if dot and num.isdigit() and len(num) == 3:
+            other = bpy.data.objects.get(base)
+            if other is not None:
+                other.name = base + "__away"
+                renamed.append((other, base))
+            renamed.append((o, o.name))
+            o.name = base
     saved = {o: o.matrix_world.copy() for o in objs}
     meshes = {o.data for o in objs if o.type == "MESH"}
     inv = C_UNITY.inverted()
@@ -771,6 +783,10 @@ def export(path, top):
     for o in objs:
         o.matrix_world = saved[o]
         bpy.context.view_layer.update()
+    for o, name in reversed(renamed):
+        o.name = name + "__tmp"
+    for o, name in reversed(renamed):
+        o.name = name
 
 
 def count_tris(top):

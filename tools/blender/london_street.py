@@ -30,7 +30,7 @@ def extra_materials(K):
     K.banner = material("LN_Banner", "5A1E26", rough=0.85)
     K.paint = material("LN_BlackPaint", "141518", metal=0.2, rough=0.3)
     K.moon = material("LN_Moon", "E8EEF5", glow="E8EEF5", strength=10.0)
-    K.window_dark = material("LN_WindowDark", "1A2230", rough=0.1)
+    K.window_dark = material("LN_WindowDark", "1A2230", metal=0.6, rough=0.02)
 
 
 # ---------- предметы улицы ----------
