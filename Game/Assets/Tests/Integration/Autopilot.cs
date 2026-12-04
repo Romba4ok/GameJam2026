@@ -1439,7 +1439,7 @@ public class Autopilot : MonoBehaviour
         CloseDialogs();
         Check(S.Cycles == 1 && S.Has("looped") && P.HasAbility("unlock_stop") && S.Inventory.Count("doc_letter") == 0 && !S.Has("apprentice_saved"), "новый круг: способности остались, ночь заново");
         Check(S.Has("street_echo_synchronized") && S.Inventory.Count("doc_chronology") == 1, "записка «Слушай колокол» восстановила хронологию");
-        yield return Use("Записка из прошлой ночи");
+        yield return FromDesk("Записка из прошлой ночи");
         Check(S.Inventory.Count("note_inherited") == 1, "записка прошлого Артура лежит на столе");
         M.UI.Open("quests");
         yield return Shot("18_quests_loop");
