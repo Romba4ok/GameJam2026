@@ -211,8 +211,8 @@
    "source": "archive_lines.py"
   },
   {
-   "metal": 0.0,
-   "rough": 0.5,
+   "metal": 0.2,
+   "rough": 0.03,
    "glow": "FFB066",
    "strength": 4.0,
    "alpha": 1.0,
@@ -587,8 +587,8 @@
    "source": "underground_cathedral.py"
   },
   {
-   "metal": 0.0,
-   "rough": 0.5,
+   "metal": 0.3,
+   "rough": 0.03,
    "glow": "3A5A8A",
    "strength": 1.5,
    "alpha": 0.45,
@@ -1037,8 +1037,8 @@
    "source": "london_street.py"
   },
   {
-   "metal": 0.0,
-   "rough": 0.1,
+   "metal": 0.6,
+   "rough": 0.02,
    "glow": null,
    "strength": 0.0,
    "alpha": 1.0,
@@ -1655,21 +1655,21 @@
    "source": "location_kit.py"
   },
   {
-   "metal": 0.0,
-   "rough": 0.05,
+   "metal": 0.3,
+   "rough": 0.02,
    "glow": null,
    "strength": 0.0,
-   "alpha": 0.18,
+   "alpha": 0.25,
    "name": "WS_Glass",
    "color": "C8D8E0",
    "source": "location_kit.py"
   },
   {
-   "metal": 0.0,
-   "rough": 0.1,
+   "metal": 0.5,
+   "rough": 0.02,
    "glow": "1C2C40",
    "strength": 0.4,
-   "alpha": 0.22,
+   "alpha": 0.35,
    "name": "WS_GlassNight",
    "color": "2A3E58",
    "source": "location_kit.py"
@@ -1855,8 +1855,8 @@
    "source": "location_kit.py"
   },
   {
-   "metal": 0.0,
-   "rough": 0.5,
+   "metal": 0.2,
+   "rough": 0.03,
    "glow": "FFB066",
    "strength": 6.0,
    "alpha": 1.0,

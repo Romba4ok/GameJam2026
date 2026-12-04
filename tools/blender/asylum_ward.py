@@ -29,7 +29,7 @@ def extra_materials(K):
     K.enamel = material("AS_Enamel", "8C8E8A", metal=0.3, rough=0.5)
     K.blood = material("AS_Stain", "4A0E10", rough=0.4)
     K.sheet = material("AS_Sheet", "A8A498", rough=0.95)
-    K.door_lit = material("AS_DoorWindow", "FFB066", glow="FFB066", strength=4.0)
+    K.door_lit = material("AS_DoorWindow", "FFB066", metal=0.2, rough=0.03, glow="FFB066", strength=4.0)
 
 
 # ---------- предметы ----------

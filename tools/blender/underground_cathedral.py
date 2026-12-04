@@ -28,7 +28,7 @@ def extra_materials(K):
     K.carpet = material("CH_Carpet", "5A1420", rough=0.95)
     K.gold = material("CH_GoldThread", "9A7A3A", metal=0.6, rough=0.5)
     K.statue = material("CH_Statue", "3E3E44", rough=0.7)
-    K.stained = material("CH_Stained", "3A5A8A", glow="3A5A8A", strength=1.5, alpha=0.45)
+    K.stained = material("CH_Stained", "3A5A8A", metal=0.3, rough=0.03, glow="3A5A8A", strength=1.5, alpha=0.45)
     K.sand = material("CH_Sand", "E0B060", glow="E0B060", strength=5.0)
     K.clock_glow = material("CH_ClockFace", "E8D8B0", glow="E8C890", strength=1.8)
 
