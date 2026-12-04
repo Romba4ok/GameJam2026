@@ -29,6 +29,6 @@
 ## Анимации Забытого
 Скрипт `forgotten_anim.py` (только Blender, в FBX пока не выгружаются): ходьба-парение, петля 48 кадров при 24 к/с, и удар когтями, 36 кадров (замах 0–14, выпад 14–19, возврат 19–36). Двигаются корень `Forgotten`, `Arm_L/R`, `Cloak` (поворот и формы `Trail`, `WaveA`, `WaveB`, `Lift`) и `Memories`. Видео: `previews/forgotten_walk.mp4`, `previews/forgotten_attack.mp4`.
 ```powershell
-& "C:\Program Files (x86)\Steam\steamapps\common\Blenderlender.exe" -b --factory-startup --python tools/blender/forgotten_anim.py -- <папка для видео>
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" -b --factory-startup --python tools/blender/forgotten_anim.py -- <папка для видео>
 ```
 Для видео нужен `ffmpeg` в PATH.
