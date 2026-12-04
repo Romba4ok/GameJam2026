@@ -197,17 +197,21 @@ public class Main : MonoBehaviour
     {
         if (!Playing) return;
         var lost = State.Inherit();
-        if (lost >= 0) StartCoroutine(Reborn(lost));
+        if (lost < 0) return;
+        // Итог цикла записывается сразу: экран ждёт игрока сколько угодно, и выход из игры не отменяет потерю.
+        if (!InArena) SaveSystem.Write(State.ToData());
+        StartCoroutine(Reborn(lost));
     }
 
     IEnumerator Reborn(int lost)
     {
         Player.SetControlsEnabled(false);
-        UI.Death(lost);
-        yield return new WaitForSecondsRealtime(3.5f);
+        UI.ExpiredOpen(lost);
+        while (UI.ExpiredHolding) yield return null;
+        if (!Playing || !State.Dead) yield break;
         yield return Load(State.Location);
         State.Respawn(SpawnPoint.position, SpawnPoint.rotation);
-        UI.Close();
+        UI.ExpiredReturn();
         dirty = true;
     }
 

@@ -17,7 +17,7 @@ public partial class GameUI : MonoBehaviour
     readonly List<(string text, float until)> notices = new List<(string, float)>();
     readonly HashSet<string> selected = new HashSet<string>();
     string modalTitle = "", modalBody = "", boardMessage = "", returnTo = "menu";
-    int tab, hours = 12, minutes, lostFragments;
+    int tab, hours = 12, minutes;
     float echoUntil, width;
     Vector2 scroll;
     GUIStyle title, label, small, button;
@@ -77,12 +77,6 @@ public partial class GameUI : MonoBehaviour
         StartCoroutine(M.Sounds.ThirteenBells());
         Show("Пролог. Письмо самому себе",
             "Дождь. Тиканье часов. Тринадцать ударов колокола.\n\nВы просыпаетесь за рабочим столом в собственном кабинете. Вы не помните, как здесь уснули. И почти ничего до этого.\n\nWASD — идти, мышь — смотреть, E — взаимодействовать, T — эхо прошлого.\nПолный список клавиш: Esc, «Управление».");
-    }
-
-    public void Death(int lost)
-    {
-        lostFragments = lost;
-        Open("death");
     }
 
     public void FirstArthur()
@@ -169,6 +163,11 @@ public partial class GameUI : MonoBehaviour
         // Экраны настроек сами обрабатывают Esc: иначе то же нажатие тут же закрыло бы паузу.
         var options = OptionsOpen;
         UpdateMenu();
+        if (Panel == "death")
+        {
+            UpdateExpired(); // Esc здесь не открывает паузу: итог цикла закрывает только кнопка
+            return;
+        }
         if (options || OptionsOpen || Departing || Revealed || !M.Playing || M.Busy || Panel == "death" || Panel == "ending" || Panel == "menu") return;
         if (Panel == "inventory")
         {
@@ -199,7 +198,7 @@ public partial class GameUI : MonoBehaviour
         M.Player.SetControlsEnabled(playing);
         Cursor.lockState = playing ? CursorLockMode.Locked : CursorLockMode.None;
         Cursor.visible = !playing;
-        Time.timeScale = M.Playing && Panel != "" && Panel != "death" ? 0f : 1f;
+        Time.timeScale = M.Playing && Panel != "" && !ExpiredWorldRuns ? 0f : 1f;
     }
 
     void OnGUI()
@@ -230,7 +229,7 @@ public partial class GameUI : MonoBehaviour
             case "board": Board(); break;
             case "upgrades": UpgradePanel(); break;
             case "clock": ClockPanel(); break;
-            case "death": DeathScreen(); break;
+            case "death": DrawExpired(); break;
             case "ending": EndingScreen(); break;
             case "debug": DebugPanel(); break;
         }
@@ -383,15 +382,6 @@ public partial class GameUI : MonoBehaviour
             if (Button("Повернуть механизм") && !TryClock(hours, minutes)) Notify("Стрелки вернулись назад. Где-то здесь есть подсказка.");
             if (Button("Отойти")) Close();
         });
-    }
-
-    void DeathScreen()
-    {
-        Fill(new Rect(0, 0, width, 720), Color.black);
-        Dial(new Vector2(width / 2, 260), 280, -Time.unscaledTime * 240f, 1f);
-        Vignette(Blood, 0.5f);
-        GUI.Label(new Rect(0, 420, width, 50), "Временная линия утрачена", title);
-        Text(new Rect(width / 2 - 220, 480, 440, 40), $"Цикл {S.Cycles + 1}. Потеряно фрагментов: {lostFragments}.", number, 1);
     }
 
     void EndingScreen()

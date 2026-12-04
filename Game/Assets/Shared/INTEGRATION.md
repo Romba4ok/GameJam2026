@@ -64,6 +64,11 @@
 - Замена временной картинки: положить файл с тем же именем. `python -E tools/menu/prepare_inventory.py` перезаписывает всю папку по макету, ручные замены после него нужно вернуть.
 - Страницы по 12 предметов появляются сами, когда предметов в категории больше.
 
+## «Время истекло»
+- Конец цикла в игре один: гибель персонажа (`GameEvents.PlayerDied` → `GameState.Inherit`). `Main` сразу пишет сохранение и ждёт, пока экран не отмотает часы (`GameUI.ExpiredHolding`), потом перезагружает локацию. Своих таймеров и штрафов у экрана нет.
+- Экран: `UI/TimeExpired/GameUI.TimeExpired.cs`, разметка и этапы: `ExpiredLayout.cs` в пикселях макета `image/time_expired.png`. Другая причина конца цикла: вызвать `UI.ExpiredOpen(потеряно)` после `Inherit` тем же путём, что в `Main.OnPlayerDied`.
+- Картинки не правятся руками: `python -E tools/menu/prepare_time_expired.py`; координаты скрипта и `ExpiredLayout` привязаны к макету.
+
 ## Модели
 Файлы лежат в `Assets/Art/` (их ведёт monami66, не перемещать). Подключение:
 1. поле в `Gameplay/Components/GameplayConfig.cs` и строка `Link(...)` в `SceneBuilder.GameplayAssets`;
