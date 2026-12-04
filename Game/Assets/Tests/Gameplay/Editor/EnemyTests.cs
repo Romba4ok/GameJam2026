@@ -4,7 +4,45 @@ using static TestRunner;
 
 public static class EnemyTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.models", Models) };
+
+    // Модели из Assets/Art: стоят на полу, смотрят вперёд (+Z) и сохранили части для анимации.
+    static void Models()
+    {
+        TestWorld.Create();
+        Transform Part(Component owner, string name) => Fx.Find(owner.transform, name);
+        Vector3 Local(Component owner, string name) => owner.transform.InverseTransformPoint(Part(owner, name).position);
+        Enemy Make<T>(string id) where T : Enemy => TestWorld.Enemy<T>(id, new Vector3(0, 0, 9));
+        void Stands(Component owner, float height)
+        {
+            var shapes = owner.GetComponentsInChildren<MeshRenderer>();
+            var box = shapes[0].bounds;
+            foreach (var s in shapes) box.Encapsulate(s.bounds);
+            Check(box.min.y > -0.15f && box.min.y < 0.3f && Mathf.Abs(box.size.y - height) < 0.35f,
+                owner.GetType().Name + " стоит на полу, рост " + box.size.y.ToString("0.00"));
+        }
+
+        var clockwork = Make<Clockwork>("clockwork");
+        Check(Local(clockwork, "Core").z > 0.2f && Local(clockwork, "Gear").z < -0.2f, "Часовой: ядро спереди, шестерня на спине");
+        Stands(clockwork, 2.2f);
+        var faceless = Make<Faceless>("faceless");
+        Check(Part(faceless, "Shards") && Local(faceless, "Arm_R").x > 0, "Безликий: осколки и руки на местах");
+        Stands(faceless, 2.3f);
+        var forgotten = Make<Forgotten>("forgotten");
+        Check(Part(forgotten, "Memory_6") && Local(forgotten, "Arm_R").x > 0, "Забытый: шесть воспоминаний");
+        Stands(forgotten, 2.45f);
+        var eater = Make<TimeEater>("time_eater");
+        Check(Local(eater, "Light_Magic").z > 0.4f, "Пожиратель времени: пасть спереди");
+        Stands(eater, 2f);
+        var boss = Make<Doppelganger>("doppelganger");
+        Check(Part(boss, "Gear_1") && Part(boss, "Gear_2") && Local(boss, "Muzzle").z > 0.4f, "Первый Артур: шестерни и револьвер вперёд");
+        Stands(boss, 2.2f);
+        var anchor = BossAnchor.Spawn(new Vector3(4, 0, 9));
+        Check(Part(anchor, "TimeAnchor_Crystal") && Part(anchor, "TimeAnchor_Ring_3"), "якорь босса: кристалл и кольца");
+        var hero = TestWorld.Create();
+        Check(Part(hero, "Light_Magic").position.z > hero.transform.position.z && Part(hero, "Arm_R").position.x > Part(hero, "Arm_L").position.x,
+            "Артур смотрит вперёд, часы спереди");
+    }
 
     static void Brain()
     {

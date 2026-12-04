@@ -8,6 +8,7 @@ public class BossAnchor : MonoBehaviour, IDamageable
     public bool IsDead { get; private set; }
     public bool Working => !IsDead && !Clock.Frozen;
     Transform crystal;
+    readonly Transform[] rings = new Transform[3];
     float hintAt = -10f;
 
     public static BossAnchor Spawn(Vector3 position)
@@ -19,8 +20,10 @@ public class BossAnchor : MonoBehaviour, IDamageable
         var shape = go.AddComponent<BoxCollider>();
         shape.center = Vector3.up * 1.2f;
         shape.size = new Vector3(0.9f, 2.4f, 0.9f);
-        Fx.Part(go.transform, PrimitiveType.Cylinder, new Vector3(0, 0.15f, 0), new Vector3(0.9f, 0.15f, 0.9f), Fx.Mat(Fx.Hex("140A0C")));
-        anchor.crystal = Fx.Part(go.transform, PrimitiveType.Cube, new Vector3(0, 1.4f, 0), Vector3.one * 0.6f, Fx.Mat(Fx.Rift, true)).transform;
+        var model = Instantiate(GameplayConfig.Current.anchorModel, go.transform, false).transform;
+        model.localScale *= 1.25f; // боевой якорь крупнее тех, что стоят в локациях
+        anchor.crystal = Fx.Find(model, "TimeAnchor_Crystal");
+        for (var i = 0; i < 3; i++) anchor.rings[i] = Fx.Find(model, "TimeAnchor_Ring_" + (i + 1));
         var light = go.AddComponent<Light>();
         light.color = Fx.Rift;
         light.range = 7;
@@ -33,7 +36,10 @@ public class BossAnchor : MonoBehaviour, IDamageable
     public void Tick(float dt)
     {
         var own = Clock.Step(dt);
-        crystal.Rotate(new Vector3(40, 90, 20) * own);
+        crystal.Rotate(0, 90 * own, 0);
+        rings[0].Rotate(new Vector3(40, 0, 0) * own);
+        rings[1].Rotate(new Vector3(0, 55, 20) * own);
+        rings[2].Rotate(new Vector3(20, 0, -70) * own);
     }
 
     public bool Hit(float damage, Vector3 point, bool bounced, BulletKind kind)

@@ -1,7 +1,7 @@
 using System.Linq;
 using UnityEngine;
 
-// Стилизованный Артур из простых фигур с процедурной анимацией.
+// Артур: модель из Assets/Art с процедурной анимацией.
 public class PlayerModel : MonoBehaviour
 {
     Transform legLeft, legRight, armLeft, armRight, body;
@@ -14,30 +14,14 @@ public class PlayerModel : MonoBehaviour
 
     public void Build()
     {
-        var look = new Figure.Look
-        {
-            coat = Fx.Look("Cloth", Fx.Hex("3C332E")), trousers = Fx.Look("Cloth", Fx.Hex("24201F")),
-            leather = Fx.Look("Leather", Fx.Hex("7A5238")), skin = Fx.Mat(Fx.Hex("C29C84")),
-            hair = Fx.Look("Cloth", Fx.Hex("191412")), metal = Fx.Look("Brass", Fx.Hex("E0B870")), hat = true,
-        };
-        var gold = Fx.Mat(Fx.Present, true);
-
         body = Fx.Pivot(transform, "Body", Vector3.zero);
-        legLeft = Fx.Pivot(body, "Leg L", new Vector3(-0.12f, 0.8f, 0));
-        legRight = Fx.Pivot(body, "Leg R", new Vector3(0.12f, 0.8f, 0));
-        Figure.Leg(legLeft, look);
-        Figure.Leg(legRight, look);
-        Figure.Torso(body, look);
-        Figure.Head(body, look);
-
-        armLeft = Fx.Pivot(body, "Arm L", new Vector3(-0.34f, 1.38f, 0));
-        armRight = Fx.Pivot(body, "Arm R", new Vector3(0.34f, 1.38f, 0));
-        Figure.Arm(armLeft, look);
-        Figure.Arm(armRight, look);
+        var model = Instantiate(GameplayConfig.Current.arturModel, body, false).transform;
+        legLeft = Fx.Find(model, "Leg_L");
+        legRight = Fx.Find(model, "Leg_R");
+        armLeft = Fx.Find(model, "Arm_L");
+        armRight = Fx.Find(model, "Arm_R");
         BuildGun();
-        var face = Fx.Part(body, PrimitiveType.Sphere, new Vector3(-0.19f, 0.99f, 0.17f), new Vector3(0.085f, 0.085f, 0.035f), gold, "Watch");
-        Shapes.Make(body, "Watch chain", Shapes.Box(new Vector3(0.19f, 0.012f, 0.012f), 0.004f), look.metal, new Vector3(-0.1f, 1.015f, 0.205f), Quaternion.Euler(0, 0, 14));
-        watch = face.AddComponent<Light>();
+        watch = Fx.Find(model, "Light_Magic").gameObject.AddComponent<Light>();
         watch.color = Fx.Past;
         watch.range = 1.8f;
         watch.intensity = 0.35f;

@@ -211,7 +211,6 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         GameEvents.RaiseEnemyDefeated(Id);
     }
 
-    // Общая часть фигур врагов.
-    protected GameObject Part(PrimitiveType type, Vector3 at, Vector3 size, Material material, string name = "Part") =>
-        Fx.Part(visual, type, at, size, material, name);
+    // Модель врага из Assets/Art целиком: ноги на полу, лицом в +Z.
+    protected Transform Model(GameObject prefab) => Instantiate(prefab, visual, false).transform;
 }
