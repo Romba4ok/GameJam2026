@@ -243,7 +243,6 @@ public partial class GameUI
 
     static float BoardAngle(string id) => id == "pocket_watch" ? 0f : (id.Sum(c => c) % 7 - 3) * 0.7f;
     static Vector2 BoardPinAt(string id, Rect rect) => rect.center + (Vector2)(Quaternion.Euler(0, 0, BoardAngle(id)) * new Vector3(0, 13f - rect.height / 2f));
-    static Rect Grown(Rect r, float by) => new Rect(r.x - by, r.y - by, r.width + by * 2, r.height + by * 2);
 
     // Мышь на самой доске: выбор, перетаскивание, нити. Окна и нижние кнопки обрабатываются отдельно.
     void BoardInput(List<string> cards, Dictionary<string, Rect> rects, List<(string a, string b, bool confirmed)> threads)
