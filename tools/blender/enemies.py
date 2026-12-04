@@ -24,7 +24,7 @@ def extra_materials(K):
     K.pale = material("EN_FacelessSkin", "7A746C", rough=0.45, metal=0.12)
     K.pale_dark = material("EN_FacelessShadow", "1C1917", rough=0.9)
     K.tatters = material("EN_FacelessRag", "1E1B19", rough=0.95)
-    K.page = material("EN_Page", "D7C5A1", rough=0.85, glow="E0B070", strength=0.5)
+    K.page = material("EN_Page", "D9C49A", rough=0.85)
     K.rag = material("EN_Rag", "34383F", rough=0.95)
     K.crack = material("EN_TimeCrack", "5CAFCF", glow="5CAFCF", strength=6.0)
     K.mist = material("EN_Mist", "6F7A9E", rough=0.6, glow="8966B5", strength=0.8, alpha=0.35)
@@ -178,8 +178,57 @@ def faceless_crack(part, m, y, a, steps, seed, depth=FACELESS_DEPTH, back=False)
         length = math.hypot(dy, rad(da) * r)
         spin = math.degrees(math.atan2(rad(da) * r, dy)) * (-1 if back else 1)
         yaw = math.degrees(math.atan2(math.sin(rad(am)) * depth, math.cos(rad(am))))
-        part.box((x, ym, z), (0.0045, length + 0.008, 0.006), m, yaw=yaw, spin=spin)
+        part.box((x, ym, z), (0.0032, length + 0.008, 0.004), m, yaw=yaw, spin=spin)
         y, a = y2, a2
+
+
+def faceless_tatters(K, rt):
+    """Рваная ткань у пояса, как на эскизе: два слоя полос, спереди и сзади длиннее, до середины бедра.
+    Каждая полоса отдельный объект Tatter_NN, точка вращения на верхнем крае: её качает анимация из faceless_sway()."""
+    rnd = random.Random(31)
+    k = 0
+    # (сколько, верх, отступ от тела, длина, ширина): нижний слой длиннее, верхний короче и поверх.
+    for count, top, off, (h0, h1), w in ((16, 1.0, 0.004, (0.46, 0.62), 0.12), (14, 1.04, 0.02, (0.3, 0.44), 0.13)):
+        for i in range(count):
+            a = 360 * i / count + rnd.uniform(-6, 6) + (180 / count if off > 0.01 else 0)
+            r = faceless_radius(top) + off
+            p = (math.sin(rad(a)) * r, top, math.cos(rad(a)) * r * FACELESS_DEPTH)
+            h = rnd.uniform(h0, h1) * (0.85 + 0.3 * abs(math.cos(rad(a))))
+            k += 1
+            T = Part("Tatter_%02d" % k)
+            T.sheet(p, w * rnd.uniform(0.85, 1.2), h, K.tatters, seed=k * 1.7, wave=0.02, tatter=0.6, notch=rnd.uniform(0, 0.35),
+                    nx=4, ny=8, yaw=-a + 180, tilt=-6 - 4 * (off > 0.01))
+            o = T.obj(pivot=p, parent=rt)
+            o["sway"] = (a, rnd.uniform(0, 2 * math.pi), h)
+
+
+def faceless_sway(rt, frames=48):
+    """Запекает покачивание ткани: петля 2 с (48 кадров при 24 к/с). Ключи на delta_rotation_euler сразу в осях Unity,
+    потому что export() переводит оси через matrix_world. Возвращает функцию, которая снимает анимацию после экспорта."""
+    sc = bpy.context.scene
+    sc.render.fps, sc.frame_start, sc.frame_end = 24, 0, frames
+    C = C_UNITY.to_3x3()
+    Ci = C.inverted()
+    parts = [o for o in rt.children if o.name.startswith("Tatter_")]
+    for o in parts:
+        a, ph, h = o["sway"]
+        side = V(math.cos(rad(a)), 0, -math.sin(rad(a))).normalized()  # ось петли вдоль пояса
+        up = V(0, 1, 0)
+        amp = 5.0 + 6.0 * h  # длинные полосы качаются сильнее
+        for f in range(frames + 1):
+            t = 2 * math.pi * f / frames
+            swing = rad(amp) * (0.7 * math.sin(t + ph) + 0.3 * math.sin(2 * t + 1.7 * ph))
+            twist = rad(3.0) * math.sin(t + ph + 1.3)
+            D = Matrix.Rotation(swing, 3, side) @ Matrix.Rotation(twist, 3, up)
+            o.delta_rotation_euler = (C @ D @ Ci).to_euler()
+            o.keyframe_insert("delta_rotation_euler", frame=f)
+
+    def clear():
+        for o in parts:
+            o.animation_data_clear()
+            o.delta_rotation_euler = (0, 0, 0)
+        sc.frame_set(0)
+    return clear
 
 
 def faceless(K):
@@ -232,13 +281,17 @@ def faceless(K):
             aa = a + rnd.uniform(-10, 10)
             B.box((math.sin(rad(aa)) * 0.127, yy, math.cos(rad(aa)) * 0.14), (0.006, 0.05, 0.01), K.pale_dark, yaw=aa,
                   spin=rnd.uniform(-30, 30))
-    # Рваная тёмная ткань от пояса.
-    for i in range(14):
-        a = 360 * i / 14 + random.uniform(-5, 5)
-        r = faceless_radius(1.0)
-        B.sheet((math.sin(rad(a)) * r, 1.02, math.cos(rad(a)) * r * FACELESS_DEPTH), 0.12, random.uniform(0.3, 0.48), K.tatters,
-                seed=i * 1.3, wave=0.015, tatter=0.55, nx=4, ny=7, yaw=-a + 180, tilt=-8)
+    # Собранная ткань на поясе: закрывает верх полос, край неровный.
+    for y0, y1, off in ((0.985, 1.07, 0.012), (1.03, 1.085, 0.02)):
+        prof = [(faceless_radius(y) + off + 0.006 * math.sin(y * 90), y) for y in (y0, (y0 + y1) / 2, y1)]
+        B.lathe((0, 0, 0), [(0.0, y0)] + prof + [(0.0, y1)], K.tatters, n=28, s=(1, 1, FACELESS_DEPTH + 0.02))
+    for i in range(10):
+        a = 360 * i / 10 + 13
+        r = faceless_radius(1.0) + 0.02
+        B.sheet((math.sin(rad(a)) * r, 1.0, math.cos(rad(a)) * r * FACELESS_DEPTH), 0.1, 0.06, K.tatters, seed=40 + i, wave=0.01,
+                tatter=0.7, nx=3, ny=3, yaw=-a + 180, tilt=-12)
     B.obj(parent=rt)
+    faceless_tatters(K, rt)
     for s, name in ((-1, "L"), (1, "R")):
         A = Part("Arm_" + name)
         x = s * 0.255
@@ -288,8 +341,6 @@ def faceless(K):
         w, h = random.uniform(0.07, 0.1), random.uniform(0.09, 0.12)
         yaw, tilt, spin = random.uniform(0, 180), random.uniform(-40, 40), random.uniform(-60, 60)
         Sh.box(p, (w, h, 0.003), K.page, yaw=yaw, tilt=tilt, spin=spin)
-        for j in range(3):
-            Sh.box((p[0], p[1] + 0.025 - 0.02 * j, p[2]), (w * 0.7, 0.004, 0.0045), K.ink, yaw=yaw, tilt=tilt, spin=spin)
     Sh.obj(pivot=(0, 1.75, 0), parent=rt)
     return rt
 
@@ -346,7 +397,13 @@ def main():
     bpy.context.view_layer.update()
     os.makedirs(fbx, exist_ok=True)
     for e in enemies:
-        export(os.path.join(fbx, e.name + ".fbx"), e)
+        clear = faceless_sway(e) if e.name == "Faceless" else None
+        # Один клип на всю модель и только каналы, которые меняются: руки и ноги игра двигает сама.
+        anim = dict(bake_anim_use_all_actions=False, bake_anim_use_nla_strips=False, bake_anim_force_startend_keying=False,
+                    bake_anim_simplify_factor=0.5) if clear else {"bake_anim": False}
+        export(os.path.join(fbx, e.name + ".fbx"), e, **anim)
+        if clear:
+            clear()
         print("ENEMY", e.name, count_tris(e))
     if len(args) > 1:
         out = os.path.abspath(args[1])

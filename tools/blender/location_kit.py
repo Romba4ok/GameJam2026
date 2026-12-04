@@ -790,8 +790,9 @@ def box_uv(me, mw):
     bm.free()
 
 
-def export(path, top):
-    """Переводит оси в Unity (Y вверх, вперёд +Z) прямо в данных и возвращает обратно после экспорта."""
+def export(path, top, **fbx):
+    """Переводит оси в Unity (Y вверх, вперёд +Z) прямо в данных и возвращает обратно после экспорта.
+    fbx: дополнительные настройки экспортёра (например, для запечённой анимации)."""
     objs = sorted([top, *top.children_recursive], key=depth)
     # Blender не даёт одинаковых имён: у второй фигуры части зовутся Body.001, Arm_L.002. В FBX им нужны чистые
     # имена (Body, Arm_L), поэтому на время экспорта меняемся именами с тёзкой из другой модели.
@@ -832,7 +833,7 @@ def export(path, top):
         o.select_set(True)
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH", "EMPTY"},
                              apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
-                             use_space_transform=False, mesh_smooth_type="FACE", add_leaf_bones=False)
+                             use_space_transform=False, mesh_smooth_type="FACE", add_leaf_bones=False, **fbx)
     for me in meshes:
         me.transform(inv)
     for o in objs:

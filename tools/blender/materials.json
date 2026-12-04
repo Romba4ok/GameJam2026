@@ -806,27 +806,39 @@
   },
   {
    "metal": 0.0,
-   "rough": 0.7,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_FacelessRag",
+   "color": "1E1B19",
+   "source": "enemies.py",
+   "texture": "TornCloth",
+   "tile": 0.4
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
    "glow": null,
    "strength": 0.0,
    "alpha": 1.0,
    "name": "EN_FacelessShadow",
-   "color": "5A5F66",
+   "color": "1C1917",
    "source": "enemies.py",
    "texture": null,
    "tile": 0
   },
   {
-   "metal": 0.2,
+   "metal": 0.12,
    "rough": 0.45,
    "glow": null,
    "strength": 0.0,
    "alpha": 1.0,
    "name": "EN_FacelessSkin",
-   "color": "8C9199",
+   "color": "7A746C",
    "source": "enemies.py",
-   "texture": null,
-   "tile": 0
+   "texture": "Porcelain",
+   "tile": 0.45
   },
   {
    "metal": 0.0,
@@ -875,6 +887,18 @@
    "source": "enemies.py",
    "texture": null,
    "tile": 0
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_Page",
+   "color": "D9C49A",
+   "source": "enemies.py",
+   "texture": "Page",
+   "tile": 0.11
   },
   {
    "metal": 0.0,
