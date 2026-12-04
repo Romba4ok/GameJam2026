@@ -6,7 +6,7 @@ using static TestRunner;
 
 public static class MenuTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite), ("inventory-ui", InventorySuite) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite), ("inventory-ui", InventorySuite), ("quest-ui", QuestSuite) };
 
     static void InventorySuite()
     {
@@ -45,6 +45,66 @@ public static class MenuTests
             && InventoryLayout.Keep(InventoryLayout.Items(bag, "key"), "photo_emily") == "", "выбор остаётся в своей категории");
         Check(InventoryLayout.Pages(0) == 1 && InventoryLayout.Pages(12) == 1 && InventoryLayout.Pages(13) == 2 && InventoryLayout.Pages(25) == 3,
             "по двенадцать предметов на странице");
+    }
+
+    static void QuestSuite()
+    {
+        var art = new[] { "background", "paper", "panel", "row", "row_on", "back", "plate", "hourglass", "check", "rule_game", "rule_head", "rule_title", "rule_plate" };
+        var lost = art.Where(n => !Resources.Load<Texture2D>("Quests/" + n)).ToList();
+        Check(lost.Count == 0, "все картинки журнала заданий на месте: " + string.Join(", ", lost));
+
+        foreach (var (w, h) in new[] { (1280, 720), (1366, 768), (1920, 1080), (2560, 1440), (3840, 2160), (1280, 1024), (2560, 1080) })
+        {
+            var frame = QuestLog.Frame(w, h);
+            var scale = frame.width / MenuLayout.Width;
+            var screen = new Rect(-0.5f, -0.5f, w + 1, h + 1);
+            bool Visible(Rect r) => screen.Contains(frame.position + r.min * scale) && screen.Contains(frame.position + r.max * scale);
+            Check(Visible(QuestLog.Panel) && Visible(QuestLog.Back) && Visible(new Rect(75, 70, 830, 150)) && Visible(new Rect(632, 211, 824, 682)),
+                $"{w}x{h}: название, список, пергамент и «Назад» в кадре");
+        }
+        Check(!QuestLog.Panel.Overlaps(QuestLog.Back) && !QuestLog.Panel.Overlaps(new Rect(632, 211, 824, 682))
+            && QuestLog.Panel.yMax >= QuestLog.Done.yMax && !QuestLog.Current.Overlaps(QuestLog.Done), "панели журнала не накладываются");
+        var rows = Enumerable.Range(0, Quests.All.Length).Select(QuestLog.DoneRow).ToList();
+        Check(rows.Zip(rows.Skip(1), (a, b) => a.yMax < b.y).All(x => x) && rows[2].yMax <= QuestLog.Done.height && QuestLog.DoneHeight(8) > QuestLog.Done.height
+            && QuestLog.DoneHeight(0) == 0, "строки выполненных дел не слипаются, длинный список прокручивается");
+
+        Check(QuestLog.Fragments(1) == "1 фрагмент времени" && QuestLog.Fragments(2) == "2 фрагмента времени" && QuestLog.Fragments(5) == "5 фрагментов времени"
+            && QuestLog.Fragments(12) == "12 фрагментов времени" && QuestLog.Fragments(21) == "21 фрагмент времени", "награда склоняется правильно");
+
+        var s = new GameState();
+        var closed = 0;
+        s.QuestClosed += _ => closed++;
+        var first = Quests.All[0];
+        Check(QuestLog.Closed(s.Quests).Count == 0 && QuestLog.Listed(s.Quests).Single().id == first.id && QuestLog.Pick(s.Quests, "q_thirteen") == first.id,
+            "в начале есть только текущее дело, будущие не выбираются");
+        Check(QuestLog.Passed(first, s.Flags, false).Count == 0 && s.Quests.Objective(s.Flags) == first.stages[0][1], "цель — первый этап, следующие скрыты");
+        s.SetFlag(first.stages[0][0]);
+        Check(QuestLog.Passed(first, s.Flags, false).Single() == first.stages[0][1] && s.Quests.Objective(s.Flags) == first.stages[1][1], "после этапа цель обновляется");
+        foreach (var stage in first.stages) s.SetFlag(stage[0]);
+        var second = Quests.All[1];
+        Check(closed == 1 && QuestLog.Closed(s.Quests).Single().id == first.id && QuestLog.Listed(s.Quests)[0].id == second.id
+            && QuestLog.Pick(s.Quests, first.id) == first.id && QuestLog.Pick(s.Quests, "") == second.id,
+            "выполненное дело переходит в список, его можно выбрать, по умолчанию выбрано новое");
+        var loaded = new GameState();
+        loaded.FromData(s.ToData());
+        loaded.SetFlag(first.stages[0][0]);
+        Check(loaded.Quests.Completed.Contains(first.id) && loaded.Inventory.Count("fragment") == s.Inventory.Count("fragment"), "после загрузки награда не выдаётся повторно");
+
+        foreach (var q in Quests.All)
+        {
+            var before = s.Inventory.Count("fragment");
+            var rewind = s.Progression.Abilities.Contains("unlock_rewind");
+            foreach (var stage in q.stages) s.SetFlag(stage[0]);
+            if (q.id == first.id) continue;
+            var gained = s.Inventory.Count("fragment") - before;
+            var unlocks = !rewind && s.Progression.Abilities.Contains("unlock_rewind");
+            var shown = QuestLog.Rewards(q);
+            Check(gained == q.reward && shown.Contains(QuestLog.Fragments(q.reward)) == (q.reward > 0) && shown.Any(r => r.Contains("перемотка")) == unlocks,
+                $"«{q.name}»: показана ровно та награда, что выдаётся");
+        }
+        var last = Quests.All[Quests.All.Length - 1];
+        Check(s.Quests.Current() == null && QuestLog.Listed(s.Quests).Count == Quests.All.Length && QuestLog.Pick(s.Quests, "") == last.id && closed == Quests.All.Length,
+            "все дела закрыты: активных нет, выбрано последнее выполненное");
     }
 
     static void MenuSuite()
