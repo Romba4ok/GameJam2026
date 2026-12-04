@@ -6,7 +6,7 @@ public static class CombatTests
 {
     public static (string, Action)[] Suites => new (string, Action)[]
     {
-        ("combat.shooting", Shooting), ("combat.ricochet", Ricochet), ("combat.temporal", Temporal), ("combat.boss", Boss),
+        ("combat.shooting", Shooting), ("combat.ricochet", Ricochet), ("combat.temporal", Temporal), ("combat.boss", Boss), ("combat.boss_platform", BossPlatform),
     };
 
     static void Shooting()
@@ -144,32 +144,61 @@ public static class CombatTests
     {
         var p = TestWorld.Create("unlock_stop");
         var boss = TestWorld.Enemy<Doppelganger>("doppelganger", new Vector3(0, 0, 14), "doppelganger");
-        var wins = 0;
+        int wins = 0, broken = 0;
         Action<string> won = id => { if (id == "doppelganger") wins++; };
+        Action<int> anchorDown = i => broken++;
         GameEvents.BossDefeated += won;
+        GameEvents.AnchorDestroyed += anchorDown;
 
-        for (var i = 0; i < 40 && boss.Phase == 1; i++) boss.Hit(50f, boss.Centre, false, BulletKind.Normal);
-        Check(boss.Phase == 2 && boss.Health == 200f && boss.Anchors.Count == 2, "на половине здоровья начинается вторая фаза");
-        Check(!boss.Hit(500f, boss.Centre, false, BulletKind.Normal) && boss.Health == 200f, "пока якоря целы, босс неуязвим");
-        var anchor = boss.Anchors[0];
-        Check(!anchor.Hit(500f, anchor.transform.position, false, BulletKind.Normal) && !anchor.IsDead, "работающий якорь не пробить");
-        TestWorld.Run(p, 2f, dt => boss.Tick(dt, null));
-        Check(boss.Health > 205f && boss.Health <= 280f, $"якоря лечат босса ({boss.Health:0})");
-        for (var i = 0; i < 20; i++) boss.Tick(1f, null);
-        Check(Mathf.Approximately(boss.Health, 280f), "лечение имеет потолок");
+        boss.Tick(TestWorld.Dt, null);
+        Check(boss.Anchors.Count == 3 && boss.Phase == 1 && boss.Shielded && boss.Anchors[0].Active && !boss.Anchors[1].Active, "три якоря, работает первый");
         var health = boss.Health;
-        Check(p.TryStopTime(), "время остановлено у якорей");
-        boss.Tick(1f, p);
-        Check(boss.Health == health, "в остановленном времени якоря не лечат");
-        foreach (var a in boss.Anchors.ToArray())
-        {
-            a.Hit(25f, Vector3.zero, false, BulletKind.Normal);
-            a.Hit(25f, Vector3.zero, false, BulletKind.Normal);
-        }
-        Check(!boss.Shielded, "оба якоря разбиты, щит снят");
-        for (var i = 0; i < 20 && !boss.IsDead; i++) boss.Hit(50f, Vector3.zero, false, BulletKind.Normal);
-        boss.Hit(50f, Vector3.zero, false, BulletKind.Normal);
-        Check(boss.IsDead && wins == 1, "победа над боссом отправляется один раз");
+        Check(!boss.Hit(500f, boss.Centre, false, BulletKind.Normal) && boss.Health == health, "Первого Артура не ранить пулей");
+        var a1 = boss.Anchors[0];
+        var a2 = boss.Anchors[1];
+        var a3 = boss.Anchors[2];
+        Check(!a2.Hit(500f, a2.transform.position, false, BulletKind.Normal) && !a2.IsDead, "очередь якорей: второй закрыт");
+
+        // I: защита раскрывается на миг. Остановка времени держит её открытой.
+        TestWorld.Run(p, 1.2f, dt => a1.Tick(dt));
+        Check(!a1.ShieldOpen && !a1.Hit(50f, Vector3.zero, false, BulletKind.Normal), "закрытую защиту не пробить");
+        for (var i = 0; i < 400 && !a1.ShieldOpen; i++) { p.Tick(TestWorld.Dt); a1.Tick(TestWorld.Dt); }
+        Check(a1.ShieldOpen && p.TryStopTime(), "защита раскрылась, время остановлено");
+        TestWorld.Run(p, 1.5f, dt => a1.Tick(dt));
+        Check(a1.ShieldOpen, "в остановленном времени защита не закрывается");
+        a1.Hit(50f, Vector3.zero, false, BulletKind.Normal);
+        Check(a1.IsDead && broken == 1 && boss.Phase == 2 && a2.Active, "первый якорь разбит, работает второй");
+
+        // II: на арене открыт только в остановленном времени (в соборе — отключается с площадки).
+        TestWorld.Run(p, 6f, dt => a2.Tick(dt));
+        Check(!TimeController.Stopped && !a2.Hit(50f, Vector3.zero, false, BulletKind.Normal), "второй якорь не пробить в обычном времени");
+        a2.PlatformMode = true;
+        TimeController.Stop(3f);
+        Check(!a2.Hit(50f, Vector3.zero, false, BulletKind.Normal), "якорь площадки пуля не берёт");
+        a2.PlatformMode = false;
+        Check(a2.Hit(50f, Vector3.zero, false, BulletKind.Normal) && a2.IsDead && boss.Phase == 3 && a3.Active, "второй якорь разбит");
+        TimeController.Clear();
+
+        // III: открыт, пока Элеонора держит заслонку; попытка повторяется.
+        Check(!a3.ShieldOpen && !a3.Hit(50f, Vector3.zero, false, BulletKind.Normal), "без Элеоноры третий якорь закрыт");
+        for (var i = 0; i < 400 && !a3.ShieldOpen; i++) { boss.Tick(TestWorld.Dt, null); a3.Tick(TestWorld.Dt); }
+        Check(a3.ShieldOpen, "Элеонора открыла заслонку");
+        for (var i = 0; i < 400 && a3.ShieldOpen; i++) { boss.Tick(TestWorld.Dt, null); a3.Tick(TestWorld.Dt); }
+        Check(!a3.ShieldOpen && !boss.IsDead, "заслонка закрылась: промах не проигрыш");
+        for (var i = 0; i < 800 && !a3.ShieldOpen; i++) { boss.Tick(TestWorld.Dt, null); a3.Tick(TestWorld.Dt); }
+        Check(a3.ShieldOpen, "Элеонора открывает заслонку снова");
+        a3.Hit(50f, Vector3.zero, false, BulletKind.Normal);
+        Check(a3.IsDead && broken == 3 && boss.IsDead && wins == 1, "три якоря: Первый Артур остановлен, победа один раз");
         GameEvents.BossDefeated -= won;
+        GameEvents.AnchorDestroyed -= anchorDown;
+    }
+
+    static void BossPlatform()
+    {
+        var anchor = BossAnchor.Spawn(Vector3.zero, 2);
+        anchor.Active = true;
+        anchor.PlatformMode = true;
+        Check(!anchor.Hit(500f, Vector3.zero, false, BulletKind.Normal) && !anchor.IsDead, "якорь площадки не пробить");
+        Check(anchor.Disable() && anchor.IsDead && !anchor.Disable(), "якорь отключается руками один раз");
     }
 }

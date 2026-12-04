@@ -4,7 +4,7 @@ using static TestRunner;
 
 public static class TemporalObjectTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("temporal.restore", Restore) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("temporal.restore", Restore), ("temporal.mechanism", Mechanism) };
 
     static void Restore()
     {
@@ -31,5 +31,52 @@ public static class TemporalObjectTests
         GameEvents.TemporalObjectChanged -= changed;
         thing.Apply(false);
         Check(thing.CanRestore() && !Solid(20), "состояние можно вернуть при новой игре");
+    }
+
+    // Механизм с собственным временем: цикл, остановка, локальная перемотка, закрепление.
+    static void Mechanism()
+    {
+        var p = TestWorld.Create("unlock_stop", "unlock_restore");
+        var root = new GameObject("Lift");
+        var part = TestWorld.Box(Vector3.zero, Vector3.one).transform;
+        part.SetParent(root.transform, true);
+        var m = root.AddComponent<LoopMechanism>();
+        m.objectId = "test_lift";
+        m.part = part;
+        m.positions = new[] { Vector3.zero, new Vector3(0, 2, 0), new Vector3(0, 4, 0) };
+        m.holds = new[] { 0.5f, 0.1f, 0.5f };
+        m.moves = new[] { 1f, 1f, 1f };
+        m.lockable = 1;
+        m.tolerance = 0.15f;
+        m.rewindSpeed = 0.3f;
+        m.Init();
+        Check(m.Pose == 0 && part.position.y == 0, "начальное положение");
+        Check(!m.StartLocalRewind(3f), "без прожитого перематывать нечего");
+        TestWorld.Run(p, 2.2f, dt => m.Tick(dt));
+        Check(m.Pose > 1.5f, $"механизм идёт по циклу (положение {m.Pose:0.00})");
+        Check(!m.TryLock(1), "мимо среднего положения закрепить нельзя");
+        Check(m.StartLocalRewind(3f) && m.Reversing, "локальная перемотка запущена");
+        var before = p.transform.position;
+        float seen = 9;
+        for (var i = 0; i < 400 && !m.Near(1); i++) { p.Tick(TestWorld.Dt); m.Tick(TestWorld.Dt); seen = Mathf.Min(seen, m.Pose); }
+        Check(m.Near(1) && m.Reversing, "перемотка возвращает механизм к среднему положению");
+        Check(Vector3.Distance(before, p.transform.position) < 0.01f, "мир и персонаж не перематываются");
+        Check(m.TryLock(1) && m.Locked == 1 && Mathf.Abs(part.position.y - 2f) < 0.4f, "закреплён у средней защёлки");
+        TestWorld.Run(p, 3f, dt => m.Tick(dt));
+        Check(m.Locked == 1 && Mathf.Abs(part.position.y - 2f) < 0.4f, "закреплённый не двигается");
+
+        var gate = new GameObject("Gate").AddComponent<LoopMechanism>();
+        gate.positions = new[] { Vector3.zero, Vector3.up * 3 };
+        gate.holds = new[] { 3f, 0.6f };
+        gate.moves = new[] { 0.25f, 0.3f };
+        gate.lockable = 1;
+        gate.Init();
+        for (var i = 0; i < 400 && !gate.Near(1); i++) gate.Tick(TestWorld.Dt);
+        Check(!gate.TryLock(1), "открытую решётку не закрепить, пока время идёт");
+        Check(p.TryStopTime() && gate.Frozen, "время остановлено");
+        var pose = gate.Pose;
+        TestWorld.Run(p, 1f, dt => gate.Tick(dt));
+        Check(gate.Pose == pose && gate.TryLock(1), "остановленная решётка стоит и закрепляется");
+        TimeController.Clear();
     }
 }
