@@ -29,6 +29,7 @@ public class GameplayConfig : ScriptableObject
     public GameObject ammoNormal, ammoTemporal, ammoEcho;
     public GameObject heroModel, bossModel, clockworkModel, facelessModel, forgottenModel, timeEaterModel, anchorModel;
     public AnimationClip clockworkWalk, clockworkAttack, eaterIdle, eaterWalk, eaterAttack;
+    public AnimationClip facelessIdle, facelessWalk, facelessAttack;
 
     [Header("Награды")]
     public float energyPerKill = 15f, energyPerTimeEater = 30f;

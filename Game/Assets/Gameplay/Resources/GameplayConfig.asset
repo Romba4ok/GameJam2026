@@ -67,5 +67,8 @@ MonoBehaviour:
   eaterIdle: {fileID: 7400000, guid: e45c87c2bc7513d42a9343eeb2ccad1b, type: 2}
   eaterWalk: {fileID: 7400000, guid: 5c2690e9caf21434189b1653c50652ee, type: 2}
   eaterAttack: {fileID: 7400000, guid: b13367385f672af40b0831cfbe1c9f58, type: 2}
+  facelessIdle: {fileID: 7400000, guid: 129370e728d97344fae752b810a613f9, type: 2}
+  facelessWalk: {fileID: 7400000, guid: 53d27f08a1332d94194a6efe9043a706, type: 2}
+  facelessAttack: {fileID: 7400000, guid: bd6675b58a629314e943007d06b2b900, type: 2}
   energyPerKill: 15
   energyPerTimeEater: 30

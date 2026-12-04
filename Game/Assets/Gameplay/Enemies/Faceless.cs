@@ -16,18 +16,29 @@ public class Faceless : Enemy
         color = Fx.Hex("8C9199");
     }
 
-    Transform shards;
-    Animation rags;
-    float swayed;
+    Transform model, shards;
+    Quaternion shardsRest;
+    float spin;
 
     protected override void Build()
     {
-        var model = Model(GameplayConfig.Current.facelessModel);
+        model = Model(GameplayConfig.Current.facelessModel);
         shards = Fx.Find(model, "Shards");
-        // Клип лохмотьев ведём сами: сам по себе он не замер бы вместе с врагом.
-        rags = model.GetComponent<Animation>();
-        rags.playAutomatically = false;
-        rags.enabled = false;
+        shardsRest = shards.localRotation;
+        // Клипы ведём сами: сами по себе они не замерли бы вместе с врагом.
+        var own = model.GetComponent<Animation>();
+        if (own)
+        {
+            own.playAutomatically = false;
+            own.enabled = false;
+        }
+        var socket = Fx.Find(model, "Light_Ember");
+        if (!socket) return;
+        var ember = new GameObject("Ember light").AddComponent<Light>();
+        ember.transform.SetParent(socket, false);
+        ember.color = Fx.Hex("FF8A3C");
+        ember.range = 1.6f;
+        ember.intensity = 1.4f;
     }
 
     public bool Watched(PlayerController player)
@@ -46,10 +57,14 @@ public class Faceless : Enemy
         return true;
     }
 
-    // Осколки времени кружат у головы, лохмотья колышутся; всё замирает вместе с ним.
-    protected override void Advance(float own)
+    // Покой, кукольная ходьба и удар наотмашь из клипов художника; листы кружат поверх них.
+    // Всё идёт по его времени: остановка и взгляд держат позу.
+    protected override void Pose(float own, float moved)
     {
-        shards.Rotate(0, own * 40f, 0, Space.Self);
-        rags.clip.SampleAnimation(rags.gameObject, (swayed += own) % rags.clip.length);
+        var c = GameplayConfig.Current;
+        Act(model, c.facelessIdle, c.facelessWalk, c.facelessAttack, Windup, 3.5f * c.facelessWalk.length, own, moved);
+        shards.localRotation = shardsRest * Quaternion.Euler(0, spin += own * 40f, 0);
     }
+
+    protected override void Show() { } // наклон в замахе уже есть в клипе
 }

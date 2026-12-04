@@ -226,6 +226,9 @@ public static partial class SceneBuilder
         Link(ref balance.caneModel, "Characters/Reginald/Reginald_Cane.fbx");
         balance.clockworkWalk = Clip("Characters/Enemies/Clockwork@Walk.fbx");
         balance.clockworkAttack = Clip("Characters/Enemies/Clockwork@Attack.fbx");
+        balance.facelessIdle = Clip("Characters/Enemies/Faceless.fbx", "Sway");
+        balance.facelessWalk = Clip("Characters/Enemies/Faceless.fbx", "Walk");
+        balance.facelessAttack = Clip("Characters/Enemies/Faceless.fbx", "Attack");
         balance.eaterIdle = Clip("Characters/Enemies/Animations/TimeEater_Idle.anim");
         balance.eaterWalk = Clip("Characters/Enemies/Animations/TimeEater_Walk.anim");
         balance.eaterAttack = Clip("Characters/Enemies/Animations/TimeEater_Attack.anim");
@@ -239,18 +242,19 @@ public static partial class SceneBuilder
         }
     }
 
-    static AnimationClip Clip(string path)
+    // take — имя клипа, когда в одном FBX их несколько.
+    static AnimationClip Clip(string path, string take = "")
     {
-        var source = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/" + path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+        var source = AssetDatabase.LoadAllAssetsAtPath("Assets/Art/" + path).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__") && (take == "" || c.name == take));
         if (!source)
         {
-            Debug.LogError("Нет анимации Assets/Art/" + path);
+            Debug.LogError("Нет анимации Assets/Art/" + path + " " + take);
             return null;
         }
         // Враги сами выбирают кадр (SampleAnimation), а в сборке это работает только с legacy-клипом:
         // делаем копию, файл художника не трогаем.
         Directory.CreateDirectory("Assets/Gameplay/Animations");
-        var name = Path.GetFileNameWithoutExtension(path);
+        var name = Path.GetFileNameWithoutExtension(path) + (take == "" ? "" : "_" + take);
         var to = $"Assets/Gameplay/Animations/{name}.anim";
         var copy = AssetDatabase.LoadAssetAtPath<AnimationClip>(to);
         if (!copy)
