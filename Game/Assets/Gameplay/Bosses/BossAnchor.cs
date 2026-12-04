@@ -42,11 +42,22 @@ public class BossAnchor : MonoBehaviour, IDamageable
         anchor.crystal = Fx.Find(model, "TimeAnchor_Crystal");
         anchor.crystalSize = anchor.crystal.localScale;
         for (var i = 0; i < 3; i++) anchor.rings[i] = Fx.Find(model, "TimeAnchor_Ring_" + (i + 1));
-        // Защита: латунная клетка, которая разъезжается, когда якорь уязвим.
+        // Защита: латунная клетка из прутьев, половины разъезжаются, когда якорь уязвим.
         anchor.shield = new GameObject("Shield").transform;
         anchor.shield.SetParent(go.transform, false);
+        var brass = Fx.Look("Brass", Fx.Hex("C9A35A"));
         foreach (var side in new[] { -1, 1 })
-            Fx.Part(anchor.shield, PrimitiveType.Cube, new Vector3(side * 0.42f, 1.4f, 0), new Vector3(0.12f, 1.2f, 1f), Fx.Mat(Fx.Present, true));
+        {
+            var half = Fx.Pivot(anchor.shield, "Half", new Vector3(side * 0.42f, 1.4f, 0));
+            void Bar(Vector3 at, Vector3 size) => Fx.Part(half, PrimitiveType.Cube, at, size, brass);
+            for (var k = -1; k <= 1; k++) Bar(new Vector3(0, 0, k * 0.24f), new Vector3(0.055f, 1.2f, 0.055f));
+            foreach (var d in new[] { -1, 1 })
+            {
+                foreach (var x in new[] { 0f, 0.18f, 0.34f }) Bar(new Vector3(-side * x, 0, d * 0.48f), new Vector3(0.055f, 1.2f, 0.055f));
+                Bar(new Vector3(0, d * 0.62f, 0), new Vector3(0.1f, 0.08f, 1.04f));
+                foreach (var y in new[] { -0.62f, 0.62f }) Bar(new Vector3(-side * 0.19f, y, d * 0.48f), new Vector3(0.44f, 0.08f, 0.08f));
+            }
+        }
         var light = anchor.light = go.AddComponent<Light>();
         light.color = Fx.Rift;
         light.range = 7;
@@ -67,8 +78,8 @@ public class BossAnchor : MonoBehaviour, IDamageable
         rings[2].Rotate(new Vector3(20, 0, -70) * own);
         // Клетка раздвигается плавно и по времени игрока: у якоря II её открывает как раз остановка.
         var open = ShieldOpen && Active;
-        wide = Mathf.MoveTowards(wide, open ? 2.2f : 1f, dt * 7f);
-        shield.localScale = new Vector3(wide, 1, 1);
+        wide = open ? Mathf.MoveTowards(Mathf.Max(wide, 1.5f), 2.2f, dt * 7f) : 1f; // щель с первого кадра окна и не дольше него
+        for (var i = 0; i < shield.childCount; i++) shield.GetChild(i).localPosition = new Vector3((i == 0 ? -0.42f : 0.42f) * wide, 1.4f, 0);
         pulse += own;
         jolt = Mathf.MoveTowards(jolt, 0, own * 4f);
         var beat = open ? 0.5f + 0.5f * Mathf.Sin(pulse * 11f) : 0f;

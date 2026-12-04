@@ -172,6 +172,9 @@ public static class CombatTests
         boss.Tick(TestWorld.Dt, null);
         Check(boss.Anchors.Count == 3 && boss.Phase == 1 && boss.Shielded && boss.Anchors[0].Active && !boss.Anchors[1].Active, "три якоря, работает первый");
         var health = boss.Health;
+        var warned = 0;
+        for (; warned < 400 && boss.Ready < 0.5f; warned++) boss.Tick(TestWorld.Dt, p);
+        Check(warned * TestWorld.Dt > 1f && warned < 400, "перед выстрелом ствол заранее разгорается: " + (warned * TestWorld.Dt).ToString("0.00") + " с");
         Check(!boss.Hit(500f, boss.Centre, false, BulletKind.Normal) && boss.Health == health, "Первого Артура не ранить пулей");
         var a1 = boss.Anchors[0];
         var a2 = boss.Anchors[1];

@@ -15,6 +15,9 @@ public class Doppelganger : Enemy
     public int Phase => Mathf.Min(3, Destroyed + 1);
     public bool Shielded => Destroyed < 3;
     public float EleanorWait { get; private set; } = 3f;
+    public float Ready => Mathf.Clamp01(1f - shot / 0.45f); // последние 0,45 с перед выстрелом: ствол разгорается
+    Light muzzle;
+    Transform ember;
 
     const float TurnSpeed = 420f, SlideTime = 0.25f;
 
@@ -52,6 +55,13 @@ public class Doppelganger : Enemy
         gun.localPosition = new Vector3(0, -0.6f, 0.02f);
         gun.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
         gun.localScale *= 1.4f;
+        muzzle = new GameObject("Muzzle warning").AddComponent<Light>();
+        muzzle.transform.SetParent(gunArm, false);
+        muzzle.transform.localPosition = new Vector3(0, -0.95f, 0.02f);
+        muzzle.color = Fx.Hex("FF7A45");
+        muzzle.range = 2.6f;
+        muzzle.intensity = 0;
+        ember = Fx.Part(muzzle.transform, PrimitiveType.Sphere, Vector3.zero, Vector3.zero, Fx.Mat(Fx.Hex("FF8A4A"), true), "Ember").transform;
         // Шестерни, вросшие в тело.
         Fx.Find(model, "Gear_1").gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, 40);
         Fx.Find(model, "Gear_2").gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, -70);
@@ -204,6 +214,8 @@ public class Doppelganger : Enemy
     protected override void Show()
     {
         // Дышит, кренится в уклонении, пошатывается, когда разбит якорь.
+        muzzle.intensity = 5f * Ready * Ready;
+        ember.localScale = Vector3.one * (0.17f * Ready);
         var side = slide > 0 ? -Mathf.Sign(transform.InverseTransformDirection(slideStep).x) : 0f;
         roll = Mathf.MoveTowards(roll, side * 16f, Time.deltaTime * Clock.Scale * 110f);
         var reel = Mathf.Sin(Mathf.PI * Mathf.Min(1f, (1f - stagger) * 2.5f)) * (stagger > 0 ? 1f : 0f);
@@ -226,6 +238,7 @@ public class Doppelganger : Enemy
     {
         var body = remains.Body;
         Transform right = legRight, arm = gunArm;
+        if (muzzle) { muzzle.intensity = 0; ember.localScale = Vector3.zero; }
         var from = arm.localRotation;
         Scatter(remains, 3.2f, "Gear_");
         remains.Life = 6f;
