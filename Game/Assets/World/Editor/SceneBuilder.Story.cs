@@ -241,11 +241,11 @@ public static partial class SceneBuilder
             B(carriage, shoe, new Vector3(0.42f, 0.7f, 0.16f), brass, null, 0.04f);
             foreach (var y in new[] { -0.24f, 0.24f }) Bolt(carriage, shoe + new Vector3(0, y, -0.1f), 0.065f);
             var rail = Group("Направляющая колеса", new Vector3(s * side, 0, wall - 0.07f)).transform;
-            B(rail, new Vector3(s * side, ceiling / 2, wall - 0.05f), new Vector3(0.22f, ceiling, 0.1f), mat, null, 0.02f);
+            B(rail, new Vector3(0, ceiling / 2, 0.02f), new Vector3(0.22f, ceiling, 0.1f), mat, null, 0.02f);
             foreach (var y in new[] { 0.14f, 1.5f, 2.15f, ceiling - 0.14f })
             {
-                B(rail, new Vector3(s * side, y, wall - 0.08f), new Vector3(0.38f, 0.16f, 0.12f), brass, null, 0.025f);
-                Bolt(rail, new Vector3(s * (side + 0.13f), y, wall - 0.15f), 0.035f);
+                B(rail, new Vector3(0, y, -0.01f), new Vector3(0.38f, 0.16f, 0.12f), brass, null, 0.025f);
+                Bolt(rail, new Vector3(s * 0.13f, y, -0.08f), 0.035f);
             }
         }
         // Щели в полу и потолке: спицы уходят в приямок, а не сквозь доски.
@@ -306,8 +306,8 @@ public static partial class SceneBuilder
     {
         var root = Node("Sconce", wall);
         var face = Quaternion.LookRotation(outward);
-        B(root, wall, new Vector3(0.22f, 0.46f, 0.07f), brass, face);
-        Rod(root, wall + outward * 0.2f + Vector3.up * 0.14f, 0.022f, 0.4f, brass, face * Rot(90, 0, 0));
+        B(root, Vector3.zero, new Vector3(0.22f, 0.46f, 0.07f), brass, face);
+        Rod(root, outward * 0.2f + Vector3.up * 0.14f, 0.022f, 0.4f, brass, face * Rot(90, 0, 0));
         Lantern(root, outward * 0.4f + Vector3.down * 0.04f, "FFB45E", 1.15f);
         Point(root, outward * 0.55f, "FFB45E", range, intensity).gameObject.AddComponent<Flicker>().amount = 0.05f;
     }
