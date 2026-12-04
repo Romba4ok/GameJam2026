@@ -1190,6 +1190,30 @@
   },
   {
    "metal": 0.0,
+   "rough": 1.0,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.55,
+   "name": "LN_FogWall",
+   "color": "7C8CA2",
+   "source": "london_street.py",
+   "texture": "FogWall",
+   "tile": 14.0
+  },
+  {
+   "metal": 0.0,
+   "rough": 1.0,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.3,
+   "name": "LN_FogWallFar",
+   "color": "6E7E96",
+   "source": "london_street.py",
+   "texture": "FogWall",
+   "tile": 14.0
+  },
+  {
+   "metal": 0.0,
    "rough": 0.6,
    "glow": null,
    "strength": 0.0,
@@ -2117,16 +2141,16 @@
    "tile": 1.2
   },
   {
-   "metal": 0.3,
-   "rough": 0.08,
+   "metal": 0.0,
+   "rough": 0.04,
    "glow": null,
    "strength": 0.0,
    "alpha": 1.0,
    "name": "WS_Puddle",
-   "color": "1C222A",
+   "color": "05070A",
    "source": "location_kit.py",
-   "texture": null,
-   "tile": 0
+   "texture": "Water",
+   "tile": 1.5
   },
   {
    "metal": 0.0,
@@ -2136,6 +2160,18 @@
    "alpha": 0.35,
    "name": "WS_Rain",
    "color": "9FB8D0",
+   "source": "location_kit.py",
+   "texture": null,
+   "tile": 0
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.05,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.35,
+   "name": "WS_Ripple",
+   "color": "C4D6E8",
    "source": "location_kit.py",
    "texture": null,
    "tile": 0
@@ -2208,6 +2244,18 @@
    "alpha": 1.0,
    "name": "WS_Wax",
    "color": "E8DCC0",
+   "source": "location_kit.py",
+   "texture": null,
+   "tile": 0
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.15,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.5,
+   "name": "WS_WetEdge",
+   "color": "06080B",
    "source": "location_kit.py",
    "texture": null,
    "tile": 0

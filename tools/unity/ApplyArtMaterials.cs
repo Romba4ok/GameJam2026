@@ -13,6 +13,9 @@ public static class ApplyArtMaterials
     const string Folder = "Assets/Art/Materials";
     const string Textures = "Assets/Art/Textures"; // T_<вид>.png и T_<вид>_N.png из tools/blender/make_textures.py
     static readonly Dictionary<string, float> Soft = new Dictionary<string, float> { ["WS_WindowLit"] = 0.8f, ["WS_TowerFace"] = 0.9f };
+    // В сценах игры нет своих отражений, и гладкая вода под углом отражает серое небо по умолчанию. Лужам его
+    // отключаем: остаются только блики от фонарей и окон, вода чёрная, как ночью.
+    static readonly HashSet<string> NoSkyReflection = new HashSet<string> { "WS_Puddle", "WS_WetEdge", "WS_Ripple" };
     static readonly string[] ModelFolders = { "Assets/Art/Locations", "Assets/Art/Characters", "Assets/Art/Props" };
 
     public static void Run()
@@ -112,6 +115,9 @@ public static class ApplyArtMaterials
         m.SetTextureScale("_BaseMap", scale);
         m.SetFloat("_BumpScale", 1f);
         if (nrm) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
+        var noSky = NoSkyReflection.Contains(e.name);
+        m.SetFloat("_EnvironmentReflections", noSky ? 0 : 1);
+        if (noSky) m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); else m.DisableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
         var transparent = e.alpha < 0.999f;
         m.SetFloat("_Surface", transparent ? 1 : 0);
         m.SetFloat("_Blend", 0);

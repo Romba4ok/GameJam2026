@@ -31,6 +31,8 @@ def extra_materials(K):
     K.paint = material("LN_BlackPaint", "141518", metal=0.2, rough=0.3)
     K.moon = material("LN_Moon", "E8EEF5", glow="E8EEF5", strength=10.0)
     K.window_dark = material("LN_WindowDark", "1A2230", metal=0.6, rough=0.02)
+    K.fog = material("LN_FogWall", "7C8CA2", rough=1.0, alpha=0.55)
+    K.fog_far = material("LN_FogWallFar", "6E7E96", rough=1.0, alpha=0.3)
 
 
 # ---------- предметы улицы ----------
@@ -178,7 +180,7 @@ def newspapers(K, name="Newspapers"):
 # ---------- улица ----------
 def ground(K, rt):
     G = Part("Road")
-    f, row = 0.0, 0
+    f, row = BACK_COBBLE, 0
     while f < 34:
         r = -ROAD + (0.17 if row % 2 else 0.0)
         while r < ROAD - 0.05:
@@ -190,15 +192,16 @@ def ground(K, rt):
         row += 1
     G.box((0, -0.05, (34 + LENGTH + 60) / 2), (2 * ROAD, 0.1, LENGTH + 26), K.cobble)
     G.box((0, -0.12, LENGTH / 2), (2 * ROAD + 0.2, 0.1, LENGTH + 120), K.stone_dark)
+    G.box((0, -0.05, (BACK + BACK_COBBLE) / 2), (2 * ROAD, 0.1, BACK_COBBLE - BACK), K.cobble)
     # Рельсы конки: изгибаются от правого края к середине.
-    pts = [(1.6 + 1.6 * math.sin(f / 16.0) - f * 0.02, 0.02, float(f)) for f in range(0, int(LENGTH) + 1, 1)]
+    pts = [(1.6 + 1.6 * math.sin(f / 16.0) - f * 0.02, 0.02, float(f)) for f in range(int(BACK), int(LENGTH) + 1, 1)]
     for off in (-0.72, 0.72):
         G.tube([(r + off, u, f) for r, u, f in pts], 0.012, K.brass, k=4, w=0.035)
     G.obj(parent=rt)
 
     W = Part("Sidewalks")
     for a, b in ((-WALK_L, -ROAD), (ROAD, WALK_R)):
-        f = 0.0
+        f = BACK
         while f < LENGTH + 50:
             r = a
             while r < b - 0.01:
@@ -208,13 +211,13 @@ def ground(K, rt):
                 r += w
             f += 0.9
         edge = -ROAD - 0.09 if a < 0 else ROAD + 0.09
-        W.box((edge, 0.08, (LENGTH + 50) / 2), (0.2, 0.18, LENGTH + 50), K.stone)
+        W.box((edge, 0.08, (LENGTH + 50 + BACK) / 2), (0.2, 0.18, LENGTH + 50 - BACK), K.stone)
     W.obj(parent=rt)
 
     Pd = Part("Puddles")
     for _ in range(30):
-        Pd.cyl((random.uniform(-3.6, 3.6), 0.024, random.uniform(1, 40)), random.uniform(0.3, 1.1), 0.002, K.puddle, n=14,
-               s=(1, 1, random.uniform(0.6, 2.5)), yaw=random.uniform(0, 180))
+        Pd.puddle((random.uniform(-3.6, 3.6), 0.036, random.uniform(BACK_COBBLE, 40)), random.uniform(0.3, 1.0), K,
+                  stretch=random.uniform(0.6, 2.2), yaw=random.uniform(0, 180), ripples=random.randint(1, 3))
     Pd.obj(parent=rt)
 
 
@@ -258,6 +261,9 @@ def building(P, K, side, f0, f1, h, mat, lit=0.4, arched=False, shop=False):
 
 def facades(K, rt):
     L = Part("FacadesLeft")
+    building(L, K, -1, BACK, -26, 16, K.facade2)
+    building(L, K, -1, -26, -13, 14, K.facade, arched=True)
+    building(L, K, -1, -13, 0, 17, K.facade2, lit=0.3)
     building(L, K, -1, 0, 12, 15, K.facade, shop=True)
     building(L, K, -1, 12, 26, 17, K.facade2)
     building(L, K, -1, 26, 40, 14, K.facade)
@@ -268,6 +274,9 @@ def facades(K, rt):
     cut.box((-WALK_L - 1.2, 2.0, 6.0), (2.6, 2.9, 7.4), K.stone)
     boolean_cut(left, [cut.obj()])
     R = Part("FacadesRight")
+    building(R, K, 1, BACK, -30, 17, K.facade)
+    building(R, K, 1, -30, -17, 15, K.facade2, lit=0.3, arched=True)
+    building(R, K, 1, -17, -4, 18, K.facade, lit=0.5)
     building(R, K, 1, -4, 9, 15, K.facade2, lit=0.6, arched=True)
     building(R, K, 1, 9, 24, 18, K.facade, lit=0.5, arched=True)
     building(R, K, 1, 24, 44, 16, K.facade2, lit=0.4)
@@ -420,6 +429,65 @@ def skyline(K, rt):
     Rn.obj(parent=rt)
 
 
+def barricade(K, rt, T):
+    """Улица перекрыта сразу за началом уровня: полицейские козлы через мостовую, фонарь, табличка,
+    ящики и бочки на тротуарах. Это видимая причина, почему туда нельзя пройти (стена игры на f=-0.2)."""
+    B = Part("Barricade")
+    f = -0.9
+    for r0, r1 in ((-ROAD + 0.2, -0.3), (0.3, ROAD - 0.2)):
+        w = r1 - r0
+        c = (r0 + r1) / 2
+        for y in (0.55, 0.95):
+            for k in range(6):  # полосы чёрно-белые, как у полицейских ограждений
+                seg = w / 6
+                B.box((r0 + seg * (k + 0.5), y, f), (seg, 0.14, 0.05), K.paint if k % 2 else K.wax, yaw=0)
+        for x in (r0 + 0.15, r1 - 0.15):
+            for t in (-1, 1):
+                B.box((x, 0.5, f + t * 0.22), (0.07, 1.1, 0.07), K.wood_dark, tilt=t * 22)
+    B.box((0, 1.05, f), (0.12, 2.1, 0.12), K.wood_dark)
+    B.box((0, 1.75, f + 0.08), (1.5, 0.42, 0.04), K.wood)
+    B.box((0, 2.12, f), (0.16, 0.04, 0.16), K.paint)
+    B.cyl((0, 2.26, f), 0.07, 0.22, K.lamp_glass, n=10)
+    B.cyl((0, 2.4, f), 0.09, 0.06, K.paint, r2=0.02, n=10)
+    B.obj(parent=rt)
+    # Надпись смотрит к игроку (+f): text() ставит её лицом в -f, поэтому разворачиваем объект.
+    Tx = Part("Barricade_Sign")
+    Tx.text("ROAD  CLOSED", (0, 1.73, f + 0.105), 0.17, K.paint, depth=0.01, spin=0)
+    bpy.context.view_layer.update()
+    sign = Tx.obj(pivot=(0, 1.73, f + 0.105), parent=rt)
+    sign.rotation_euler.z += math.pi
+    light_mark(rt, (0, 2.26, f + 0.2))
+    I = lambda key, p, yaw=0.0: instance(T[key], rt, p, yaw)
+    I("Crate", (-WALK_L + 0.8, 0.16, -1.1), 12)
+    I("Crate", (-WALK_L + 1.9, 0.16, -1.0), -7)
+    I("CrateSmall", (-WALK_L + 1.2, 1.16, -1.1), 30)
+    I("Barrel", (-ROAD - 0.6, 0.16, -1.0))
+    I("Barrel", (ROAD + 0.7, 0.16, -1.0))
+    I("Crate", (WALK_R - 1.0, 0.16, -1.1), 4)
+    I("CrateSmall", (WALK_R - 2.0, 0.16, -0.9), -20)
+    for f in (-8.0, -22.0, -36.0):
+        I("StreetLamp", (-ROAD - 0.5, 0.16, f))
+    for f in (-15.0, -29.0):
+        I("StreetLamp", (ROAD + 0.5, 0.16, f))
+
+
+def fog(K, rt):
+    """Стены тумана за концами улицы, где модель обрывается. Несколько слоёв подряд: чем дальше, тем гуще.
+    Карточки высотой FOG_H, текстура T_FogWall: густо внизу, к верху тает, по ширине клочьями.
+    Всё стоит за невидимыми стенами игры (начало улицы f=-0.2, конец f=45.4), игроку не мешает.
+    За началом улица продолжается (BACK), туман прячет её конец вдали."""
+    F = Part("FogWall")
+    for i, f in enumerate((-16.0, -20.0, -24.0, -29.0, -34.0, -40.0, -46.0)):
+        w = 30 + i * 4
+        F.box((random.uniform(-1.5, 1.5), FOG_H / 2, f), (w, FOG_H, 0.01), K.fog)
+    for f in (47.0, 51.0, 56.0):
+        F.box((random.uniform(-1.5, 1.5), FOG_H / 2, f), (34, FOG_H, 0.01), K.fog_far)
+    F.obj(parent=rt)
+
+
+FOG_H = 14.0
+BACK = -50.0          # докуда улица продолжается за началом уровня (туда не пройти)
+BACK_COBBLE = -14.0   # до сюда мостовая из отдельных камней, дальше гладкой плитой под туманом
 TEMPLATES = {}
 
 
@@ -466,6 +534,8 @@ def build(K):
     shop(K, rt, T)
     bridge(K, rt)
     skyline(K, rt)
+    fog(K, rt)
+    barricade(K, rt, T)
     furnish(K, rt, T)
     cfg = {
         "world": (0.01, 0.015, 0.028),

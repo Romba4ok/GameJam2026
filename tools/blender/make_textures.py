@@ -85,7 +85,34 @@ def leather():
     return shade, noise(0.015) + cracks * 2, 0.3
 
 
-KINDS = {"Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather}
+def water():
+    # Круги от капель дождя: затухающие волны вокруг случайных точек (расстояние с переносом через край, чтобы без швов).
+    y, x = np.mgrid[0:N, 0:N] / N
+    h = 0.15 * noise(0.05)
+    for _ in range(26):
+        cx, cy, R = rng.random(), rng.random(), rng.uniform(0.04, 0.16)
+        dx = np.abs(x - cx); dx = np.minimum(dx, 1 - dx)
+        dy = np.abs(y - cy); dy = np.minimum(dy, 1 - dy)
+        d = np.sqrt(dx * dx + dy * dy)
+        h += np.cos((d - R) * 2 * np.pi / 0.018) * np.exp(-((d - R) / 0.025) ** 2) * rng.uniform(0.4, 1.0)
+    return np.ones((N, N)), h, 0.6
+
+
+KINDS = {"Water": water, "Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather}
+
+
+def fog_wall(out):
+    """Туман для карточек: белый, прозрачность густая внизу и тает к верху, по ширине клочьями."""
+    y = np.linspace(0, 1, N)[:, None]                # строки PIL идут сверху вниз: 0 вверху, 1 внизу
+    fade = y ** 2.2                                  # густо внизу, тает к верху
+    wisps = np.clip(0.75 + 0.35 * noise(0.08, aniso=(1.0, 0.25)) + 0.2 * noise(0.03, aniso=(1.0, 0.5)), 0, 1)
+    top = np.clip(y / 0.05, 0, 1)                    # ровно ноль у верхнего края, чтобы при повторе не было шва
+    a = fade * wisps * top
+    rgba = np.dstack([np.ones((N, N, 3)) * 255, np.clip(a, 0, 1) * 255]).astype(np.uint8)
+    Image.fromarray(rgba, "RGBA").save(os.path.join(out, "T_FogWall.png"))
+    flat = np.zeros((N, N, 3), np.uint8); flat[..., 0] = 128; flat[..., 1] = 128; flat[..., 2] = 255
+    Image.fromarray(flat, "RGB").save(os.path.join(out, "T_FogWall_N.png"))
+    print("TEXTURE FogWall")
 
 
 def main():
@@ -95,6 +122,7 @@ def main():
         shade, height, bump = fn()
         save(out, name, shade, height, bump)
         print("TEXTURE", name)
+    fog_wall(out)
 
 
 main()

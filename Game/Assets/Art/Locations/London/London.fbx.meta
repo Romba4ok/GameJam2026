@@ -52,6 +52,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: LN_FogWall
+    second: {fileID: 2100000, guid: d0cc5b8440d16ae45bce5297d9c504ce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LN_FogWallFar
+    second: {fileID: 2100000, guid: 7faef9d546817d34abd457d53aed72b6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: LN_Ivy
     second: {fileID: 2100000, guid: b27ddaa6d7eb6774bb94cdfaf301292c, type: 2}
   - first:
@@ -157,6 +167,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: WS_Ripple
+    second: {fileID: 2100000, guid: d32867d7f749904499107ed4b2189c2b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: WS_Stone
     second: {fileID: 2100000, guid: c4a906e42dff44d41ba43d3279d719c6, type: 2}
   - first:
@@ -169,6 +184,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: WS_TowerFace
     second: {fileID: 2100000, guid: 146ad5131af45a44b909c4555d416e3a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Wax
+    second: {fileID: 2100000, guid: 69d2b7bc313824740bc4d17e4517f633, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_WetEdge
+    second: {fileID: 2100000, guid: bd4bc55ca9bea65478d4a5cb4064696a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

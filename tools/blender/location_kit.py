@@ -88,7 +88,9 @@ def make_materials():
     k.cloth = material("WS_Cloth", "7E786C", rough=0.95)
     k.cloth_dark = material("WS_ClothDark", "4A4640", rough=0.95)
     k.velvet = material("WS_Velvet", "752E35", rough=0.9)
-    k.puddle = material("WS_Puddle", "1C222A", metal=0.3, rough=0.08)
+    k.puddle = material("WS_Puddle", "05070A", rough=0.04)
+    k.wet = material("WS_WetEdge", "06080B", rough=0.15, alpha=0.5)
+    k.ripple = material("WS_Ripple", "C4D6E8", rough=0.05, alpha=0.35)
     k.building = material("WS_Building", "121A24", rough=0.9)
     k.window_lit = material("WS_WindowLit", "FFB066", metal=0.2, rough=0.03, glow="FFB066", strength=6.0)
     k.tower_face = material("WS_TowerFace", "F2E6C0", glow="F2E6C0", strength=4.0)
@@ -132,6 +134,31 @@ class Part:
         bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=n, radius1=r,
                               radius2=r if r2 is None else r2, depth=h)
         self.add(bm, m, M(p, **k) @ AXIS[axis])
+
+    def puddle(self, p, r, K, stretch=1.0, yaw=0.0, ripples=0):
+        """Лужа: неровный контур, вода-зеркало, вокруг тёмная мокрая кромка, на воде круги ряби от капель.
+        p — точка на высоте поверхности воды (она должна быть выше камней под ней)."""
+        ph = [random.uniform(0, 2 * math.pi) for _ in range(3)]
+
+        def blob(scale):
+            bm = bmesh.new()
+            vs = []
+            for i in range(32):
+                a = 2 * math.pi * i / 32
+                k = 1 + 0.16 * math.sin(2 * a + ph[0]) + 0.1 * math.sin(3 * a + ph[1]) + 0.05 * math.sin(5 * a + ph[2])
+                vs.append(bm.verts.new((math.cos(a) * r * k * scale, math.sin(a) * r * k * scale * stretch, 0)))
+            bm.faces.new(vs)
+            return bm
+
+        x, u, f = p
+        self.add(blob(1.18), K.wet, M((x, u - 0.0015, f), yaw=yaw))
+        self.add(blob(1.0), K.puddle, M(p, yaw=yaw))
+        for _ in range(ripples):
+            a = random.uniform(0, 2 * math.pi)
+            d = random.uniform(0, 0.5) * r
+            c = (x + math.cos(a) * d, u + 0.002, f + math.sin(a) * d * stretch)
+            for R in (random.uniform(0.05, 0.1), random.uniform(0.14, 0.22)):
+                self.torus(c, R, 0.003, K.ripple, axis="u", n=24, k=3)
 
     def sphere(self, p, r, m, n=12, s=(1, 1, 1)):
         bm = bmesh.new()
