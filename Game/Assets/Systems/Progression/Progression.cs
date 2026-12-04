@@ -31,6 +31,17 @@ public class Progression
     static Upgrade U(string id, string name, string branch, int cost, string requires = null) =>
         new Upgrade { id = id, name = name, branch = branch, cost = cost, requires = requires };
 
+    // Обязательные способности по уже пройденному сюжету (отладочные переходы и проверки).
+    public static List<string> Required(ICollection<string> flags)
+    {
+        var result = new List<string> { "unlock_echo" };
+        if (flags.Contains("watch_taken")) result.Add("unlock_stop");
+        if (flags.Contains("workshop_entered")) result.Add("unlock_slow");
+        if (flags.Contains("faceless_defeated")) result.Add("unlock_rewind");
+        if (flags.Contains("drive_manual_read")) result.Add("unlock_restore");
+        return result;
+    }
+
     public static Upgrade Find(string id) => System.Array.Find(All, u => u.id == id);
 
     public void Grant(string abilityId, IPlayer player)

@@ -4,7 +4,7 @@ using UnityEngine;
 // Аналог группы interactable: все активные объекты лежат в All.
 public class Interactable : MonoBehaviour
 {
-    public enum Kind { Inspect, Door, Echo, Anchor, Restore, Board, Upgrades, ClockLock, Memory, Witness, Final }
+    public enum Kind { Inspect, Door, Echo, Anchor, Restore, Board, Upgrades, ClockLock, Memory, Witness, Final, Talk, Puzzle, Mechanism }
 
     public static readonly List<Interactable> All = new List<Interactable>();
 

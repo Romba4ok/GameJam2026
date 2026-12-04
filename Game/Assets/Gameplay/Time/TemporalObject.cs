@@ -6,6 +6,7 @@ public class TemporalObject : MonoBehaviour, ITemporalObject
 {
     public string objectId = "asylum_bridge";
     public GameObject restored, broken;
+    public bool startRestored; // цел, пока сюжет его не разрушит (площадка в соборе)
     bool done;
 
     public string ObjectId => objectId;

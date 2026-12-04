@@ -436,11 +436,11 @@ public partial class GameUI
         Typeset(new Rect(0, 0, view.width - 24, height), body, 33, Print, alpha, false, TextAnchor.UpperCenter, true);
         GUI.EndScrollView();
         if (!memory) return;
-        var choices = new[] { ("Поглотить", "absorb"), ("Восстановить", "restore"), ("Сохранить", "keep") };
+        var choices = new[] { ("Поглотить", "absorb"), ("Сохранить", "keep") };
         for (var i = 0; i < choices.Length; i++)
         {
             var (label, action) = choices[i];
-            BookButton(new Rect(sheet.x + 56 + i * 200, sheet.y + 652, 188, 54), label, 31, alpha, live, () => InventoryDecide(action));
+            BookButton(new Rect(sheet.x + 156 + i * 200, sheet.y + 652, 188, 54), label, 31, alpha, live, () => InventoryDecide(action));
         }
     }
 }

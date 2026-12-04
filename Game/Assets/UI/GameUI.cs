@@ -76,8 +76,12 @@ public partial class GameUI : MonoBehaviour
     public void Prologue()
     {
         StartCoroutine(M.Sounds.ThirteenBells());
-        Show("Пролог. Письмо самому себе",
-            "Дождь. Тиканье часов. Тринадцать ударов колокола.\n\nВы просыпаетесь за рабочим столом в собственном кабинете. Вы не помните, как здесь уснули. И почти ничего до этого.\n\nWASD — идти, мышь — смотреть, E — взаимодействовать, T — эхо прошлого.\nПолный список клавиш: Esc, «Управление».");
+        var looped = S.Cycles > 0;
+        Show(looped ? $"Снова полночь. Ночь {S.Cycles + 1}" : "Пролог. Второй стук",
+            (looped
+                ? "Дождь. Тринадцать ударов. Вы снова просыпаетесь за столом. Часы идут назад, на столе письмо вашей рукой" + (S.Inherited != "" ? " — и ещё одна записка, которую вы оставили себе." : ".")
+                : "Дождь. Тиканье часов. Вы просыпаетесь за рабочим столом. Последнее, что вы помните, — как закрыли дело о пропавшем ребёнке.\n\nКарманные часы на столе идут назад. Рядом письмо, написанное вашей рукой.")
+            + "\n\nWASD — идти, мышь — смотреть, E — взаимодействовать, T — эхо прошлого.\nПолный список клавиш: Esc, «Управление».");
     }
 
     public void Death(int lost)
@@ -90,15 +94,34 @@ public partial class GameUI : MonoBehaviour
     {
         var lines = new[]
         {
-            ("Первый Артур", "«Сколько раз ты уже приходил сюда? Десять? Сто? Каждый раз ты думаешь, что отличаешься от меня»."),
-            ("Артур", "«Я видел, что ты сделал с этими людьми»."),
-            ("Первый Артур", "«Не я. Мы»."),
-            ("Артур", "«Это должно закончиться»."),
-            ("Первый Артур", "«Ты говоришь это каждый раз. А потом вспоминаешь её лицо»."),
+            ("Первый Артур", "У машины стоит человек в вашем пальто. Его часы идут вперёд.\n«Сколько раз ты уже приходил сюда? Десять? Сто? Каждый раз ты думаешь, что отличаешься от меня»."),
+            ("Артур", "«Ты забираешь у людей память. Из неё растут твои чудовища»."),
+            ("Первый Артур", "«Не я. Мы. Мне нужен один голос. Её последние слова. Ещё одна ночь — и она договорит»."),
+            ("Первый Артур", "Он поднимает руку. Три временных якоря вспыхивают вокруг тормоза.\n«Первый откроется на миг. Второй стоит там, где ничего не останется. Третий не откроет никто… кроме неё»."),
         };
         void Say(int i) => Show(lines[i].Item1, lines[i].Item2,
             (i + 1 < lines.Length ? "Дальше" : "К бою", i + 1 < lines.Length ? () => Say(i + 1) : (Action)null));
         Say(0);
+    }
+
+    // Разговор: узел данных из Dialogs, варианты фильтруются по флагам.
+    public void Dialog(string id)
+    {
+        var resolved = S.EnterDialog(id);
+        if (resolved == null) return;
+        var node = Dialogs.Nodes[resolved];
+        var options = Dialogs.Options(node, S);
+        if (options.Count == 0)
+        {
+            Show(node.speaker, node.text);
+            return;
+        }
+        Show(node.speaker, node.text, options.Select(o => (o.label, (Action)(() =>
+        {
+            S.ChooseOption(o);
+            if (o.next != "") Dialog(o.next);
+            else if (o.action == "rescue_sacrifice" && S.Has("apprentice_saved")) Dialog("apprentice_free");
+        }))).ToArray());
     }
 
     public void MemoryChoice(string id)
@@ -106,47 +129,52 @@ public partial class GameUI : MonoBehaviour
         var item = ItemDb.Items[id];
         if (S.Inventory.ActionsFor(id).Count == 0) return;
         void Use(string action) => S.UseMemory(id, action);
-        Show(item.name, MemoryText(item),
-            ("Поглотить", () => Use("absorb")), ("Восстановить", () => Use("restore")), ("Сохранить", () => Use("keep")));
+        Show(item.name, MemoryText(item), ("Поглотить: усилить часы", () => Use("absorb")), ("Сохранить и взять с собой", () => Use("keep")));
     }
 
-    static string MemoryText(Item item) =>
-        item.description + $"\n\nПоглотить: +{item.value} фрагментов для улучшений, воспоминание исчезнет.\nВосстановить: новая улика, воспоминание исчезнет.\nСохранить: решить позже в инвентаре (Tab).\n\nЭто влияет на доступные концовки.";
-
-    public void WitnessChoice(Interactable witness)
+    static string MemoryText(Item item)
     {
-        var value = ItemDb.Items["memory_lullaby"].value;
-        Show(witness.title,
-            witness.text + $"\n\nЧтобы вытащить его из петли, нужна «Колыбельная».\n• Пожертвовать: свидетель спасён и даст показания. Фрагментов вы не получите.\n• Поглотить: +{value} фрагментов, но спасти его будет уже нельзя, и один из путей к хорошему финалу закроется.\n• Сохранить: пройти дальше и вернуться позже.",
-            ("Пожертвовать воспоминанием", () =>
-            {
-                if (S.ResolveWitness("sacrifice"))
-                    Show("Свидетель", ItemDb.Items["testimony_witness"].description);
-            }),
-            ("Поглотить ради силы", () =>
-            {
-                if (S.ResolveWitness("absorb")) S.SetFlag("witness_lost");
-            }),
-            ("Сохранить и вернуться позже", () => S.ResolveWitness("keep")));
+        var upgrade = item.upgrade != null ? Progression.Find(item.upgrade)?.name : null;
+        return item.description + $"\n\nПоглотить: {(upgrade != null ? "улучшение «" + upgrade + "»" : $"+{item.value} фрагментов")} (если оно уже есть — +{item.value} фрагментов). Воспоминание исчезнет."
+            + "\nСохранить: воспоминание останется с вами. " + (item.sacrificable ? "Им можно вытащить человека из петли." : "Его не обменять на силу позже, но оно может кое-что изменить в финале.");
     }
 
+    // Финал: голос из машины, записка следующему себе, решение.
     public void EndingChoice()
     {
         var available = S.AvailableEndings();
         if (available.Count == 0)
         {
-            Show("Механизм", "Пока Первый Артур стоит между вами и механизмом, выбора нет.");
+            Show("Настоящий тормоз", "Пока якоря держат машину, тормоз не сдвинуть.");
             return;
         }
-        var body = "Стрелки замерли. Механизм ждёт.";
-        if (!available.Contains("redemption")) body += "\n\n«Искупление» недоступно: нужны раскрытое алиби, спасённый свидетель и доказательства вашей вины.";
-        if (!available.Contains("last_sacrifice")) body += "\n«Последняя жертва» недоступна: нужны спасённый свидетель и восстановленные воспоминания часовщика и Эмили.";
+        if (S.Has("ending_chosen")) return;
+        var drawing = S.Inventory.Count("emily_drawing") > 0 || S.Inventory.Fate("memory_emily") == "keep";
+        Show("Тринадцатый удар", "Машина затихает. Из неё звучит детский голос:\n«Папа, я оставила тебе кое-что на столе. Ты обещал посмотреть, когда вернёшься…»\n\nПервый Артур: «Дай ей договорить».\n\nНастоящий тормоз рядом с вами. С другой стороны Элеонора зовёт вас: она больше не может удерживать заслонку."
+            + (drawing ? "\n\nВы знаете, что она оставила. Рисунок. Он у вас." : ""),
+            ("Оставить записку следующему себе", MessageChoice), ("Решать без записки", FinalDecision));
+    }
+
+    void MessageChoice()
+    {
+        var options = Inheritance.Messages.Select(m => ($"{m.text}", (Action)(() => { S.LeaveMessage(m.id); FinalDecision(); }))).ToList();
+        options.Add(("Не оставлять записки", FinalDecision));
+        Show("Записка следующему Артуру", "Перед тринадцатым ударом можно оставить на столе одну записку. Если ночь повторится, следующий Артур найдёт её рядом с первым письмом.\n\n"
+            + string.Join("\n", Inheritance.Messages.Select(m => "• " + m.text + " — " + m.effect)), options.ToArray());
+    }
+
+    void FinalDecision()
+    {
+        var available = S.AvailableEndings();
+        var body = "Тормоз, протокол или голос дочери.";
+        if (!available.Contains("last_sacrifice"))
+            body += "\n\nАварийный протокол вы не поняли до конца: в архиве три газеты с одной датой расскажут, чем остановка машины отличается от возвращения воспоминаний.";
         var verbs = new Dictionary<string, string>
         {
-            ["redemption"] = "Уничтожить механизм", ["last_sacrifice"] = "Пожертвовать собой",
-            ["time_lord"] = "Поглотить силу Первого Артура", ["midnight"] = "Вернуть дочь ещё раз",
+            ["dawn"] = "Потянуть настоящий тормоз и вытащить Элеонору", ["last_sacrifice"] = "Открыть аварийный протокол: вернуть память городу ценой себя",
+            ["midnight"] = "Дать Эмили договорить",
         };
-        Show("Тринадцатый час", body, available.Select(id => (verbs[id], (Action)(() =>
+        Show("Последний выбор", body, available.Select(id => (verbs[id], (Action)(() =>
         {
             if (!S.ChooseEnding(id)) return;
             if (id == "midnight") StartCoroutine(M.Sounds.ThirteenBells());
@@ -239,6 +267,9 @@ public partial class GameUI : MonoBehaviour
             case "death": DeathScreen(); break;
             case "ending": EndingScreen(); break;
             case "debug": DebugPanel(); break;
+            case "sync": SyncPanel(); break;
+            case "question": QuestionPanel(); break;
+            case "cipher": CipherPanel(); break;
         }
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
         if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && !InMainMenu) DrawNotices();
@@ -277,13 +308,13 @@ public partial class GameUI : MonoBehaviour
     {
         Window("Журнал расследования", Leather, 900, 600, () =>
         {
-            tab = GUILayout.Toolbar(tab, new[] { "Документы", "Улики", "Свидетели", "Хронология", "Воспоминания" }, button);
+            tab = GUILayout.Toolbar(tab, new[] { "Документы", "Улики", "Свидетели", "Хронология", "Воспоминания", "Достижения" }, button);
             scroll = GUILayout.BeginScrollView(scroll);
-            if (tab == 3)
+            if (tab == 3) Chronology();
+            else if (tab == 5)
             {
-                foreach (var q in Quests.All.Where(q => S.Quests.Completed.Contains(q.id))) GUILayout.Label("✔ " + q.name, label);
-                foreach (var c in Investigation.All.Where(c => S.Has(c.flag))) GUILayout.Label("Вывод: " + c.title, label);
-                GUILayout.Label("Пройдено временных циклов: " + S.Cycles, label);
+                foreach (var a in Achievements.All)
+                    GUILayout.Label((S.Unlocked.Contains(a.flag) ? "★ " : "☆ ") + $"<b>{a.title}</b> — {a.description}", label);
             }
             else if (tab == 4)
             {
@@ -300,6 +331,7 @@ public partial class GameUI : MonoBehaviour
                 }
             }
             GUILayout.EndScrollView();
+            if (tab == 3) ChronologyButtons();
             if (Button("Закрыть (J)")) Close();
         });
     }
@@ -307,33 +339,16 @@ public partial class GameUI : MonoBehaviour
     static string FateName(string fate) =>
         fate == "absorb" ? "поглощено" : fate == "restore" ? "восстановлено" : fate == "sacrifice" ? "пожертвовано" : "сохранено";
 
+    // Доска в кабинете показывает то же, что вкладка «Хронология» журнала.
     void Board()
     {
         Window("Доска расследования", Hex("4A3524"), 900, 620, () =>
         {
-            GUILayout.Label("Выберите улики, которые складываются в один вывод.", label);
             scroll = GUILayout.BeginScrollView(scroll);
-            foreach (var id in S.Inventory.Items.Keys.Where(k => ItemDb.Items[k].type == "evidence" || ItemDb.Items[k].type == "document"))
-            {
-                var on = selected.Contains(id);
-                if (Button((on ? "■ " : "□ ") + ItemDb.Items[id].name))
-                {
-                    if (on) selected.Remove(id);
-                    else selected.Add(id);
-                }
-            }
+            Chronology();
             GUILayout.EndScrollView();
-            foreach (var c in Investigation.All.Where(c => S.Has(c.flag))) GUILayout.Label("✔ " + c.title, small);
-            GUILayout.Label(boardMessage, label);
-            GUILayout.BeginHorizontal();
-            if (Button("Сделать вывод"))
-            {
-                var result = S.Conclude(selected.ToList());
-                boardMessage = (result.ok ? "Вывод: " : "") + result.message;
-                if (result.ok) selected.Clear();
-            }
+            ChronologyButtons();
             if (Button("Закрыть")) Close();
-            GUILayout.EndHorizontal();
         });
     }
 
@@ -389,15 +404,15 @@ public partial class GameUI : MonoBehaviour
 
     void EndingScreen()
     {
-        Fill(new Rect(0, 0, width, 720), S.Ending == "redemption" ? Hex("5A4630") : Coal);
+        Fill(new Rect(0, 0, width, 720), S.Ending == "dawn" ? Hex("5A4630") : Coal);
         var ending = Endings.All.GetValueOrDefault(S.Ending) ?? new[] { "Конец", "" };
-        GUI.Label(new Rect(0, 130, width, 50), ending[0], title);
-        GUI.Label(new Rect(width / 2 - 340, 220, 680, 280), ending[1], label);
+        GUI.Label(new Rect(0, 110, width, 50), ending[0], title);
+        GUI.Label(new Rect(width / 2 - 360, 200, 720, 330), Endings.Epilogue(S.Ending, S.Flags, S.Inventory), label);
         var again = S.Ending == "midnight";
         Sprite("rule", new Rect(width / 2 - 220, 190, 440, 12), Color.white);
         if (GUI.Button(new Rect(width / 2 - 160, 540, 320, 48), again ? "Проснуться" : "В главное меню", button))
         {
-            if (again) M.NewGame(true);
+            if (again) M.NewCycle();
             else
             {
                 M.Playing = false;

@@ -50,6 +50,7 @@ public static class GameEvents
     public static event Action RicochetKill;
     public static event Action<int> SacrificeUsed;
     public static event Action<string> Hint; // короткое сообщение игроку
+    public static event Action<int> AnchorDestroyed; // номер временного якоря Первого Артура (1..3)
 
     public static void RaiseMemoryCollected(string kind, int amount, string rewardId) => MemoryCollected?.Invoke(kind, amount, rewardId);
     public static void RaiseEnemyDefeated(string enemyId) => EnemyDefeated?.Invoke(enemyId);
@@ -62,4 +63,5 @@ public static class GameEvents
     public static void RaiseRicochetKill() => RicochetKill?.Invoke();
     public static void RaiseSacrificeUsed(int amount) => SacrificeUsed?.Invoke(amount);
     public static void RaiseHint(string text) => Hint?.Invoke(text);
+    public static void RaiseAnchorDestroyed(int index) => AnchorDestroyed?.Invoke(index);
 }

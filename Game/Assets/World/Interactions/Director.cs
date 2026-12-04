@@ -1,7 +1,9 @@
+using UnityEngine;
+
 // Что происходит при взаимодействии. Данные объектов лежат в сценах.
 public static class Director
 {
-    public const float RestoreCost = 15f;
+    public const float RestoreCost = 15f, RewindSeconds = 3f;
 
     public static void Run(Interactable it)
     {
@@ -22,8 +24,9 @@ public static class Director
         {
             case Interactable.Kind.Inspect:
                 if (it.item != "") state.Give(it.item);
-                ui.Show(it.title, it.text);
                 state.SetFlag(it.flag);
+                if (it.flag == "true_brake_found") ui.Show(it.title, it.text, ("Дальше", ui.FirstArthur));
+                else ui.Show(it.title, it.text);
                 break;
             case Interactable.Kind.Door:
                 state.SetFlag(it.flag);
@@ -52,7 +55,7 @@ public static class Director
                 if (!target.CanRestore()) ui.Notify("Прошлое уже восстановлено.");
                 else if (!main.Player.HasAbility("unlock_restore")) ui.Show(it.title, it.lockedText);
                 else if (state.Restore(target, RestoreCost, it.flag)) ui.Show(it.title, it.text);
-                else ui.Notify("Не хватает временной энергии.");
+                else ui.Notify("Не хватает временной энергии. Временной якорь рядом восстановит её.");
                 break;
             case Interactable.Kind.Board:
                 ui.Open("board");
@@ -67,15 +70,106 @@ public static class Director
                 break;
             case Interactable.Kind.Memory:
                 state.Give(it.item);
-                ui.MemoryChoice(it.item);
                 state.SetFlag(it.flag);
+                ui.MemoryChoice(it.item);
                 break;
             case Interactable.Kind.Witness:
-                ui.WitnessChoice(it);
+            case Interactable.Kind.Talk:
+                ui.Dialog(it.target);
                 break;
             case Interactable.Kind.Final:
                 ui.EndingChoice();
                 break;
+            case Interactable.Kind.Puzzle:
+                Puzzle(it, main);
+                break;
+            case Interactable.Kind.Mechanism:
+                Mechanism(it, main);
+                break;
+        }
+    }
+
+    static void Puzzle(Interactable it, Main main)
+    {
+        var state = main.State;
+        var ui = main.UI;
+        var parts = it.target.Split(':');
+        switch (parts[0])
+        {
+            case "sync":
+                var puzzle = Timeline.Find(parts[1]);
+                if (!state.CanSync(puzzle)) ui.Show(it.title, it.lockedText);
+                else ui.OpenSync(puzzle.id);
+                break;
+            case "question":
+                ui.OpenQuestion(parts[1]);
+                break;
+            case "cipher":
+                if (state.Has("first_launch_heard")) ui.Show(it.title, ItemDb.Items["doc_first_launch"].description);
+                else ui.Open("cipher");
+                break;
+            case "bells":
+                ui.PlayBells(it);
+                break;
+            case "wing":
+                if (!state.Has("asylum_bells_heard")) ui.Show(it.title, "Двери одинаковые. Сначала прислушайтесь к звонкам у маятника.");
+                else if (state.ChooseWing(parts[1])) ui.Show(it.title, it.text);
+                else
+                {
+                    // Коридор возвращает к началу. Наблюдения остаются в журнале.
+                    main.Player.SpawnAt(main.SpawnPoint.position, main.SpawnPoint.rotation, false);
+                    ui.Show("Коридор замкнулся", "Северное крыло уже заперто: вы снова у входа.\n\nЗвонков было три, но маятник качнулся одинаково на втором и третьем. Может, один из них — эхо?");
+                }
+                break;
+            case "trial":
+                var gear = LoopMechanism.Find("trial_gear");
+                if (state.Has("trial_gear_stopped")) ui.Notify("Шестерня уже сверена с протоколом.");
+                else if (gear != null && gear.TryLock(gear.lockable))
+                {
+                    state.SetFlag("trial_gear_locked");
+                    state.SetFlag("trial_gear_stopped");
+                    ui.Show(it.title, it.text);
+                }
+                else ui.Show(it.title, it.lockedText);
+                break;
+            case "anchor2":
+                var boss = Doppelganger.Active;
+                var anchor = boss != null && boss.Anchors.Count == 3 ? boss.Anchors[1] : null;
+                if (anchor == null || anchor.IsDead) ui.Notify("Этот якорь уже отключён.");
+                else if (!anchor.Active) ui.Notify("Якорь ещё спит. Сначала разбейте первый.");
+                else if (state.Has("boss_platform_broken")) ui.Notify("Площадка разрушена. Перемотайте её (E у обломков).");
+                else if (main.PlayerObject.transform.position.y < 0.9f) ui.Notify("Поднимитесь на площадку к якорю.");
+                else anchor.Disable();
+                break;
+        }
+    }
+
+    // Локальное время одного механизма: перемотать или закрепить. Сюжетные флаги это не сбрасывает.
+    static void Mechanism(Interactable it, Main main)
+    {
+        var state = main.State;
+        var ui = main.UI;
+        var parts = it.target.Split(':');
+        var m = LoopMechanism.Find(parts[1]);
+        if (m == null) return;
+        if (parts[0] == "rewind")
+        {
+            if (m.Locked >= 0) ui.Notify("Механизм уже закреплён.");
+            else if (!main.Player.HasAbility("unlock_restore")) ui.Show(it.title, it.lockedText);
+            else if (!state.PayLocalRewind()) ui.Notify("Не хватает временной энергии. Якорь рядом восстановит её.");
+            else if (m.StartLocalRewind(RewindSeconds)) ui.Notify("Привод идёт назад. Остановите время (Q) у среднего положения и закрепите (E).");
+            else ui.Notify("Механизм ещё не прожил ни мгновения: подождите.");
+        }
+        else if (parts[0] == "lock")
+        {
+            if (m.Locked >= 0) ui.Notify("Уже закреплено.");
+            else if (m.TryLock(m.lockable))
+            {
+                state.SetFlag(m.objectId + "_locked");
+                state.SetFlag(it.flag);
+                ui.Show(it.title, it.text);
+            }
+            else ui.Show(it.title, it.lockedText);
         }
     }
 }

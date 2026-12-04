@@ -2,16 +2,19 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-// Первый Артур. Фаза 1: стреляет, уклоняется, замедляет. Фаза 2: лечится от временных якорей,
-// и пока они целы, неуязвим. Якоря бьются только в остановленном времени.
+// Первый Артур. Обычные пули его не берут: он держится вне времени тремя якорями.
+// Бой — это якоря по очереди (см. BossAnchor). Между ними он стреляет, замедляет и ставит опасные зоны.
+// Разбит последний якорь — машина затихает, бой окончен (победа отправляется один раз).
 public class Doppelganger : Enemy
 {
-    public const float AnchorHeal = 5f, HealCap = 0.7f;
+    public const float EleanorPeriod = 9f, EleanorHold = 5f;
     public static Doppelganger Active;
 
-    public int Phase { get; private set; } = 1;
     public readonly List<BossAnchor> Anchors = new List<BossAnchor>();
-    public bool Shielded => Anchors.Any(a => a && !a.IsDead);
+    public int Destroyed => Anchors.Count(a => !a || a.IsDead);
+    public int Phase => Mathf.Min(3, Destroyed + 1);
+    public bool Shielded => Destroyed < 3;
+    public float EleanorWait { get; private set; } = 3f;
 
     float shot = 2f, pulse = 6f, zone = 2.5f, dodge, strafe = 1f;
 
@@ -66,11 +69,54 @@ public class Doppelganger : Enemy
         glow.intensity = 1.5f;
     }
 
+    // Якоря ставятся при появлении: в точках сцены BossAnchor1..3 или вокруг босса (тестовая арена).
+    void PlaceAnchors()
+    {
+        if (Anchors.Count > 0) return;
+        var platform = GameObject.Find("BossPlatform") != null;
+        var defaults = new[] { new Vector3(-6, 0, 2), new Vector3(6, 0, 2), new Vector3(0, 0, 6) };
+        for (var i = 1; i <= 3; i++)
+        {
+            var marker = GameObject.Find("BossAnchor" + i);
+            var at = marker ? marker.transform.position : Home + defaults[i - 1];
+            var anchor = BossAnchor.Spawn(at, i);
+            anchor.PlatformMode = i == 2 && platform;
+            Anchors.Add(anchor);
+        }
+        Anchors[0].Active = true;
+        GameEvents.AnchorDestroyed += OnAnchor;
+    }
+
+    void OnDestroy() => GameEvents.AnchorDestroyed -= OnAnchor;
+
+    void OnAnchor(int index)
+    {
+        if (index < 1 || index > Anchors.Count || IsDead) return;
+        if (index < Anchors.Count && Anchors[index]) Anchors[index].Active = true;
+        Fx.Ring(Home + Vector3.up * 0.2f, 9f, Fx.Rift, 1f);
+        Sounds.Play(Sfx.Boss);
+        if (index == 1) GameEvents.RaiseHint("Первый Артур рушит площадку второго якоря! Перемотайте её (E у обломков).");
+        if (index == 2) { EleanorWait = 2f; GameEvents.RaiseHint("Элеонора бросается к заслонке третьего якоря!"); }
+        if (index == 3) Defeat();
+    }
+
+    void Defeat()
+    {
+        if (IsDead) return;
+        Die();
+    }
+
     protected override void Advance(float own)
     {
+        PlaceAnchors();
         dodge -= own;
-        var active = Anchors.Count(a => a && a.Working);
-        if (active > 0) Health = Mathf.Max(Health, Mathf.Min(MaxHealth * HealCap, Health + AnchorHeal * active * own));
+        // Элеонора держит заслонку: третий якорь открыт на несколько секунд, потом попытка повторяется.
+        if (Anchors.Count == 3 && Anchors[2] && Anchors[2].Active && (EleanorWait -= own) <= 0)
+        {
+            EleanorWait = EleanorPeriod;
+            Anchors[2].Expose(EleanorHold);
+            GameEvents.RaiseHint("Элеонора держит заслонку! Третий якорь открыт — стреляйте!");
+        }
     }
 
     protected override void Think(float dt, PlayerController player)
@@ -85,7 +131,7 @@ public class Doppelganger : Enemy
 
         if ((shot -= dt) <= 0)
         {
-            shot = Phase == 1 ? 1.7f : 2.2f;
+            shot = Phase == 1 ? 1.9f : 2.4f;
             var from = transform.position + Vector3.up * 1.4f;
             Projectile.Spawn(from, (player.transform.position + Vector3.up * 1.1f - from).normalized * 13f, 12f, transform);
             Sounds.Play(Sfx.Shot);
@@ -97,7 +143,7 @@ public class Doppelganger : Enemy
             Sounds.Play(Sfx.Slow);
             if (distance < 12f) player.ApplySlow(2.5f);
         }
-        if (Phase == 2 && (zone -= dt) <= 0)
+        if (Phase >= 2 && (zone -= dt) <= 0)
         {
             zone = 3.5f;
             DangerZone.Spawn(Flat(player.transform.position) + Vector3.up * transform.position.y, 2.2f, 1.3f, 18f);
@@ -107,16 +153,10 @@ public class Doppelganger : Enemy
     public override bool Hit(float damage, Vector3 point, bool bounced, BulletKind kind)
     {
         if (IsDead) return false;
-        if (Shielded)
-        {
-            Refuse(point);
-            return false;
-        }
-        // Одним ударом через фазу не перескочить.
-        if (Phase == 1) damage = Mathf.Min(damage, Health - MaxHealth / 2);
-        if (!base.Hit(damage, point, bounced, kind)) return false;
-        if (Phase == 1 && !IsDead && Health <= MaxHealth / 2) SecondPhase();
-        else if (!IsDead && dodge <= 0 && !Clock.Frozen)
+        if (kind == BulletKind.Slow) Clock.Slow(3f);
+        else if (kind == BulletKind.Freeze) Clock.Freeze(1.5f);
+        Refuse(point);
+        if (!IsDead && dodge <= 0 && !Clock.Frozen)
         {
             // Уклонение: шаг в сторону от следующей пули.
             var step = transform.right * (Random.value < 0.5f ? -1 : 1);
@@ -127,21 +167,10 @@ public class Doppelganger : Enemy
                 dodge = 2.5f;
             }
         }
-        return true;
+        return false;
     }
 
-    protected override string Deflect => "Якоря держат его вне времени. Остановите время (Q) и разбейте оба якоря.";
-
-    void SecondPhase()
-    {
-        Phase = 2;
-        var centre = Home; // фиксированные места: якоря не окажутся внутри стен и колонн
-        foreach (var x in new[] { -4.5f, 4.5f })
-            Anchors.Add(BossAnchor.Spawn(new Vector3(centre.x + x, centre.y, centre.z)));
-        Fx.Ring(centre + Vector3.up * 0.2f, 9f, Fx.Rift, 1f);
-        Sounds.Play(Sfx.Boss);
-        GameEvents.RaiseHint("Первый Артур тянется к временным якорям!");
-    }
+    protected override string Deflect => "Пули проходят сквозь него: он держится вне времени. Разбейте три временных якоря.";
 
     protected override void Reward()
     {

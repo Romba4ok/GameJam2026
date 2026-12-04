@@ -127,7 +127,7 @@ public partial class GameUI
         Abilities(stats);
         if (Panel != "") return;
         var boss = Doppelganger.Active;
-        if (boss && !boss.IsDead) Target(boss.Title + (boss.Phase == 1 ? "" : boss.Shielded ? " — щит: остановите время и разбейте якоря" : " — беззащитен"), boss.Health / boss.MaxHealth, 560);
+        if (boss && !boss.IsDead) Target(boss.Title + $" — временные якоря: {3 - boss.Destroyed} из 3", (3 - boss.Destroyed) / 3f, 560);
         else if (aimed && !aimed.IsDead) Target(aimed.Title, aimed.Health / aimed.MaxHealth, 300);
         Crosshair();
         Prompt();
