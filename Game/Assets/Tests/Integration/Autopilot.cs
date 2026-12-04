@@ -332,7 +332,15 @@ public partial class Autopilot : MonoBehaviour
         {
             var enemy = Foe(id);
             if (enemy == null) yield break;
-            if (Time.realtimeSinceStartup > until) { Fail($"враг не побеждён: {id}, здоровье {enemy.Health:0}, выстрелов {shots}"); yield break; }
+            if (Time.realtimeSinceStartup > until)
+            {
+                // Что стоит на пути пули: без этого промахи не разобрать по логу.
+                var chest = At + Vector3.up * 1.4f;
+                var way = enemy.Centre - chest;
+                var met = Ballistics.First(chest, way.normalized, way.magnitude + 1f, P.transform, out var hit) ? $"{hit.collider.transform.root.name}/{hit.collider.name} в {hit.point}" : "ничего";
+                Fail($"враг не побеждён: {id}, здоровье {enemy.Health:0}, выстрелов {shots}; враг {enemy.transform.position}, {enemy.Current}, на линии: {met}");
+                yield break;
+            }
             CloseDialogs();
             Sustain();
             Vector3? aim = enemy.Centre;
