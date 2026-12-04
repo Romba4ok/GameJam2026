@@ -82,13 +82,13 @@ public partial class GameUI
         if (p == null) { Close(); return; }
         var solved = S.Has(p.flag);
         var old = Sheet("Синхронизация эхо");
-        Block(new Rect(418, 240, 840, 70), solved ? "Дорожки совмещены." : $"Двигайте нижнюю дорожку (A / D), пока оба значка <b>«{p.anchorName}»</b> не встанут друг под другом. Потом «Совместить» (Enter).", 27, PaperCream, TextAnchor.MiddleCenter);
+        Block(new Rect(418, 230, 840, 72), solved ? "Дорожки совмещены." : $"Двигайте нижнюю дорожку (A / D), пока оба значка <b>«{p.anchorName}»</b> не встанут друг под другом. Потом «Совместить» (Enter).", 27, PaperCream, TextAnchor.MiddleCenter);
         var shift = solved ? p.Solution : syncShift;
         var anchor = p.a.events.First(e => e.kind == p.anchorKind);
         // Черта от общего звука верхней дорожки: под неё и надо подвести такой же звук нижней.
-        for (var y = 380f; y < 520f; y += 14f) Fill(new Rect(TrackX(anchor.t) - 1, y, 2, 8), new Color(PaperGold.r, PaperGold.g, PaperGold.b, 0.7f));
-        DrawTrack(p, p.a, 366, 0);
-        DrawTrack(p, p.b, 510, shift);
+        for (var y = 366f; y < 530f; y += 14f) Fill(new Rect(TrackX(anchor.t) - 1, y, 2, 8), new Color(PaperGold.r, PaperGold.g, PaperGold.b, 0.7f));
+        DrawTrack(p, p.a, 352, 0);
+        DrawTrack(p, p.b, 524, shift);
         if (!solved)
         {
             if (Plate("ui_small", new Rect(452, 628, 230, 60), "◄ раньше", false, 28)) Shift(p, -1);
@@ -106,7 +106,7 @@ public partial class GameUI
 
     void DrawTrack(EchoPuzzle p, EchoTrack track, float y, float offset)
     {
-        Block(new Rect(418, y - 50, 840, 28), track.title, 24, PaperGold);
+        Block(new Rect(418, y - 40, 840, 28), track.title, 22, PaperGold);
         Fill(new Rect(TrackLeft - 12, y, 14 * TrackSecond + 24, 2), PaperDim);
         for (var s = -4; s <= 10; s++) Fill(new Rect(TrackX(s), y - 4, 1, 10), PaperDim);
         var row = 0;
@@ -118,7 +118,7 @@ public partial class GameUI
             var common = e.kind == p.anchorKind;
             var size = common ? 40 : 22;
             Picture(HudArt("ornament_diamond"), new Rect(x - size / 2f, y - size / 2f + 1, size, size), 1, common ? 1.7f : 1f);
-            Block(new Rect(Mathf.Clamp(x - 90, 404, 1090), y + 18 + low * 30, 180, 46), e.label, common ? 20 : 17, common ? PaperGold : PaperCream, TextAnchor.UpperCenter);
+            Block(new Rect(Mathf.Clamp(x - 90, 404, 1090), y + 18 + low * 42, 180, 42), e.label, common ? 20 : 17, common ? PaperGold : PaperCream, TextAnchor.UpperCenter);
         }
     }
 

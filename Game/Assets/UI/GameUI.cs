@@ -128,7 +128,9 @@ public partial class GameUI : MonoBehaviour
         Show(node.speaker, node.text, options.Select(o => (o.label, (Action)(() =>
         {
             S.ChooseOption(o);
-            if (o.next != "") Dialog(o.next);
+            // Элеонору сначала видно, а потом она говорит.
+            if (o.flag == "eleanor_met") PlayCutscene("news", () => Dialog(o.next));
+            else if (o.next != "") Dialog(o.next);
             else if (o.action == "rescue_sacrifice" && S.Has("apprentice_saved")) Dialog("apprentice_free");
         }))).ToArray());
         talking = true;
@@ -190,8 +192,7 @@ public partial class GameUI : MonoBehaviour
         Show("Последний выбор", body, available.Select(id => (verbs[id], (Action)(() =>
         {
             if (!S.ChooseEnding(id)) return;
-            if (id == "midnight") StartCoroutine(M.Sounds.ThirteenBells());
-            Open("ending");
+            PlayCutscene("end_" + id, () => Open("ending"));
         }))).ToArray());
     }
 

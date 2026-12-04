@@ -117,10 +117,10 @@ public static partial class SceneBuilder
         var swing = root.AddComponent<DoorSwing>();
         swing.left = Fx.Find(model, "GrandDoor_L");
         swing.right = Fx.Find(model, "GrandDoor_R");
-        // Темнота проёма: спрятана внутри закрытых створок.
+        // Темнота проёма: спрятана внутри закрытых створок и стоит перед панелями стен, иначе за дверью видна стена.
         var dark = Node("Doorway", floor, 0, n);
         dark.localRotation = Quaternion.identity;
-        Quad(dark, new Vector3(0, 1.74f, 0.02f), 2.96f, 3.46f, Mat("DoorDark", "050405", 0f));
+        Quad(dark, new Vector3(0, 1.74f, 0.12f), 2.96f, 3.46f, Mat("DoorDark", "050405", 0f));
         // Вывеска висит над проёмом, фонарь под ней её и освещает.
         var plate = Overlay("Sign_" + sign, "sign_" + sign, Color.white, true);
         Quad(n, new Vector3(0, 4.19f, 0.34f), 2.4f, 0.8625f, plate, name: "Sign");

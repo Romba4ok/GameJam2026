@@ -142,6 +142,8 @@ public class PlayerModel : MonoBehaviour
         dashShare = share;
     }
 
+    public float Reach; // кат-сцены: левая рука тянется вперёд, 0 — опущена
+
     public void Holding(bool armed)
     {
         if (held.activeSelf != armed) held.SetActive(armed);
@@ -211,7 +213,7 @@ public class PlayerModel : MonoBehaviour
         raise = Mathf.MoveTowards(raise, aiming ? 1f : 0f, dt * 3f);
         var aim = Mathf.Clamp01(raise);
         Arm(armRight, Mathf.Lerp(swing * 0.6f, -AimPitch - lift, aim) - Mathf.Max(0, raise - 1f) * 32f, aim);
-        Arm(armLeft, -swing * 0.6f, 0);
+        Arm(armLeft, Mathf.Lerp(-swing * 0.6f, -72f, Reach), Reach);
         var turn = 0f;
         if (swingShare > 0)
         {

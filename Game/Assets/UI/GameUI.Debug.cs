@@ -102,10 +102,13 @@ public partial class GameUI
             }
 
             GUILayout.Label("Кат-сцены (в своей локации)", label);
-            GUILayout.BeginHorizontal();
-            foreach (var (id, name) in Cutscenes)
-                if (M.Playing && Button(name)) PlayCutscene(id);
-            GUILayout.EndHorizontal();
+            for (var row = 0; row < Cutscenes.Length; row += 5)
+            {
+                GUILayout.BeginHorizontal();
+                for (var i = row; i < Mathf.Min(row + 5, Cutscenes.Length); i++)
+                    if (M.Playing && Button(Cutscenes[i].title)) PlayCutscene(Cutscenes[i].id);
+                GUILayout.EndHorizontal();
+            }
 
             GUILayout.Label("Ресурсы и решения", label);
             GUILayout.BeginHorizontal();

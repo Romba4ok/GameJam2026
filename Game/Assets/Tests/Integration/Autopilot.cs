@@ -15,6 +15,8 @@ public class Autopilot : MonoBehaviour
     string volumeProbe; // "write" или "read": проверка сохранения громкости между запусками
     int checks;
     bool cutProbe; // "-cutscenes": только кат-сцены, каждый кадр снимком
+    bool newCuts; // "-newcuts": пролог, приходы Элеоноры, поднос и концовки
+    string only = ""; // "-only a,b": из них только названные сцены
     bool viewProbe; // "-views": снимки локаций и Часового после новых моделей
     bool paperProbe; // "-papers": стол, бумаги, журнал, прохожие и движение Первого Артура
     bool windowProbe; // "-windows": окна и разговоры по макетам, стекло у двери, надпись над эхо, выстрел
@@ -38,7 +40,10 @@ public class Autopilot : MonoBehaviour
         SaveSystem.Erase();
         var pilot = new GameObject("Autopilot").AddComponent<Autopilot>();
         pilot.shots = args[at + 1];
-        pilot.cutProbe = args.Contains("-cutscenes");
+        pilot.newCuts = args.Contains("-newcuts");
+        var chosen = Array.IndexOf(args, "-only");
+        if (chosen >= 0 && chosen + 1 < args.Length) pilot.only = args[chosen + 1];
+        pilot.cutProbe = pilot.newCuts || args.Contains("-cutscenes");
         pilot.paperProbe = args.Contains("-papers");
         pilot.windowProbe = args.Contains("-windows");
         pilot.viewProbe = args.Contains("-views");
@@ -1298,6 +1303,110 @@ public class Autopilot : MonoBehaviour
             yield return Wait(0.3f);
         }
         yield return Wait(1f);
+        if (newCuts)
+        {
+            M.NewGame();
+            yield return Wait(0.5f);
+            M.UI.SkipCutscene();
+            yield return Wait(0.3f);
+            M.UI.SkipCutscene();
+            yield return Wait(0.3f);
+            CloseDialogs();
+            IEnumerator Scene(string id, string place, params string[] flags)
+            {
+                if (only != "" && !only.Split(',').Contains(id)) yield break;
+                foreach (var (seen, _) in GameUI.Cutscenes) S.SetFlag("cut_" + seen); // чтобы сами не начинались
+                if (place.StartsWith("end:")) M.UI.DebugEnding(place.Substring(4));
+                else if (place != "") M.UI.DebugGo(place);
+                yield return Ready();
+                foreach (var flag in flags) S.SetFlag(flag);
+                yield return Wait(0.5f);
+                M.UI.SkipCutscene();
+                CloseDialogs();
+                yield return Wait(0.3f);
+                yield return Watch(id, () => M.UI.PlayCutscene(id));
+            }
+            yield return Scene("visit", "");
+            yield return Scene("news", "", "letter_read", "eleanor_met");
+            yield return Scene("palm", "", "eleanor_met", "photo_changed", "second_knock_answered");
+            yield return Scene("street", "street");
+            yield return Scene("workshop_eleanor", "lift", "doppel_plate_echo_seen");
+            yield return Scene("cell", "apprentice", "apprentice_met");
+            yield return Scene("asylum_eleanor", "apprentice", "archive_key_found");
+            yield return Scene("cathedral_eleanor", "cathedral");
+            yield return Scene("end_dawn", "end:dawn");
+            yield return Scene("end_last_sacrifice", "end:last_sacrifice");
+            yield return Scene("end_midnight", "end:midnight");
+            // Новые окна и подсказки: по снимку на каждое. Состояние с чистого листа, чтобы загадки были не решены.
+            M.NewGame();
+            yield return Wait(0.5f);
+            M.UI.SkipCutscene();
+            yield return Wait(0.3f);
+            M.UI.SkipCutscene();
+            yield return Wait(0.3f);
+            CloseDialogs();
+            IEnumerator Go(string place)
+            {
+                M.UI.DebugGo(place);
+                foreach (var (seen, _) in GameUI.Cutscenes) S.SetFlag("cut_" + seen);
+                yield return Ready();
+                yield return Wait(0.5f);
+                M.UI.SkipCutscene();
+                CloseDialogs();
+                yield return Wait(0.5f);
+                CloseDialogs();
+            }
+            IEnumerator Look(string name, Vector3 from, Vector3 at)
+            {
+                P.View.enabled = false;
+                P.View.transform.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+                yield return Shot(name);
+                P.View.enabled = true;
+            }
+            yield return Go("prologue");
+            yield return Look("new_office", new Vector3(0.6f, 2.3f, 4.6f), new Vector3(4.6f, 1f, 1.5f));
+            yield return Go("street");
+            yield return Shot("new_guide");
+            M.UI.OpenSync("street");
+            yield return Shot("new_sync");
+            M.UI.OpenQuestion("alibi");
+            yield return Shot("new_question");
+            M.UI.OpenQuestion("order");
+            yield return Shot("new_question_order");
+            M.UI.OpenQuestion("newspapers");
+            yield return Shot("new_question_news");
+            M.UI.Open("cipher");
+            yield return Shot("new_cipher");
+            S.Deaths.Add("Ночь 1, Мастерская часовщика: гибель, потеряно фрагментов — 3");
+            S.Deaths.Add("Ночь 2, Лечебница: гибель, потеряно фрагментов — 1");
+            M.UI.Open("journal");
+            for (var tab = 0; tab < 6; tab++)
+            {
+                M.UI.JournalTab(tab);
+                yield return Shot("new_journal_" + tab);
+            }
+            M.UI.Close();
+            yield return Go("workshop");
+            yield return Look("new_ammo", new Vector3(1.6f, 1.9f, 2f), new Vector3(4.2f, 0.7f, 4.5f));
+            P.SpawnAt(new Vector3(0, 0.05f, 21.3f), Quaternion.identity, true);
+            P.View.Yaw = 0;
+            yield return Shot("new_gear");
+            P.TryStopTime();
+            yield return Shot("new_gear_stop");
+            yield return Go("cathedral");
+            P.SpawnAt(new Vector3(0, 0.05f, 19f), Quaternion.identity, true);
+            P.View.Yaw = 0;
+            yield return Shot("new_gear_cathedral");
+            yield return Go("apprentice");
+            S.SetFlag("cell_echo_mattress_seen");
+            S.SetFlag("cell_echo_glass_seen");
+            yield return Look("new_tray", new Vector3(-3.9f, 2.4f, 35.4f), new Vector3(-2.6f, 0, 37.2f));
+            Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+            deadline = 0;
+            SaveSystem.Erase();
+            Application.Quit(0);
+            yield break;
+        }
         yield return Watch("wake", M.NewGame, true);
         yield return Watch("visit", () => { });
         yield return Watch("thirteen", () => M.UI.DebugGo("street"));
@@ -1661,6 +1770,7 @@ public class Autopilot : MonoBehaviour
         yield return Wait(0.1f);
         Check(M.UI.Choices.Count == 3, "доступны три концовки");
         M.UI.Choose(Pick("Эмили"));
+        yield return Wait(0.3f); // сцена концовки пропускается, следом итог
         Check(M.UI.Panel == "ending" && S.Ending == "midnight" && S.Message == "msg_bell", "концовка «Снова полночь», записка оставлена");
         yield return Shot("17_ending");
 

@@ -348,6 +348,9 @@ public static partial class SceneBuilder
         // Газета из завтра: появляется, когда Элеонора её приносит. На снимке потом проступает констебль.
         var news = Thing("Газета", new Vector3(2.9f, 0, 1.2f), new Vector3(0.42f, 0.05f, 0.52f), Sheet("newspaper", "D8D0BC", 0.38f, 0.48f));
         Use(news, Kind.Inspect, "Завтрашняя газета", "Осмотреть газету", ItemDb.Items["doc_future_newspaper"].description + "\n\nНа снимке у переулка — только вы.", "doc_future_newspaper", "future_newspaper_examined");
+        // Столик стоит с самого начала: газету на него кладёт Элеонора.
+        var stand = Group("Газетный столик", news.transform.position);
+        foreach (var part in new[] { "Stand", "Table" }) news.transform.Find(part).SetParent(stand.transform, true);
         When(news, "eleanor_met");
         var constable = Decor("Констебль на снимке", new Vector3(2.98f, 0.99f, 1.3f), new Vector3(0.03f, 0.012f, 0.08f), Mat("PhotoInk", "1C2438", 0.2f));
         When(constable, "photo_changed");
@@ -996,6 +999,8 @@ public static partial class SceneBuilder
             flag: "boss_platform_restored", locked: "Нужна локальная перемотка.");
         var off = Zone("Отключить якорь", new Vector3(8.8f, 1.6f, 11f), new Vector3(1.4f, 1.6f, 1.4f), "B9A0E8");
         Use(off, Kind.Puzzle, "Якорь II", "Отключить якорь", target: "anchor2");
+
+        EndingStage(new Vector3(0, 0, 26.4f));
 
         var machine = Thing("Часовой механизм", new Vector3(0, 0, 28), new Vector3(0.66f, 0.95f, 0.66f), Mechanism, 1.2f);
         Use(machine, Kind.Final, "Настоящий тормоз", "Потянуть тормоз / сделать выбор");

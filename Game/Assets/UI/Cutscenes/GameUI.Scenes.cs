@@ -1,0 +1,508 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+// Сцены, которые объясняют, что и где происходит: письмо из рук в руки, газета, отпечаток, приходы Элеоноры,
+// порядок эхо у камеры и три концовки. Движок сцен — в GameUI.Cutscene.cs.
+public partial class GameUI
+{
+    // Настоящая фигура из локации на время сцены: ходит и жестикулирует, потом возвращается на место.
+    class Actor
+    {
+        public Transform root, body, left, right, umbrella;
+        public Quaternion restLeft, restRight;
+
+        // Ног у платья нет: шаг читается по рукам и лёгкому подпрыгиванию.
+        public void Walk(float share, float time, params Vector3[] path)
+        {
+            var total = 0f;
+            for (var n = 1; n < path.Length; n++) total += Vector3.Distance(path[n - 1], path[n]);
+            var passed = Mathf.Clamp01(share) * total;
+            var i = 1;
+            while (i < path.Length - 1 && passed > Vector3.Distance(path[i - 1], path[i]))
+            {
+                passed -= Vector3.Distance(path[i - 1], path[i]);
+                i++;
+            }
+            var moving = share > 0 && share < 1;
+            root.position = Vector3.MoveTowards(path[i - 1], path[i], passed) + Vector3.up * (moving ? Mathf.Abs(Mathf.Sin(time * 7f)) * 0.035f : 0);
+            if (moving) Turn(path[i] - path[i - 1]);
+            var swing = moving ? Mathf.Sin(time * 7f) * 16f : 0;
+            if (left) left.localRotation = restLeft * Quaternion.Euler(swing, 0, 0);
+            if (right) right.localRotation = restRight * Quaternion.Euler(-swing, 0, 0);
+        }
+
+        void Turn(Vector3 way)
+        {
+            way.y = 0;
+            if (way.sqrMagnitude > 0.001f) body.rotation = Quaternion.RotateTowards(body.rotation, Quaternion.LookRotation(way), 360f * Time.deltaTime);
+        }
+
+        public void Face(Vector3 target) => Turn(target - root.position);
+
+        // Правая рука вперёд на pitch градусов.
+        public void Offer(float pitch)
+        {
+            if (right) right.localRotation = restRight * Quaternion.Euler(-pitch, 0, 0);
+        }
+
+        // Кисть: своей кости у модели нет, поэтому берём дальний конец руки.
+        public Vector3 Hand()
+        {
+            var shape = right ? right.GetComponentsInChildren<Renderer>().FirstOrDefault(r => !r.name.Contains("Umbrella")) : null;
+            return shape ? right.position + (shape.bounds.center - right.position) * 1.8f : root.position + Vector3.up * 1.1f + body.forward * 0.4f;
+        }
+    }
+
+    Actor Cast(Transform figure)
+    {
+        if (!figure) return null;
+        // Покачивание перебивало бы позы сцены. Включается обратно последним, когда позы уже возвращены.
+        foreach (var sway in figure.GetComponentsInChildren<Sway>(true))
+        {
+            if (!sway.enabled) continue;
+            sway.enabled = false;
+            undo.Add(() => { if (sway) sway.enabled = true; });
+        }
+        var body = figure.Find("Body");
+        var actor = new Actor { root = figure, body = body ? body : figure, left = Fx.Find(figure, "Arm_L"), right = Fx.Find(figure, "Arm_R"), umbrella = Fx.Find(figure, "Eleanor_Umbrella") };
+        if (actor.left) actor.restLeft = actor.left.localRotation;
+        if (actor.right) actor.restRight = actor.right.localRotation;
+        var at = figure.position;
+        var turned = actor.body.localRotation;
+        var shown = figure.gameObject.activeSelf;
+        var held = actor.umbrella && actor.umbrella.gameObject.activeSelf;
+        undo.Add(() =>
+        {
+            if (!figure) return;
+            figure.position = at;
+            actor.body.localRotation = turned;
+            if (actor.left) actor.left.localRotation = actor.restLeft;
+            if (actor.right) actor.right.localRotation = actor.restRight;
+            if (actor.umbrella) actor.umbrella.gameObject.SetActive(held);
+            figure.gameObject.SetActive(shown);
+        });
+        return actor;
+    }
+
+    GameObject Root(string name) => SceneManager.GetSceneByName(M.LoadedLocation).GetRootGameObjects().FirstOrDefault(r => r.name == name);
+
+    Actor Eleanor()
+    {
+        var found = Root("Элеонора");
+        return found ? Cast(found.transform) : null;
+    }
+
+    // Спрятать фигуру или вещь до конца сцены.
+    Renderer[] Hide(Transform what)
+    {
+        var shown = what ? what.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray() : new Renderer[0];
+        foreach (var r in shown) r.enabled = false;
+        undo.Add(() => { foreach (var r in shown) if (r) r.enabled = true; });
+        return shown;
+    }
+
+    // Створки двери по имени: открываются в сцене и закрываются после неё.
+    Action<float> DoorLeaves(string name)
+    {
+        var found = Root(name);
+        var swing = found ? found.GetComponent<DoorSwing>() : null;
+        if (!swing) return share => { };
+        undo.Add(() => { if (swing) swing.Pose(0); });
+        return share => { if (swing) swing.Pose(Mathf.Clamp01(share)); };
+    }
+
+    // Все шестерни локации: power 1 — как обычно, 0 — стоят, меньше нуля — назад.
+    Action<float> Wheels()
+    {
+        var wheels = SceneManager.GetSceneByName(M.LoadedLocation).GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Spinner>()).ToList();
+        var rest = wheels.Select(w => w.speed).ToList();
+        undo.Add(() => { for (var i = 0; i < wheels.Count; i++) if (wheels[i]) wheels[i].speed = rest[i]; });
+        return power => { for (var i = 0; i < wheels.Count; i++) if (wheels[i]) wheels[i].speed = rest[i] * power; };
+    }
+
+    void Watching(Vector3 target)
+    {
+        var cam = Hero.View.transform;
+        cam.rotation = Quaternion.LookRotation(target - cam.position);
+    }
+
+    void Reaching(float share) => Hero.Model.Reach = Mathf.Clamp01(share);
+
+    static float Span(float t, float from, float length) => Mathf.SmoothStep(0, 1, (t - from) / length);
+
+    // ---------- пролог ----------
+
+    // Элеонора стучит в дверь кабинета, из рук в руки отдаёт Артуру запечатанное письмо и уходит.
+    IEnumerator Visit()
+    {
+        var stage = Stage("visit");
+        var guest = Cast(stage ? stage.transform.Find("Guest") : null);
+        if (guest == null) yield break;
+        guest.root.gameObject.SetActive(false);
+        if (guest.umbrella) guest.umbrella.gameObject.SetActive(false); // рука с зонтом тянется с конвертом
+        Place(V(2.5f, 0.05f, 4.1f), V(5f, 0, 4.1f));
+        undo.Add(() => Reaching(0));
+        var door = DoorLeaves("Дверь на улицу");
+        var knocked = 0;
+        yield return CutShot(V(0.9f, 1.8f, 5.9f), V(1.7f, 1.7f, 5.6f), V(5f, 1.5f, 4f), V(5f, 1.45f, 4f), "",
+            "Тишину разрывает стук в дверь. Кто-то пришёл за полночь.", 4.5f,
+            (k, t) =>
+            {
+                if (knocked > 1 || t < 0.4f + knocked * 1.8f) return;
+                knocked++;
+                global::Sounds.Knock();
+            });
+        Sounds.Play(Sfx.Door);
+        guest.root.gameObject.SetActive(true);
+        guest.root.position = V(3.6f, 0, 4f);
+        var envelope = Temporary("Envelope", V(3.15f, 1.15f, 4.3f)).transform;
+        Fx.Part(envelope, PrimitiveType.Cube, Vector3.zero, new Vector3(0.012f, 0.17f, 0.27f), Fx.Mat(Hex("D9CBA6"), false));
+        foreach (var side in new[] { -1, 1 })
+            Fx.Part(envelope, PrimitiveType.Sphere, new Vector3(side * 0.01f, 0, 0), new Vector3(0.012f, 0.055f, 0.055f), Fx.Mat(Hex("8E2A22"), false));
+        var light = Glow(envelope, Hex("FFD9A0"), 1.4f);
+        light.intensity = 0.7f;
+        var hand = Fx.Find(Hero.transform, "LeftHand");
+        Vector3 Mine() => hand ? hand.position + Hero.transform.forward * 0.09f : V(2.95f, 1.15f, 4.3f);
+        yield return CutShot(V(1.9f, 1.75f, 6.1f), V(2.3f, 1.65f, 5.8f), V(3.2f, 1.3f, 4f), V(3.1f, 1.25f, 4f), "Элеонора",
+            "«Артур, меня просили отдать это ровно в полночь. На конверте твой почерк».", 6f,
+            (k, t) =>
+            {
+                door(t / 0.7f);
+                guest.Offer(70f * Span(t, 0.8f, 1f));
+                envelope.position = guest.Hand();
+            });
+        yield return CutShot(V(3.05f, 1.55f, 5.75f), V(3.05f, 1.4f, 5.45f), V(3.05f, 1.15f, 4.2f), V(3f, 1.15f, 4.2f), "",
+            "Артур протягивает руку и берёт письмо из её пальцев.", 5.5f,
+            (k, t) =>
+            {
+                Reaching(Span(t, 0.4f, 1.4f) - 0.4f * Span(t, 3.4f, 1.2f));
+                guest.Offer(70f * (1f - Span(t, 3.2f, 1f)));
+                envelope.position = Vector3.Lerp(guest.Hand(), Mine(), Span(t, 2f, 0.8f));
+            }, 45f);
+        yield return CutShot(V(3.9f, 1.75f, 5.4f), V(3.7f, 1.7f, 5.1f), V(2.5f, 1.45f, 4.1f), V(2.55f, 1.4f, 4.15f), "Артур",
+            "«Почерк мой. Но я этого не писал».", 4.5f, (k, t) => { Reaching(0.6f); envelope.position = Mine(); }, 45f);
+        yield return CutShot(V(1.4f, 1.8f, 6.2f), V(1.5f, 1.75f, 6.1f), V(3.8f, 1.2f, 4f), V(4.4f, 1.2f, 4f), "Элеонора",
+            "«Прочти. Я сейчас вернусь — услышишь стук, впусти меня».", 5f,
+            (k, t) =>
+            {
+                guest.Walk((t - 1.4f) / 2.6f, t, V(3.6f, 0, 4f), V(4.8f, 0, 4f));
+                envelope.position = Mine();
+                door(1f - (t - 4.2f) / 0.6f);
+            });
+        guest.root.gameObject.SetActive(false);
+        envelope.gameObject.SetActive(false);
+        door(0);
+        Reaching(0);
+        Sounds.Play(Sfx.Door);
+        yield return CutShot(V(-0.35f, 1.9f, 1.9f), V(-0.6f, 1.5f, 2.45f), V(-0.55f, 0.85f, 3f), V(-0.6f, 0.85f, 3.02f), "",
+            "Письмо ложится на стол рядом с часами и револьвером.", 5.5f, null, 45f);
+    }
+
+    // Элеонора входит с завтрашней газетой, кладёт её на столик у двери и проходит в кабинет.
+    IEnumerator News()
+    {
+        var her = Eleanor();
+        var news = Root("Газета");
+        if (her == null || !news) yield break;
+        var item = news.transform.Find("Object");
+        var real = Hide(item);
+        var spot = item ? item.position : V(2.9f, 0.94f, 1.2f);
+        var seat = her.root.position;
+        if (her.umbrella) her.umbrella.gameObject.SetActive(false);
+        Place(V(2.2f, 0.05f, 3.9f), V(4.6f, 0, 3.4f));
+        var door = DoorLeaves("Дверь на улицу");
+        var paper = Temporary("Paper", spot).transform;
+        Fx.Part(paper, PrimitiveType.Cube, Vector3.zero, new Vector3(0.3f, 0.012f, 0.4f), Fx.Mat(Hex("D8D0BC"), false));
+        for (var i = 0; i < 4; i++)
+            Fx.Part(paper, PrimitiveType.Cube, new Vector3(0, 0.008f, 0.14f - i * 0.085f), new Vector3(0.25f, 0.004f, i == 0 ? 0.05f : 0.018f), Fx.Mat(Hex("3A342C"), false));
+        Vector3 Held() => her.Hand() + Vector3.up * 0.03f;
+        Sounds.Play(Sfx.Door);
+        var table = V(3.2f, 0, 1.95f);
+        yield return CutShot(V(0.4f, 2.1f, 6.4f), V(0.9f, 2f, 6.1f), V(4.2f, 1.2f, 3.6f), V(4f, 1.2f, 3.4f), "",
+            "Элеонора входит. С пальто стекает вода, в руке свёрнутая газета.", 4.5f,
+            (k, t) =>
+            {
+                door(t);
+                her.Walk((t - 0.8f) / 2.2f, t, V(4.75f, 0, 4f), V(3.9f, 0, 3.6f));
+                her.Offer(40f);
+                paper.position = Held();
+            });
+        yield return CutShot(V(0.8f, 2.25f, 0.45f), V(1.3f, 2.05f, 0.35f), V(3.5f, 1.15f, 2.4f), V(3.05f, 1f, 1.6f), "Элеонора",
+            "«Артур, посмотри на дату. Она завтрашняя».", 5f,
+            (k, t) =>
+            {
+                door(1f - t);
+                her.Walk(t / 3f, t, V(3.9f, 0, 3.6f), V(3.65f, 0, 2.5f), table);
+                if (t > 3f) her.Face(spot);
+                her.Offer(40f);
+                paper.position = Held();
+            });
+        var placed = false;
+        yield return CutShot(V(2.1f, 1.95f, 0.3f), V(2.35f, 1.7f, 0.45f), V(3f, 1f, 1.5f), V(2.92f, 0.95f, 1.25f), "",
+            "Она кладёт газету на столик у двери, под лампу.", 4.5f,
+            (k, t) =>
+            {
+                her.Face(spot);
+                her.Offer(40f + 25f * Span(t, 0.3f, 0.8f) - 65f * Span(t, 2.4f, 0.8f));
+                if (placed) return;
+                paper.position = Vector3.Lerp(Held(), spot, Span(t, 0.8f, 1.4f));
+                if (t < 2.2f) return;
+                placed = true;
+                paper.gameObject.SetActive(false);
+                foreach (var r in real) if (r) r.enabled = true;
+                Sounds.Play(Sfx.Pickup);
+            }, 45f);
+        yield return CutShot(V(3.6f, 2.35f, 7.3f), V(1.4f, 2.2f, 7.3f), V(3f, 1.2f, 3f), V(-1f, 1.2f, 5.4f), "",
+            "Элеонора проходит в кабинет и остаётся здесь. Осмотрите газету, а потом поговорите с ней.", 7f,
+            (k, t) =>
+            {
+                her.Walk(t / 5.2f, t, table, V(3.2f, 0, 4.9f), V(1f, 0, 5.8f), seat);
+                if (t > 5.2f) her.Face(Hero.transform.position);
+                Watching(her.root.position + V(0, 1.1f, 0));
+            });
+    }
+
+    // После второго стука: за дверью пустая чернота, а на стекле проступает ладонь.
+    IEnumerator Palm()
+    {
+        var door = DoorLeaves("Дверь на улицу");
+        var mark = Root("Отпечаток ладони");
+        HideHero();
+        var prints = new List<Material>();
+        foreach (var r in mark ? mark.GetComponentsInChildren<MeshRenderer>() : new MeshRenderer[0])
+        {
+            if (!r.sharedMaterial || !r.sharedMaterial.name.StartsWith("Palm")) continue;
+            var shared = r.sharedMaterial;
+            var own = r.material;
+            prints.Add(own);
+            undo.Add(() => { if (r) r.sharedMaterial = shared; Destroy(own); });
+        }
+        Action<float> show = share => { foreach (var m in prints) { var c = m.color; c.a = 0.9f * share; m.color = c; } };
+        show(0);
+        Sounds.Play(Sfx.Door);
+        yield return CutShot(V(1.6f, 1.75f, 4.9f), V(2.6f, 1.65f, 4.4f), V(5f, 1.5f, 4f), V(5f, 1.45f, 4f), "",
+            "Артур распахивает дверь. За ней ни улицы, ни коридора. Только чернота.", 5f, (k, t) => door(t / 1.2f));
+        Sounds.Play(Sfx.Mystic);
+        yield return CutShot(V(2.6f, 1.65f, 4.4f), V(3.5f, 1.6f, 4.15f), V(5f, 1.45f, 4f), V(5f, 1.45f, 4f), "Голос Элеоноры",
+            "«Здесь уже тринадцать…»", 4f);
+        yield return CutShot(V(2.9f, 1.75f, 3.4f), V(3.7f, 1.6f, 2.2f), V(5f, 1.55f, 2.8f), V(4.95f, 1.55f, 1.75f), "",
+            "Справа от двери, на запотевшем стекле, сам собой проступает отпечаток узкой ладони. Коснитесь его: часы покажут, чей он.", 7f,
+            (k, t) =>
+            {
+                show(Span(t, 1.2f, 2.5f));
+                door(1f - (t - 4.5f));
+            }, 48f);
+    }
+
+    // ---------- Элеонора рядом ----------
+
+    IEnumerator Street()
+    {
+        var her = Eleanor();
+        if (her == null) yield break;
+        var door = DoorLeaves("Дверь кабинета");
+        Place(V(4.2f, 0.2f, -3.1f), V(4.2f, 0, 6f));
+        Sounds.Play(Sfx.Door);
+        var step = V(4.7f, 0.1f, -1.6f);
+        yield return CutShot(V(1.1f, 2.1f, -4.4f), V(1.6f, 2f, -4f), V(5.2f, 1.2f, -2f), V(4.6f, 1.2f, -1.8f), "Элеонора",
+            "«Не вздумай идти один. Это и моя ночь».", 5f,
+            (k, t) =>
+            {
+                door(t);
+                her.Walk((t - 0.8f) / 2f, t, V(6.2f, 0.15f, -2f), step);
+                if (t > 2.8f) her.Face(Hero.transform.position);
+            });
+        yield return CutShot(V(0.5f, 2.7f, -3.2f), V(0.2f, 2.7f, 3f), step, step, "Элеонора",
+            "«Расспроси констебля. А я буду ждать у соборной арки: там мы с тобой слышали колокол».", 6.5f,
+            (k, t) =>
+            {
+                door(1f - t);
+                her.Walk(t / 6f, t, step, V(2.8f, 0.05f, 1.5f), V(2.8f, 0, 9f));
+                Watching(her.root.position + V(0, 1.2f, 0));
+            });
+        yield return CutShot(V(-0.4f, 2.5f, 8.6f), V(0.6f, 2.1f, 11.6f), V(2.8f, 1.3f, 10f), V(3.6f, 1.3f, 15f), "",
+            "Она встаёт у арки. Золотая метка на экране всегда показывает, куда идти дальше.", 6f,
+            (k, t) =>
+            {
+                her.Walk(t / 4.2f, t, V(2.8f, 0, 9f), V(2.8f, 0, 12.5f), V(3.6f, 0, 15f));
+                if (t > 4.2f) her.Face(V(0, 0, 13f));
+                Watching(her.root.position + V(0, 1.2f, 0));
+            });
+    }
+
+    // Элеонора доходит до своего места: видно, откуда она взялась.
+    IEnumerator Arrives(Vector3 from, Vector3 to, string how, string line, params Vector3[] path)
+    {
+        var her = Eleanor();
+        if (her == null) yield break;
+        HideHero();
+        var end = path[path.Length - 1];
+        yield return CutShot(from, to, path[0], end, "", how, 6f,
+            (k, t) =>
+            {
+                her.Walk(t / 5.2f, t, path);
+                Watching(her.root.position + V(0, 1.2f, 0));
+            });
+        var toward = to - end;
+        toward.y = 0;
+        toward.Normalize();
+        yield return CutShot(end + toward * 2.8f + V(0, 1.65f, 0), end + toward * 2.1f + V(0, 1.6f, 0), end + V(0, 1.3f, 0), end + V(0, 1.4f, 0),
+            "Элеонора", line, 5f, (k, t) => her.Face(Hero.View.transform.position), 45f);
+    }
+
+    IEnumerator WorkshopEleanor() => Arrives(V(-1.2f, 2.3f, 55f), V(-0.6f, 2.1f, 56.5f),
+        "Шаги за спиной. Элеонора прошла в мастерскую следом за вами и догнала вас у машины.",
+        "«Третья пластина пуста. Кто-то вынул её раньше нас, Артур».", V(0.4f, 0, 69f), V(1f, 0, 64f), V(2.6f, 0, 60.5f));
+
+    IEnumerator AsylumEleanor() => Arrives(V(-0.4f, 2.2f, 39.2f), V(0f, 2f, 39f),
+        "Пока вы разбирали приказ, Элеонора прошла через южное крыло и нашла вас у камеры.",
+        "«Ключ от архива у тебя. Поговори со мной, прежде чем идти вниз».", V(0.8f, 0, 31.5f), V(1.7f, 0, 35.5f), V(2.6f, 0, 38.6f));
+
+    IEnumerator CathedralEleanor() => Arrives(V(0.4f, 2.8f, 17.5f), V(2.2f, 2.5f, 19f),
+        "Элеонора спускается в собор следом и обходит площадки, чтобы встать у правого рычага машины.",
+        "«Я буду держать заслонку. Только скажи какую».", V(3f, 0, 15f), V(5.4f, 0, 19f), V(7.2f, 0, 22.5f));
+
+    // Порядок трёх мест у камеры: куда смотреть и где совмещать.
+    IEnumerator Cell()
+    {
+        HideHero();
+        IEnumerator Spot3(string name, Vector3 fallback, Vector3 from, string text)
+        {
+            var found = Root(name);
+            var at = found ? found.transform.position : fallback;
+            var pin = Temporary("Pin", at + V(0, 1.35f, 0)).transform;
+            var gold = Hex("FFC24A");
+            Fx.Part(pin, PrimitiveType.Cube, Vector3.zero, Vector3.one * 0.14f, Fx.Mat(gold, true)).transform.localRotation = Quaternion.Euler(45, 0, 45);
+            Fx.Part(pin, PrimitiveType.Cylinder, V(0, -0.65f, 0), V(0.015f, 0.55f, 0.015f), Fx.Mat(gold, true));
+            var light = Glow(pin, gold, 3f);
+            Sounds.Play(Sfx.Mystic);
+            yield return CutShot(from, Vector3.Lerp(from, at + V(0, 1.2f, 0), 0.25f), at + V(0, 0.5f, 0), at + V(0, 0.4f, 0), "", text, 5f,
+                (k, t) =>
+                {
+                    pin.position = at + V(0, 1.35f + Mathf.Sin(t * 4f) * 0.07f, 0);
+                    pin.Rotate(0, 90f * Time.deltaTime, 0, Space.World);
+                    light.intensity = 2f + Mathf.Sin(t * 5f);
+                });
+            pin.gameObject.SetActive(false);
+        }
+        yield return Spot3("Эхо у матраса", V(-3.4f, 0, 38.4f), V(-2.1f, 2.5f, 36f), "Первое: эхо у матраса. Там ученик прячет листок.");
+        yield return Spot3("Эхо в стекле", V(-4.4f, 0, 33.4f), V(-2f, 2.1f, 35.6f), "Второе: эхо в стекле шкафа. В отражении видно то, чего не видно прямо.");
+        yield return Spot3("Упавший поднос", V(-2.6f, 0, 37.2f), V(-4.1f, 2.6f, 35.1f),
+            "Третье: упавший поднос. Он звенит в обоих эхо, по этому звуку их и совмещают. Метка на экране ведёт по порядку.");
+    }
+
+    // ---------- концовки ----------
+
+    IEnumerator EndDawn()
+    {
+        var her = Eleanor();
+        Place(V(0.9f, 0.05f, 26.4f), V(0, 0, 28f));
+        undo.Add(() => Reaching(0));
+        var spin = Wheels();
+        Sounds.Play(Sfx.CycleStop);
+        yield return CutShot(V(-2.4f, 1.9f, 23.4f), V(-1.6f, 1.7f, 24.4f), V(0.7f, 1.2f, 27.4f), V(0.7f, 1.2f, 27.4f), "",
+            "Артур берётся за настоящий тормоз и тянет его на себя.", 5f,
+            (k, t) =>
+            {
+                Reaching(Span(t, 0.2f, 1f));
+                spin(Mathf.Lerp(6f, 0f, (t - 1.2f) / 3.2f));
+            });
+        var sun = Glow(Temporary("Dawn", V(0, 12f, 20f)).transform, Hex("FFCE8E"), 40f);
+        sun.type = LightType.Directional;
+        sun.transform.rotation = Quaternion.Euler(32f, -28f, 0);
+        Sounds.Play(Sfx.CaseClosed);
+        yield return CutShot(V(0, 2.8f, 17f), V(0, 5f, 13f), V(0, 4f, 30f), V(0, 7f, 34f), "",
+            "Шестерни встают одна за другой. Дождь над Лондоном прекращается. Впервые за много ночей наступает рассвет.", 6.5f,
+            (k, t) => { spin(0); Reaching(0); sun.intensity = 2.6f * k; }, 62f);
+        yield return CutShot(V(-1.9f, 1.9f, 23.2f), V(-1.4f, 1.75f, 23.9f), V(2f, 1.3f, 25f), V(1.4f, 1.3f, 26.1f), "Элеонора",
+            "«Слышишь, Артур? Бьют семь. Самые обычные семь».", 6f,
+            (k, t) =>
+            {
+                spin(0);
+                sun.intensity = 2.6f;
+                if (her == null) return;
+                her.Walk(t / 4f, t, V(7.2f, 0, 22.5f), V(3.8f, 0, 24.2f), V(1.9f, 0, 25.9f));
+                if (t > 4f) her.Face(Hero.transform.position);
+            });
+    }
+
+    IEnumerator EndSacrifice()
+    {
+        var her = Eleanor();
+        Place(V(0.9f, 0.05f, 26.4f), V(0, 0, 28f));
+        undo.Add(() => Reaching(0));
+        var spin = Wheels();
+        Sounds.Play(Sfx.CycleRewind);
+        yield return CutShot(V(-2.4f, 1.9f, 23.4f), V(-1.6f, 1.7f, 24.4f), V(0.7f, 1.2f, 27.4f), V(0.7f, 1.3f, 27.4f), "",
+            "Артур открывает аварийный протокол: колокол, песочные часы, луна, ключ.", 5f,
+            (k, t) => { Reaching(Span(t, 0.2f, 1f)); spin(1f + 8f * k); });
+        var heart = V(0, 1.4f, 27.4f);
+        var memories = Enumerable.Range(0, 28).Select(i =>
+        {
+            var one = Temporary("Memory " + i, heart).transform;
+            Fx.Part(one, PrimitiveType.Sphere, Vector3.zero, Vector3.one * (0.09f + i % 3 * 0.04f), Fx.Mat(i % 4 == 0 ? Fx.Present : Fx.Past, true));
+            return one;
+        }).ToArray();
+        var glow = Glow(Temporary("Heart", heart).transform, Fx.Past, 14f);
+        Sounds.Play(Sfx.Mystic);
+        yield return CutShot(V(0, 2.4f, 18f), V(0, 4.2f, 15f), V(0, 2.5f, 28f), V(0, 6f, 28f), "",
+            "Машина отдаёт городу всё, что забрала: чужие минуты, имена, голоса.", 6.5f,
+            (k, t) =>
+            {
+                spin(9f);
+                Reaching(0);
+                glow.intensity = 3f + 4f * k;
+                for (var i = 0; i < memories.Length; i++)
+                {
+                    var way = Mathf.Max(0, t - i * 0.12f);
+                    var a = i * 2.4f + way * 1.3f;
+                    memories[i].position = heart + V(Mathf.Cos(a) * way * 1.2f, way * (1f + i % 5 * 0.25f), Mathf.Sin(a) * way * 0.9f - way * 0.6f);
+                }
+            }, 62f);
+        foreach (var m in memories) m.gameObject.SetActive(false);
+        var shape = Hero.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray();
+        undo.Add(() => { foreach (var r in shape) if (r) r.enabled = true; });
+        var self = Glow(Temporary("Fade", Hero.transform.position + V(0, 1.2f, 0)).transform, Fx.Past, 5f);
+        Sounds.Play(Sfx.CycleShatter);
+        yield return CutShot(V(-1.4f, 1.8f, 24f), V(-0.8f, 1.6f, 24.7f), V(0.9f, 1.1f, 26.4f), V(0.9f, 1.2f, 26.4f), "",
+            "Цена — его собственное место в этой временной линии.", 6f,
+            (k, t) =>
+            {
+                spin(2f);
+                var gone = Mathf.RoundToInt(Span(t, 0.8f, 3.6f) * shape.Length);
+                for (var i = 0; i < shape.Length; i++) if (shape[i]) shape[i].enabled = i >= gone;
+                self.intensity = Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 5f)) * 5f;
+            }, 45f);
+        yield return CutShot(V(-1.8f, 2.5f, 22f), V(-1.2f, 2.3f, 16f), V(7f, 1.2f, 22f), V(1.2f, 1.2f, 9f), "",
+            "Элеонора выходит из собора одна. Она всё ещё помнит, что должна кого-то дождаться.", 7f,
+            (k, t) =>
+            {
+                spin(0.3f);
+                if (her == null) return;
+                her.Walk(t / 6.5f, t, V(7.2f, 0, 22.5f), V(4f, 0, 18f), V(1.2f, 0, 9f));
+                Watching(her.root.position + V(0, 1.2f, 0));
+            });
+    }
+
+    IEnumerator EndMidnight()
+    {
+        var stage = Stage("ending");
+        Place(V(0, 0.05f, 24.4f), V(0, 0, 26.4f));
+        var spin = Wheels();
+        Sounds.Play(Sfx.Mystic);
+        yield return CutShot(V(2f, 1.55f, 23.8f), V(1.35f, 1.35f, 24.7f), V(0, 0.9f, 26.4f), V(0, 0.9f, 26.4f), "Эмили",
+            "«Папа, посмотри рисунок…»", 5.5f, (k, t) => spin(0.2f), 45f);
+        StartCoroutine(M.Sounds.ThirteenBells());
+        yield return CutShot(V(0.8f, 2.8f, 20f), V(0, 4.4f, 16f), V(0, 2f, 28f), V(0, 5f, 30f), "",
+            "Прежде чем он успевает ответить, звучит тринадцатый удар. Машина раскручивается назад.", 6.5f,
+            (k, t) => spin(-1f - 22f * k), 62f);
+        if (stage) stage.SetActive(false);
+        yield return CutShot(V(1.4f, 1.7f, 22.2f), V(1f, 1.65f, 23f), V(0, 1.4f, 24.4f), V(0, 1.5f, 24.4f), "",
+            "Темнота. Дождь. Где-то в кабинете часы снова идут назад.", 5.5f,
+            (k, t) => { spin(-23f); eyes = Span(t, 1f, 4f); }, 45f);
+    }
+}

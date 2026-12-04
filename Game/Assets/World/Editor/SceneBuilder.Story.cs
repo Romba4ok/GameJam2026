@@ -63,6 +63,18 @@ public static partial class SceneBuilder
         stage.SetActive(false);
     }
 
+    // Эмили у машины: нужна только концовке «Снова полночь».
+    static void EndingStage(Vector3 at)
+    {
+        var stage = Group("Cutscene ending", at);
+        var girl = Node("Emily", at, 180, stage.transform);
+        Haunt(Human(girl, "Eleanor"));
+        girl.localScale = Vector3.one * 0.62f;
+        girl.gameObject.AddComponent<Shimmer>();
+        Point(stage.transform, new Vector3(0, 1.5f, -0.7f), "6FC4EA", 4.5f, 1.8f);
+        stage.SetActive(false);
+    }
+
     // Вещь лежит на столе и берётся из окна стола: сама в мире не выбирается.
     static void OnDesk(GameObject table, GameObject thing)
     {
