@@ -23,3 +23,13 @@
 ```powershell
 & "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" -b --factory-startup --python tools/blender/enemies.py -- Game/Assets/Art/Characters/Enemies tools/blender/previews
 ```
+
+## Анимации Часового
+Скрипт `clockwork_anim.py`, видео `previews/clockwork_anim.mp4`. Клипы отдельными файлами (Unity берёт клип из `Модель@Клип.fbx`), 24 к/с:
+- `Clockwork@Walk.fbx`: ходьба, 32 кадра (1.33 с), петля — включить Loop Time. Шаг ~1.33 м за цикл, то есть скорость ~1 м/с.
+- `Clockwork@Attack.fbx`: удар правой рукой сверху, 40 кадров; замах до 16-го кадра, удар на 20-м, возврат к 40-му.
+- Двигаются только части (`Body`, `Arm_L/R`, `Leg_L/R`, `Gear`, `Core`, `Shutter`), корень `Clockwork` стоит на месте: перемещает врага игра.
+
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" -b --factory-startup --python tools/blender/clockwork_anim.py -- Game/Assets/Art/Characters/Enemies [<папка кадров видео>]
+```

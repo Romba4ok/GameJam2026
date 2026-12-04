@@ -433,4 +433,5 @@ def main():
         render(out, top, {}, cfg, fast="--fast" in sys.argv)
 
 
-main()
+if __name__ == "__main__":  # clockwork_anim.py берёт отсюда модели, не запуская сборку
+    main()
