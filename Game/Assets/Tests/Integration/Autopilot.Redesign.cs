@@ -224,10 +224,7 @@ public partial class Autopilot
         var folder = Path.Combine(shots, "rec_" + name);
         Directory.CreateDirectory(folder);
         var feet = new[] { Fx.Find(P.transform, "LeftFoot"), Fx.Find(P.transform, "RightFoot") };
-        var was = new Vector3[2];
-        var root = At;
-        float slip = 0, travel = 0, floor = At.y;
-        var planted = -1;
+        var track = new List<(Vector3 left, Vector3 right, Vector3 root)>();
         Time.captureFramerate = fps;
         for (var i = 0; i < Mathf.RoundToInt(seconds * fps); i++)
         {
@@ -238,21 +235,7 @@ public partial class Autopilot
             P.View.enabled = camera == null;
             if (camera != null) P.View.Lens.transform.SetPositionAndRotation(camera.Value.from, Quaternion.LookRotation(camera.Value.at - camera.Value.from));
             yield return new WaitForEndOfFrame();
-            // Опорная стопа — нижняя, стоящая у пола: сколько она проехала, пока оставалась опорой.
-            var low = feet[0].position.y <= feet[1].position.y ? 0 : 1;
-            var grounded = feet[low].position.y - Mathf.Min(feet[0].position.y, feet[1].position.y) < 0.001f && feet[low].position.y - floor < 0.2f;
-            var step = At - root;
-            step.y = 0;
-            if (i > 0 && grounded && planted == low && step.magnitude > 0.002f)
-            {
-                var drift = feet[low].position - was[low];
-                drift.y = 0;
-                slip += drift.magnitude;
-                travel += step.magnitude;
-            }
-            planted = grounded ? low : -1;
-            for (var f = 0; f < 2; f++) was[f] = feet[f].position;
-            root = At;
+            track.Add((feet[0].position, feet[1].position, At));
             var frame = ScreenCapture.CaptureScreenshotAsTexture();
             File.WriteAllBytes(Path.Combine(folder, $"{i:000}.jpg"), frame.EncodeToJPG(88));
             Destroy(frame);
@@ -260,6 +243,23 @@ public partial class Autopilot
         Time.captureFramerate = 0;
         P.Push = null;
         P.View.enabled = true;
+        // Опора: щиколотка два кадра подряд не выше 3 см над самой низкой за запись. Сколько она при этом проехала по полу.
+        var floor = track.Min(t => Mathf.Min(t.left.y - t.root.y, t.right.y - t.root.y));
+        float slip = 0, travel = 0;
+        for (var i = 1; i < track.Count; i++)
+        {
+            var step = track[i].root - track[i - 1].root;
+            step.y = 0;
+            if (step.magnitude < 0.002f) continue;
+            foreach (var (now, before) in new[] { (track[i].left, track[i - 1].left), (track[i].right, track[i - 1].right) })
+            {
+                if (now.y - track[i].root.y - floor > 0.03f || before.y - track[i - 1].root.y - floor > 0.03f) continue;
+                var drift = now - before;
+                drift.y = 0;
+                slip += drift.magnitude;
+                travel += step.magnitude;
+            }
+        }
         if (travel > 0.5f) Debug.Log($"AUTOTEST SLIP {name} ({fps} к/с): опорная стопа проехала {slip:0.00} м на {travel:0.00} м пути — {slip / travel:P0}");
     }
 
