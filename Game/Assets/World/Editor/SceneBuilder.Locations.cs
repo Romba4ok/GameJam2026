@@ -44,6 +44,20 @@ public static partial class SceneBuilder
         return root;
     }
 
+    // Прячет мелкие предметы модели на участке пола: там стоят объекты сюжета.
+    static void Clear(Transform root, float xMin, float xMax, float zMin, float zMax)
+    {
+        foreach (Transform part in root)
+        {
+            var views = part.GetComponentsInChildren<Renderer>();
+            if (views.Length == 0) continue;
+            var b = views[0].bounds;
+            foreach (var view in views) b.Encapsulate(view.bounds);
+            if (b.size.x < 4 && b.size.z < 4 && b.min.y < 2.5f && b.center.x > xMin && b.center.x < xMax && b.center.z > zMin && b.center.z < zMax)
+                part.gameObject.SetActive(false);
+        }
+    }
+
     static Light Glow(Vector3 at, string hex, float range, float intensity, bool shadows = false)
     {
         var light = Point(Group("Fill light", at).transform, Vector3.zero, hex, range, intensity);

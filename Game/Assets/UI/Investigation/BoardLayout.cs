@@ -19,15 +19,16 @@ public static class BoardLayout
         On(55, 55, 260, 320), On(1285, 55, 260, 320), On(55, 415, 260, 320), On(1285, 415, 260, 320),
     };
     static readonly Rect[] Many = (from x in new[] { 441, 969, 242, 1168, 43, 1367 } from y in new[] { 45, 289, 533 } select On(x, y, 190, 232)).ToArray();
+    static readonly Rect[] Crowd = (from x in new[] { 441, 969, 242, 1168, 43, 1367 } from y in new[] { 38, 221, 404, 587 } select On(x, y, 190, 176)).ToArray();
     static readonly Rect FewCentre = On(570, 150, 415, 490), SomeCentre = On(630, 170, 340, 450), ManyCentre = On(640, 190, 320, 420);
 
-    public static bool Portrait(string id) => id.StartsWith("testimony_") || id == "photo_emily";
+    public static bool Portrait(string id) => id.StartsWith("testimony_") || id == "emily_drawing";
 
     // Место по умолчанию зависит только от порядка находок: новые улики не сдвигают прежние, пока не меняется размер карточек.
     public static Dictionary<string, Rect> Arrange(IList<string> cards)
     {
         var others = cards.Count(id => id != "pocket_watch");
-        var slots = new List<Rect>(others <= 4 ? Few : others <= 8 ? Some : Many);
+        var slots = new List<Rect>(others <= 4 ? Few : others <= 8 ? Some : others <= 18 ? Many : Crowd);
         var centre = others <= 4 ? FewCentre : others <= 8 ? SomeCentre : ManyCentre;
         var result = new Dictionary<string, Rect>();
         if (cards.Contains("pocket_watch")) result["pocket_watch"] = centre;
@@ -40,7 +41,7 @@ public static class BoardLayout
             // В крупной композиции портреты идут налево, бумаги направо, как на листе дела.
             var order = others > 4 ? Enumerable.Range(0, slots.Count) : (Portrait(id) ? new[] { 0, 1, 2, 3, 4 } : new[] { 2, 3, 0, 1, 4 }).Where(i => i < slots.Count);
             var free = order.Where(i => !taken[i]).DefaultIfEmpty(-1).First();
-            // shortcut: больше 19 улик в игре нет; если появятся, лишние лягут стопкой — тогда нужен масштаб доски.
+            // shortcut: больше 25 улик в игре нет; если появятся, лишние лягут стопкой — тогда нужен масштаб доски.
             if (free < 0) result[id] = Clamped(slots[spare % slots.Count].center + Vector2.one * 26f * (1 + spare++ / slots.Count), slots[0].size);
             else
             {

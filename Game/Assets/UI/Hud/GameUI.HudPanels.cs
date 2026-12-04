@@ -578,15 +578,15 @@ public partial class GameUI
         var target = boss && !boss.IsDead ? boss : aimed && !aimed.IsDead ? aimed : null;
         if (!target) return;
         var isBoss = target == boss;
-        var state = isBoss ? boss.Phase * 2 + (boss.Shielded ? 1 : 0) : 0;
+        var state = isBoss ? boss.Destroyed : 0;
         if (target != hudTarget || state != targetState)
         {
             hudTarget = target;
             targetState = state;
-            targetText = !isBoss || boss.Phase == 1 ? target.Title : target.Title + (boss.Shielded ? " — щит: остановите время и разбейте якоря" : " — беззащитен");
+            targetText = isBoss ? target.Title + $" — временные якоря: {3 - boss.Destroyed} из 3" : target.Title;
         }
         var width = isBoss ? 500f : 300f;
-        var part = isBoss ? boss.Health / boss.MaxHealth : target.Health / target.MaxHealth;
+        var part = isBoss ? (3 - boss.Destroyed) / 3f : target.Health / target.MaxHealth;
         Tinted(HudArt("backdrop"), Around(hudW / 2, 45, width + 180, 110), new Color(1, 1, 1, 0.8f));
         HudWords(Around(hudW / 2, 28, width, 28), targetText, targetText.Length > 34 ? 19 : 24, Cream);
         var bar = Around(hudW / 2, 60, width + 24, 24);

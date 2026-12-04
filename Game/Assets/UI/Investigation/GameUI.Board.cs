@@ -507,12 +507,14 @@ public partial class GameUI
     }
 
     static (string name, string note) BoardCaption(string id) =>
-        id == "testimony_constable" ? ("Констебль Хейл", "показания") : id == "testimony_eleanor" ? ("Элеонора", "показания") :
-        id == "testimony_witness" ? ("Свидетель из петли", "показания") : id == "photo_emily" ? ("Эмили", "фотография") : (ItemDb.Items[id].name, "");
+        id == "testimony_hale" ? ("Констебль Хейл", "показания") : id == "testimony_eleanor" ? ("Элеонора", "показания") :
+        id == "emily_drawing" ? ("Эмили", "рисунок") : (ItemDb.Items[id].name, "");
 
     static string BoardPortrait(string id) =>
-        id == "testimony_constable" ? "portrait_constable" : id == "testimony_eleanor" ? "portrait_eleanor" :
-        id == "testimony_witness" ? "portrait_witness" : id == "photo_emily" ? "portrait_emily" : "";
+        id == "testimony_hale" ? "portrait_constable" : id == "testimony_eleanor" ? "portrait_eleanor" :
+        id == "emily_drawing" ? "portrait_emily" : "";
+
+    static bool BoardNews(string id) => id == "doc_future_newspaper" || id.StartsWith("doc_news_");
 
     // Текст газеты в кавычках — её настоящий заголовок.
     static string BoardHeadline(string text)
@@ -543,7 +545,7 @@ public partial class GameUI
         Stamp(boardShade, shade, alpha * (0.85f - lift * 0.25f));
         var portrait = BoardPortrait(id);
         var item = ItemDb.Items[id];
-        var paper = id == "doc_newspaper" ? "news" : portrait != "" || id == "pocket_watch" || id.StartsWith("echo_") ? "photo" : "paper";
+        var paper = BoardNews(id) ? "news" : portrait != "" || id == "pocket_watch" || id.StartsWith("echo_") ? "photo" : "paper";
         Picture(BoardArt(paper), Grown(rect, 4), alpha, light);
 
         var caption = captioned ? Mathf.Clamp(rect.height * 0.23f, 54f, 80f) : 18f;
@@ -553,8 +555,8 @@ public partial class GameUI
             BoardCover(BoardArt(portrait), area, alpha, light);
             Border(area, new Color(0.16f, 0.1f, 0.05f), alpha * 0.85f);
         }
-        else if (id == "doc_newspaper") BoardNewspaper(BoardHeadline(item.description), area, alpha);
-        else if (id == "doc_commission") Picture(BoardArt("blueprint"), Fitted(BoardArt("blueprint"), Grown(area, 4)), alpha);
+        else if (BoardNews(id)) BoardNewspaper(BoardHeadline(item.description), area, alpha);
+        else if (id == "doc_protocol_partial") Picture(BoardArt("blueprint"), Fitted(BoardArt("blueprint"), Grown(area, 4)), alpha);
         else Lying(ItemIcon(id), area, alpha, 4f, light);
 
         if (!captioned) return;

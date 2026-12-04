@@ -15,32 +15,19 @@ public partial class GameUI
         else Open("debug");
     }
 
-    // Минимальный сюжетный контекст для главы: всё, что идёт раньше неё.
-    public void DebugGo(string location)
+    // Минимальный сюжетный контекст для точки проверки: всё, что идёт раньше неё.
+    public void DebugGo(string checkpoint)
     {
-        var chapters = location == "Office" ? 0 : location == "London" ? 1 : location == "Clockmaker" ? 3 :
-            location == "Asylum" ? 5 : location == "Archive" ? 6 : 7;
         M.Playing = true;
-        if (location == "Archive" || location == "Cathedral")
-        {
-            if (!S.Inventory.IsSpent("memory_lullaby")) S.Inventory.Add("memory_lullaby");
-            S.SetFlag("asylum_anchor");
-            S.Restored.Add("asylum_bridge");
-        }
-        foreach (var quest in Quests.All.Take(chapters))
-        {
-            foreach (var stage in quest.stages) S.SetFlag(stage[0]);
-        }
-        if (chapters >= 3)
-            foreach (var id in new[] { "testimony_constable", "testimony_eleanor", "echo_alley", "key_workshop" }) S.Inventory.Add(id);
-        if (chapters >= 5) S.Inventory.Add("doc_commission");
-        if (chapters >= 7)
-        {
-            S.Inventory.Add("doc_medical");
-            S.Inventory.Add("photo_emily");
-        }
-        M.Travel(location);
+        var location = Checkpoints.Prepare(S, checkpoint);
+        if (location == null) return;
+        foreach (var a in Progression.Required(S.Flags)) S.Progression.Grant(a, M.Player);
+        M.Travel(location, DebugSpot(checkpoint));
     }
+
+    static Vector3? DebugSpot(string checkpoint) =>
+        checkpoint == "gate" ? new Vector3(0, 0.05f, 22f) : checkpoint == "lift" ? new Vector3(0, 0.05f, 43.5f)
+        : checkpoint == "apprentice" ? new Vector3(0, 0.05f, 33f) : checkpoint == "boss" ? new Vector3(0, 0.05f, 8f) : (Vector3?)null;
 
     public void DebugArena(string arena)
     {
@@ -57,16 +44,22 @@ public partial class GameUI
         EnemyFactory.Create(type, $"debug_{type}_{Time.frameCount}", hero.position + Quaternion.Euler(0, Hero.View.Yaw, 0) * Vector3.forward * 5f);
     }
 
-    public void DebugEnding(string ending)
+    // Условия любой концовки: собор после якорей.
+    public void DebugEnding(string ending, string extra = "")
     {
-        DebugGo("Cathedral");
-        if (ending == "redemption" || ending == "last_sacrifice") S.SetFlag("witness_saved");
-        if (ending == "last_sacrifice")
-        {
-            S.Inventory.Fates["memory_clockmaker"] = "restore";
-            S.Inventory.Fates["memory_emily"] = "restore";
-        }
-        GameEvents.RaiseBossDefeated("doppelganger");
+        DebugGo("boss");
+        if (ending == "last_sacrifice") { S.SetFlag("emergency_protocol_understood"); S.SetFlag("archive_cipher_complete"); }
+        if (extra != "") S.SetFlag(extra);
+        for (var i = 1; i <= 3; i++) S.AnchorDestroyed(i);
+    }
+
+    // Следующий цикл с выбранной запиской.
+    public void DebugCycle(string message)
+    {
+        DebugEnding("midnight");
+        S.LeaveMessage(message);
+        S.ChooseEnding("midnight");
+        M.NewCycle();
     }
 
     void DebugPanel()
@@ -99,33 +92,63 @@ public partial class GameUI
                 if (Button(arena)) DebugArena(arena);
             GUILayout.EndHorizontal();
 
-            GUILayout.Label("Переход к главе", label);
-            GUILayout.BeginHorizontal();
-            foreach (var location in SaveSystem.Locations)
-                if (Button(location)) DebugGo(location);
-            GUILayout.EndHorizontal();
+            GUILayout.Label("Переход к точке сюжета (состояние готовится само)", label);
+            for (var row = 0; row < Checkpoints.All.Length; row += 5)
+            {
+                GUILayout.BeginHorizontal();
+                foreach (var cp in Checkpoints.All.Skip(row).Take(5))
+                    if (Button(cp.title)) DebugGo(cp.id);
+                GUILayout.EndHorizontal();
+            }
 
-            GUILayout.Label("Ресурсы", label);
+            GUILayout.Label("Ресурсы и решения", label);
             GUILayout.BeginHorizontal();
             if (Button("+10 фрагментов")) S.Inventory.Add("fragment", 10);
-            if (Button("Воспоминание часовщика")) S.Give("memory_clockmaker");
+            if (Button("Редкое воспоминание")) S.Give("memory_lullaby");
+            if (Button("Воспоминание Эмили")) S.Give("memory_emily");
+            if (Button("Дверь камеры подпёрта")) S.SetFlag("cell_door_held");
             if (Button("Очистить инвентарь")) S.Inventory.Clear();
             GUILayout.EndHorizontal();
 
-            GUILayout.Label("Сохранения и концовки", label);
+            GUILayout.Label("Якоря босса (в соборе)", label);
+            GUILayout.BeginHorizontal();
+            for (var i = 1; i <= 3; i++)
+            {
+                var n = i;
+                if (Button("Разбить якорь " + n) && Doppelganger.Active && Doppelganger.Active.Anchors.Count == 3 && Doppelganger.Active.Anchors[n - 1])
+                {
+                    var a = Doppelganger.Active.Anchors[n - 1];
+                    a.Active = true;
+                    a.Disable();
+                }
+            }
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Концовки и циклы", label);
+            GUILayout.BeginHorizontal();
+            if (Button("Рассвет")) DebugEnding("dawn");
+            if (Button("Рассвет + ученик + Эмили")) { DebugEnding("dawn", "apprentice_saved"); S.Inventory.Fates["memory_emily"] = "keep"; }
+            if (Button("Последняя жертва")) DebugEnding("last_sacrifice");
+            if (Button("Снова полночь")) DebugEnding("midnight");
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            foreach (var m in Inheritance.Messages)
+                if (Button("Цикл: " + m.id.Substring(4))) DebugCycle(m.id);
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label("Сохранения", label);
             GUILayout.BeginHorizontal();
             if (Button("Сохранить")) M.Save();
             if (Button("Загрузить") && !M.Continue()) Notify("Нет рабочего сохранения.");
             if (Button("Стереть")) SaveSystem.Erase();
-            foreach (var ending in Endings.All.Keys)
-                if (Button(Endings.All[ending][0])) DebugEnding(ending);
             GUILayout.EndHorizontal();
 
-            var info = $"FPS {fps:0} · версия {Application.version} · локация {M.LoadedLocation} · цикл {S.Cycles + 1}\n" +
+            var info = $"FPS {fps:0} · версия {Application.version} · сборка {(Debug.isDebugBuild ? "тестовая" : "релиз")} · локация {M.LoadedLocation} · цикл {S.Cycles + 1}\n" +
                        $"Квест: {S.Quests.Current()?.id} — {S.Quests.Objective(S.Flags)}\n" +
                        $"Время: стоп {TimeController.StopLeft:0.0}, замедление {TimeController.SlowLeft:0.0}\n" +
                        $"Враги: {string.Join(", ", FindObjectsByType<Enemy>(FindObjectsSortMode.None).Select(e => $"{e.Id} {e.Health:0} {e.Current}/{e.Clock.State}"))}\n" +
-                       $"Способности: {string.Join(", ", S.Progression.Abilities)}\nФлаги: {string.Join(", ", S.Flags)}";
+                       $"Способности: {string.Join(", ", S.Progression.Abilities)} · улучшения: {string.Join(", ", S.Progression.Upgrades)}\n" +
+                       $"Записка: оставлена {S.Message}, получена {S.Inherited} · достижения {S.Unlocked.Count}/{Achievements.All.Length}\nФлаги: {string.Join(", ", S.Flags)}";
             GUILayout.Label(info, small);
             GUILayout.EndScrollView();
             GUILayout.BeginHorizontal();

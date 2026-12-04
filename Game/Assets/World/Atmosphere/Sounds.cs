@@ -260,6 +260,28 @@ public class Sounds : MonoBehaviour
 
     public void Click() => effects.PlayOneShot(click);
 
+    // Сюжетные звуки. Каждый сопровождается надписью на экране: головоломки проходимы без звука.
+    public static void Bell(float volume = 1f)
+    {
+        if (instance) instance.effects.PlayOneShot(instance.bell, volume);
+    }
+
+    public static void Knock()
+    {
+        if (instance) instance.StartCoroutine(instance.Knocks());
+    }
+
+    IEnumerator Knocks()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            effects.pitch = 0.7f;
+            effects.PlayOneShot(clips[(int)Sfx.Door], 0.9f);
+            yield return new WaitForSecondsRealtime(0.32f);
+        }
+        effects.pitch = 1f;
+    }
+
     public IEnumerator ThirteenBells()
     {
         for (var i = 0; i < 13; i++)

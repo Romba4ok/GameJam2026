@@ -15,33 +15,33 @@ public static class BoardTests
         Check(BoardNotes.Cards(s.Inventory).Count == 0, "доска пуста, пока нет находок");
         s.Give("pocket_watch");
         s.Give("revolver");
-        s.Give("testimony_constable");
+        s.Give("testimony_hale");
         s.Give("testimony_eleanor");
         s.Give("testimony_eleanor");
         s.Inventory.Add("fragment", 3);
         Check(BoardNotes.Cards(s.Inventory).Count == 3, "на доске только найденные улики, по одной карточке");
-        Check(!Link("testimony_constable", "testimony_constable"), "нельзя связать улику с самой собой");
-        Check(!Link("testimony_constable", "echo_alley") && !Link("testimony_constable", "revolver") && !Link("testimony_constable", "нет"),
+        Check(!Link("testimony_hale", "testimony_hale"), "нельзя связать улику с самой собой");
+        Check(!Link("testimony_hale", "doc_chronology") && !Link("testimony_hale", "revolver") && !Link("testimony_hale", "нет"),
             "ненайденные и посторонние предметы не связываются");
-        Check(Link("testimony_constable", "testimony_eleanor") && !Link("testimony_eleanor", "testimony_constable") && board.Links.Count == 1, "одна нить на пару");
-        Check(board.Unlink("testimony_eleanor", "testimony_constable", s.Flags) && board.Links.Count == 0, "свою нить можно снять");
+        Check(Link("testimony_hale", "testimony_eleanor") && !Link("testimony_eleanor", "testimony_hale") && board.Links.Count == 1, "одна нить на пару");
+        Check(board.Unlink("testimony_eleanor", "testimony_hale", s.Flags) && board.Links.Count == 0, "свою нить можно снять");
 
-        s.Give("echo_alley");
+        s.Give("doc_chronology");
         s.Give("doc_letter");
-        Link("testimony_constable", "testimony_eleanor");
-        Link("echo_alley", "testimony_eleanor");
+        Link("testimony_hale", "testimony_eleanor");
+        Link("doc_chronology", "testimony_eleanor");
         Link("doc_letter", "pocket_watch");
-        var group = board.Group("testimony_constable", s.Inventory, s.Flags);
+        var group = board.Group("testimony_hale", s.Inventory, s.Flags);
         Check(group.Count == 3 && !group.Contains("doc_letter"), "предположение — все улики, связанные нитями");
         var fragments = s.Inventory.Count("fragment");
-        Check(!s.Conclude(new[] { "testimony_constable", "doc_letter" }).ok && s.Inventory.Count("fragment") == fragments && !s.Has("alibi_solved"), "ошибочный вывод ничего не меняет");
-        Check(s.Conclude(group).ok && s.Inventory.Count("key_workshop") == 1, "вывод по связанным уликам принят");
+        Check(!s.Conclude(new[] { "testimony_hale", "doc_letter" }).ok && s.Inventory.Count("fragment") == fragments && !s.Has("alibi_reconstructed"), "ошибочный вывод ничего не меняет");
+        Check(s.Conclude(group).ok && s.Has("alibi_reconstructed"), "вывод по связанным уликам принят");
         var rewarded = s.Inventory.Count("fragment");
         Check(!s.Conclude(group).ok && s.Inventory.Count("fragment") == rewarded, "повторный вывод не даёт награду");
         var threads = board.Threads(s.Inventory, s.Flags);
         Check(threads.Count(t => t.confirmed) == 2 && threads.Count == 3, "улики раскрытого вывода соединены подтверждёнными нитями");
-        Check(!board.Unlink("testimony_constable", "testimony_eleanor", s.Flags) && !Link("testimony_constable", "echo_alley"), "подтверждённую связь не снять и не повторить");
-        Check(board.Group("testimony_constable", s.Inventory, s.Flags).Count == 1, "доказанные нити не входят в новое предположение");
+        Check(!board.Unlink("testimony_hale", "testimony_eleanor", s.Flags) && !Link("testimony_hale", "doc_chronology"), "подтверждённую связь не снять и не повторить");
+        Check(board.Group("testimony_hale", s.Inventory, s.Flags).Count == 1, "доказанные нити не входят в новое предположение");
 
         board.Places["doc_letter"] = new Vector2(0.25f, 0.75f);
         board.Seen.Add("doc_letter");
@@ -86,9 +86,9 @@ public static class BoardTests
         var papers = all.Where(id => id != "pocket_watch").Take(8).ToList();
         var without = BoardLayout.Arrange(papers.Take(3).ToList());
         Check(without.Count == 3 && without.Values.Distinct().Count() == 3, "раскладка без часов тоже не накладывается");
-        var first = BoardLayout.Arrange(new[] { "pocket_watch", "testimony_constable", "doc_newspaper" });
-        var more = BoardLayout.Arrange(new[] { "pocket_watch", "testimony_constable", "doc_newspaper", "testimony_eleanor" });
-        Check(first.All(p => more[p.Key] == p.Value) && first["testimony_constable"].x < first["pocket_watch"].x && first["doc_newspaper"].x > first["pocket_watch"].x,
+        var first = BoardLayout.Arrange(new[] { "pocket_watch", "testimony_hale", "doc_future_newspaper" });
+        var more = BoardLayout.Arrange(new[] { "pocket_watch", "testimony_hale", "doc_future_newspaper", "testimony_eleanor" });
+        Check(first.All(p => more[p.Key] == p.Value) && first["testimony_hale"].x < first["pocket_watch"].x && first["doc_future_newspaper"].x > first["pocket_watch"].x,
             "новая улика не двигает прежние; портреты слева, бумаги справа");
 
         var far = BoardLayout.Clamped(new Vector2(9000, -9000), new Vector2(290, 335));

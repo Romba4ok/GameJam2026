@@ -8,7 +8,7 @@ public partial class GameUI
     static readonly (float at, Sfx sfx)[] ExpiredCues = { (ExpiredLayout.WorldStops, Sfx.CycleStop), (1.62f, Sfx.CycleShatter) };
 
     float expiredStart, expiredPressed = -1f, expiredSkipped = -9f, expiredHover = -1f, expiredTick;
-    int expiredCycle, expiredLost, expiredCue;
+    int expiredCycle, expiredLost, expiredCue, expiredDeaths;
 
     public int ExpiredCycle => expiredCycle;
     public int ExpiredLost => expiredLost;
@@ -22,7 +22,8 @@ public partial class GameUI
     // Итоги фиксируются при открытии и не меняются, пока экран на месте.
     public void ExpiredOpen(int lost)
     {
-        expiredCycle = S.Cycles; // Inherit уже посчитал завершённый цикл
+        expiredCycle = S.Cycles + 1; // гибель не начинает новую ночь
+        expiredDeaths++;
         expiredLost = lost;
         expiredStart = Time.unscaledTime;
         expiredPressed = expiredHover = -1f;
@@ -36,7 +37,7 @@ public partial class GameUI
 
     public void ExpiredSkip()
     {
-        if (Panel != "death" || expiredPressed >= 0 || !ExpiredLayout.CanSkip(expiredCycle, Time.unscaledTime - expiredStart)) return;
+        if (Panel != "death" || expiredPressed >= 0 || !ExpiredLayout.CanSkip(expiredDeaths, Time.unscaledTime - expiredStart)) return;
         expiredStart = Time.unscaledTime - ExpiredLayout.Ready;
         expiredSkipped = Time.unscaledTime;
         expiredCue = ExpiredCues.Length;
@@ -238,7 +239,7 @@ public partial class GameUI
             Tinted(MenuArt("glow"), new Rect(Mathf.Lerp(-180f, rect.width, sweep), -50, 180, rect.height + 100), new Color(1, 1, 1, 0.4f * alpha));
             GUI.EndGroup();
         }
-        Typeset(new Rect(rect.x, ExpiredLayout.ButtonY - 35, rect.width, 70), "Начать новый цикл", 47, over ? Color.Lerp(Ivory, Color.white, 0.5f) : Ivory, alpha);
+        Typeset(new Rect(rect.x, ExpiredLayout.ButtonY - 35, rect.width, 70), "Вернуться к якорю", 47, over ? Color.Lerp(Ivory, Color.white, 0.5f) : Ivory, alpha);
         if (Hit(rect, live)) ExpiredRestart();
         GUI.matrix = frame;
     }

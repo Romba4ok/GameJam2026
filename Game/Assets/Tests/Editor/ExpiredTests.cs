@@ -38,7 +38,7 @@ public static class ExpiredTests
             && ExpiredLayout.Clock.Contains(f.rest.center)), "осколки застыли вокруг часов и не лезут на надписи");
 
         var state = new GameState();
-        Check(state.Inherit() == 0 && state.Cycles == 1 && state.Inherit() == -1 && state.ToData().cycles == 1,
-            "без фрагментов терять нечего; один цикл завершается один раз и попадает в сохранение");
+        Check(state.Inherit() == 0 && state.Cycles == 0 && state.Inherit() == -1 && state.ToData().cycles == 0,
+            "без фрагментов терять нечего; гибель считается один раз и не начинает новую ночь");
     }
 }

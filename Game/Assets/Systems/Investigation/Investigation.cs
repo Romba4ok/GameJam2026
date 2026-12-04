@@ -18,10 +18,10 @@ public static class Investigation
 {
     public static readonly Conclusion[] All =
     {
-        new Conclusion { id = "alibi", title = "Констебль солгал о своём местонахождении", flag = "alibi_solved",
-            evidence = new[] { "testimony_constable", "testimony_eleanor", "echo_alley" } },
-        new Conclusion { id = "machine", title = "Артур связан с созданием временного механизма", flag = "machine_proven",
-            evidence = new[] { "doc_commission", "doc_medical", "photo_emily" } },
+        new Conclusion { id = "alibi", title = "Оба свидетеля правы: Хейл помнит прошлую петлю, Элеонора — эту ночь", flag = "alibi_reconstructed",
+            evidence = new[] { "testimony_hale", "testimony_eleanor", "doc_chronology" } },
+        new Conclusion { id = "newspapers", title = "Остановить машину и вернуть память — разные действия", flag = "emergency_protocol_understood",
+            evidence = new[] { "doc_news_dead", "doc_news_fire", "doc_news_dawn" } },
     };
 
     // Только точное совпадение набора улик: никакой случайности.

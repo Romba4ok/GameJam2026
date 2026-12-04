@@ -34,15 +34,15 @@ public static class MenuTests
         }
 
         var bag = new Inventory();
-        bag.Add("photo_emily");
-        bag.Add("echo_alley");
+        bag.Add("echo_lamp");
+        bag.Add("testimony_hale");
         bag.Add("doc_letter");
         bag.Add("fragment", 3);
         var evidence = InventoryLayout.Items(bag, "evidence");
-        Check(string.Join(",", evidence) == "echo_alley,photo_emily" && InventoryLayout.Items(bag, "key").Count == 0
+        Check(string.Join(",", evidence) == "testimony_hale,echo_lamp" && InventoryLayout.Items(bag, "key").Count == 0
             && InventoryLayout.Items(bag, "memory").Count == 1, "вкладки показывают только свои предметы, порядок постоянный");
-        Check(InventoryLayout.Keep(evidence, "photo_emily") == "photo_emily" && InventoryLayout.Keep(evidence, "doc_letter") == "echo_alley"
-            && InventoryLayout.Keep(InventoryLayout.Items(bag, "key"), "photo_emily") == "", "выбор остаётся в своей категории");
+        Check(InventoryLayout.Keep(evidence, "echo_lamp") == "echo_lamp" && InventoryLayout.Keep(evidence, "doc_letter") == "testimony_hale"
+            && InventoryLayout.Keep(InventoryLayout.Items(bag, "key"), "echo_lamp") == "", "выбор остаётся в своей категории");
         Check(InventoryLayout.Pages(0) == 1 && InventoryLayout.Pages(12) == 1 && InventoryLayout.Pages(13) == 2 && InventoryLayout.Pages(25) == 3,
             "по двенадцать предметов на странице");
     }

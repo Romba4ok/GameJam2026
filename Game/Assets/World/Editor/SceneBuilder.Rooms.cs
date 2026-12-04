@@ -210,9 +210,10 @@ public static partial class SceneBuilder
     });
 
     // Призрак эха: фигура из простых деталей полупрозрачным материалом.
-    static void Spectral(Transform body)
+    static void Spectral(Transform body) => Figured(body, new Figure.Look { coat = ghost, trousers = ghost, leather = ghost, skin = ghost, hair = ghost, metal = ghost, hat = true });
+
+    static void Figured(Transform body, Figure.Look look)
     {
-        var look = new Figure.Look { coat = ghost, trousers = ghost, leather = ghost, skin = ghost, hair = ghost, metal = ghost, hat = true };
         Figure.Torso(body, look);
         Figure.Head(body, look);
         foreach (var s in new[] { -1, 1 })

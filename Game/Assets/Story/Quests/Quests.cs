@@ -8,35 +8,44 @@ public class Quest
 }
 
 // Этапы закрываются сюжетными флагами, а не событиями: порядок действий игрока
-// не может навсегда заблокировать сюжет.
+// не может навсегда заблокировать сюжет. Необязательные решения (спасти ученика,
+// сравнить газеты, предупредить Элеонору) этапами не являются.
 public class Quests
 {
     public static readonly Quest[] All =
     {
-        Q("q_letter", "Письмо самому себе", "Осмотреть кабинет и понять, кто написал письмо.", 0,
-            S("desk_examined", "Прочитайте письмо на столе"), S("watch_taken", "Возьмите карманные часы"),
-            S("revolver_taken", "Возьмите револьвер"), S("burnt_doc_restored", "У обгоревшего документа в углу нажмите T")),
-        Q("q_murder", "Убийство, которого ещё не было", "Расследовать происшествие в переулке.", 1,
-            S("body_found", "Выйдите на улицу и осмотрите тело в переулке"), S("constable_testimony", "Поговорите с констеблем"),
-            S("eleanor_testimony", "Поговорите с Элеонорой"), S("alley_echo_seen", "Восстановите эхо в переулке (T)")),
-        Q("q_alibi", "Ложное алиби", "Сопоставить показания с прошлым.", 2,
-            S("alibi_solved", "Свяжите три улики на доске расследования в кабинете")),
-        Q("q_workshop", "Мастерская потерянных секунд", "Пройти мастерскую часовщика.", 3,
-            S("faceless_defeated", "Откройте мастерскую и победите Безликого"), S("mechanism_passed", "Подойдите к красной черте, остановите время (Q) и бегите"),
-            S("armored_defeated", "Дождитесь, пока Часовой откроет ядро, и остановите время (Q)"), S("clock_puzzle_solved", "Откройте часовой замок"),
-            S("clockmaker_memory_found", "Найдите воспоминание часовщика"), S("commission_read", "Заберите заказ на механизм")),
-        Q("q_price", "Цена прошлого", "Вернуться в кабинет и узнать новый адрес.", 2,
-            S("upgrades_seen", "В кабинете осмотрите стол улучшений"), S("second_letter_read", "Прочитайте новое письмо"),
-            S("asylum_reached", "Отправляйтесь с улицы в лечебницу")),
-        Q("q_witness", "Исчезнувший свидетель", "Найти человека, застрявшего в петле.", 2,
-            S("bridge_restored", "Активируйте якорь и восстановите мост"), S("lullaby_found", "Найдите редкое воспоминание"),
-            S("witness_resolved", "Решите судьбу свидетеля")),
-        Q("q_man", "Человек, которого не существует", "Узнать правду в архиве разрушенных линий.", 2,
-            S("medical_read", "Изучите медицинскую карту"), S("emily_photo_found", "Найдите фотографию девочки"),
-            S("machine_proven", "На доске в архиве докажите связь Артура с механизмом")),
-        Q("q_thirteen", "Тринадцатый час", "Положить конец временным циклам.", 0,
-            S("cathedral_entered", "Спуститесь в подземный собор"), S("boss_defeated", "Победите Первого Артура"),
-            S("ending_chosen", "Сделайте выбор у механизма")),
+        Q("q_prologue", "Второй стук", "Кто-то уже прожил эту ночь. Письмо на столе написано вашей рукой.", 0,
+            S("letter_read", "Прочитайте письмо на столе"), S("eleanor_met", "Откройте дверь: кто-то стучит"),
+            S("future_newspaper_examined", "Осмотрите газету, которую принесла Элеонора"), S("photo_changed", "Поговорите с Элеонорой о снимке"),
+            S("second_knock_answered", "Второй стук. Подойдите к двери и спросите, который час"), S("corridor_echo_seen", "Отпечаток ладони на стекле: эхо прошлого (T)"),
+            S("watch_taken", "Возьмите карманные часы"), S("revolver_taken", "Возьмите револьвер"), S("london_reached", "Выйдите на улицу")),
+        Q("q_murder", "Убийство, которого ещё не было", "Два свидетеля. Два разных рассказа. Оба говорят правду?", 2,
+            S("hale_testimony_collected", "Догоните констебля Хейла у разбитого фонаря"), S("eleanor_testimony_collected", "Выслушайте Элеонору"),
+            S("lamp_echo_seen", "Эхо у разбитого фонаря (T)"), S("arch_echo_seen", "Эхо у соборной арки (T)"),
+            S("street_echo_synchronized", "У арки совместите обе дорожки эха по удару колокола"), S("alibi_reconstructed", "Сделайте вывод об алиби")),
+        Q("q_gate", "Проверка алиби", "Пройти маршрутом Хейла к северным воротам.", 2,
+            S("gate_opened", "Остановите решётку открытой (Q) и закрепите аварийной цепью (E)"), S("workshop_key_found", "Подберите ключи, которые обронил двойник"),
+            S("messenger_met", "Человек в бордовом пальто у мастерской")),
+        Q("q_workshop", "Мастерская потерянных секунд", "Найти аварийный протокол машины.", 3,
+            S("workshop_entered", "Войдите в мастерскую часовщика"), S("faceless_defeated", "Расчистите вход в мастерскую"), S("blades_passed", "Замедлите лезвия (C) и пройдите"),
+            S("gear_passed", "Остановите шестерню (Q), когда между зубьями откроется просвет"), S("armored_defeated", "Часовой слышит шаги: остановите время, когда откроется ядро"),
+            S("drive_manual_read", "Записка у привода противовеса"), S("workshop_platform_fixed", "Перемотайте привод (E) и зафиксируйте платформу на среднем фиксаторе"),
+            S("clockmaker_journal_found", "Заберите журнал часовщика с платформы"), S("order_found", "Заказ с вашей подписью"),
+            S("archive_cipher_partial", "Сверьте аварийный протокол на приводе"), S("doppel_plate_echo_seen", "Эхо: кто вырвал третью пластину (T)")),
+        Q("q_asylum", "Лечебница забытых", "Копия протокола ушла ученику часовщика.", 3,
+            S("asylum_reached", "С улицы отправляйтесь в лечебницу"), S("asylum_bell_puzzle_solved", "Прислушайтесь к звонкам и выберите открытое крыло"),
+            S("bridge_restored", "Перемотайте разрушенный мост"), S("apprentice_met", "Найдите ученика в камере 13"),
+            S("apprentice_echo_synchronized", "Совместите два эха по звуку упавшего подноса"), S("altered_order_reconstructed", "Сравните приказ о заключении с его эхом"),
+            S("archive_key_found", "Получите ключ от архива: у ученика или в печи")),
+        Q("q_archive", "Архив разрушенных линий", "Узнать, кто запустил машину.", 2,
+            S("archive_entered", "Войдите в архив"), S("first_launch_heard", "Введите обратный код аварийного протокола"),
+            S("emily_memory_resolved", "Решите судьбу последнего воспоминания Эмили")),
+        Q("q_thirteen", "Тринадцатый удар", "Остановить машину под собором.", 0,
+            S("cathedral_entered", "Спуститесь в собор"), S("trial_gear_stopped", "Пробный запуск: остановите шестерню левой заслонки (Q) и сверьте метки"),
+            S("right_lever_identified", "Осмотрите правую защёлку"), S("true_brake_found", "Найдите настоящий тормоз"),
+            S("anchor_1_destroyed", "Якорь I: остановите время, когда раскроется защита, и стреляйте"),
+            S("anchor_2_destroyed", "Якорь II: перемотайте разрушенную площадку и отключите якорь (E)"),
+            S("anchor_3_destroyed", "Якорь III: стреляйте, пока Элеонора держит заслонку"), S("ending_chosen", "Сделайте выбор у тормоза")),
     };
 
     public readonly HashSet<string> Completed = new HashSet<string>();
@@ -52,7 +61,7 @@ public class Quests
         foreach (var q in All)
         {
             if (Completed.Contains(q.id)) continue;
-            if (Stage(q, flags) < q.stages.Length) break;
+            if (!Done(q, flags)) break;
             Completed.Add(q.id);
             done.Add(q);
         }
@@ -61,6 +70,7 @@ public class Quests
 
     public Quest Current() => System.Array.Find(All, q => !Completed.Contains(q.id));
 
+    // Первый невыполненный этап (флаги могут ставиться не по порядку).
     public static int Stage(Quest q, ICollection<string> flags)
     {
         var i = 0;
@@ -68,11 +78,14 @@ public class Quests
         return i;
     }
 
+    public static bool Done(Quest q, ICollection<string> flags) => System.Array.TrueForAll(q.stages, s => flags.Contains(s[0]));
+
     public string Objective(ICollection<string> flags)
     {
         var q = Current();
         if (q == null) return "";
-        var i = Stage(q, flags);
-        return i < q.stages.Length ? q.stages[i][1] : "";
+        foreach (var stage in q.stages)
+            if (!flags.Contains(stage[0])) return stage[1];
+        return "";
     }
 }

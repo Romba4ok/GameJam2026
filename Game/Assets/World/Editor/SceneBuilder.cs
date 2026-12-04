@@ -256,47 +256,80 @@ public static partial class SceneBuilder
         room.volume = 0.22f;
         room.range = 14;
 
-        const string letter = "«Не пытайся найти убийцу.\nПопытайся вспомнить, почему ты им стал.\nУ тебя осталось меньше времени, чем ты думаешь».\n\nАртур замечает: письмо написано его собственным почерком.";
+        // ---------- Пролог: второй стук ----------
+        const string letter = "«Впусти Элеонору, когда она постучит.\nКогда услышишь её снова, спроси через дверь, который час».\n\nПочерк ваш. Чернила ещё не высохли.";
         var desk = Thing("Письмо", new Vector3(-0.6f, 0.82f, 3.02f), new Vector3(0.4f, 0.05f, 0.5f), Sheet("letter", "E8E0CC", 0.3f, 0.42f, true), 0);
-        Use(desk, Kind.Inspect, "Письмо", "Прочитать письмо", letter, "doc_letter", "desk_examined");
-        When(desk, "", "looped");
-        var again = Thing("Письмо после петли", new Vector3(-0.6f, 0.82f, 3.02f), new Vector3(0.4f, 0.05f, 0.5f), Sheet("letter", "E8E0CC", 0.3f, 0.42f, true), 0);
-        Use(again, Kind.Inspect, "Письмо", "Прочитать письмо", letter + "\n\nНиже новая строка: «Ты обещал, что больше не будешь этого делать».", "doc_letter", "desk_examined");
-        When(again, "looped");
+        Use(desk, Kind.Inspect, "Письмо", "Прочитать письмо", letter, "doc_letter", "letter_read");
+
+        // Записка, которую прошлый Артур оставил себе перед тринадцатым ударом.
+        foreach (var m in Inheritance.Messages)
+        {
+            var note = Paper("Записка " + m.id, new Vector3(-2.3f, 0, 3.4f));
+            Use(note, Kind.Inspect, "Записка из прошлой ночи", "Прочитать записку", m.text + "\n\nВаш почерк. Вы оставили её себе перед тринадцатым ударом.", "note_inherited", "inherited_message_read");
+            When(note, "inherit_" + m.id.Substring(4));
+        }
+        var drawing = Thing("Рисунок Эмили", new Vector3(0.15f, 0.82f, 3.65f), new Vector3(0.36f, 0.05f, 0.46f), Sheet("letter", "F2E6C8", 0.32f, 0.42f), 0);
+        Use(drawing, Kind.Inspect, "Рисунок Эмили", "Взять рисунок", ItemDb.Items["emily_drawing"].description, "emily_drawing", "emily_drawing_found");
+        When(drawing, "inherit_drawing", "emily_drawing_found");
 
         var watch = Thing("Часы", new Vector3(0.15f, 0.82f, 3.0f), new Vector3(0.3f, 0.08f, 0.34f), PocketWatch, 0);
-        Use(watch, Kind.Inspect, "Карманные часы", "Взять карманные часы", "Крышка тёплая, будто часы только что держали. Стрелка вздрагивает.", "pocket_watch", "watch_taken");
+        Use(watch, Kind.Inspect, "Карманные часы", "Взять карманные часы", "Часы идут назад. Если сжать их в кулаке, мир замирает (Q).", "pocket_watch", "watch_taken");
         var gun = Thing("Револьвер", new Vector3(1.15f, 0.82f, 3.1f), new Vector3(0.48f, 0.12f, 0.3f), RevolverOnCloth, 0);
         Use(gun, Kind.Inspect, "Револьвер", "Взять револьвер", "Шесть камор. Из одной пахнет свежим порохом.", "revolver", "revolver_taken");
         var photo = Thing("Фото девочки", new Vector3(-3.6f, 0, 0.9f), new Vector3(0.3f, 0.38f, 0.16f), Portrait("portrait_b", 0.24f, 0.32f));
         Use(photo, Kind.Inspect, "Фотография", "Рассмотреть фотографию", "Девочка лет семи. Имя на обороте стёрто, но пальцы сами ищут это место.");
+
+        // Газета из завтра: появляется, когда Элеонора её приносит. На снимке потом проступает констебль.
         var news = Thing("Газета", new Vector3(2.9f, 0, 1.2f), new Vector3(0.42f, 0.05f, 0.52f), Sheet("newspaper", "D8D0BC", 0.38f, 0.48f));
-        Use(news, Kind.Inspect, "Газета", "Прочитать газету", "«ЕЩЁ ТРОЕ ИСЧЕЗЛИ В УАЙТЧЕПЕЛЕ». Внизу мелко: «Ремонт времени не входит в гарантию».");
+        Use(news, Kind.Inspect, "Завтрашняя газета", "Осмотреть газету", ItemDb.Items["doc_future_newspaper"].description + "\n\nНа снимке у переулка — только вы.", "doc_future_newspaper", "future_newspaper_examined");
+        When(news, "eleanor_met");
+        var constable = Decor("Констебль на снимке", new Vector3(2.98f, 0.99f, 1.3f), new Vector3(0.03f, 0.012f, 0.08f), Mat("PhotoInk", "1C2438", 0.2f));
+        When(constable, "photo_changed");
 
-        var burnt = Thing("Обгоревший документ", new Vector3(-3.4f, 0, 4.3f), new Vector3(0.45f, 0.06f, 0.55f), Charred);
-        Use(burnt, Kind.Echo, "Эхо: целый документ", "Увидеть эхо", "Пепел поднимается и складывается в лист. На нём адрес: переулок у часовой мастерской.",
-            "doc_address", "burnt_doc_restored", Need("watch_taken"), "Без часов это просто пепел. Возьмите карманные часы.", echo: "burnt");
-        var sheet = Group("Призрачный лист", new Vector3(-3.4f, 1.9f, 4.3f));
-        Quad(sheet.transform, Vector3.zero, 0.62f, 0.86f, Overlay("GhostSheet", "letter", new Color(0.55f, 0.85f, 1f, 0.65f), false), Rot(0, 140, 0));
-        Point(sheet.transform, new Vector3(0.2f, 0, -0.25f), "6FC4EA", 3.5f, 1.1f).gameObject.AddComponent<Shimmer>();
-        When(sheet, "seen_burnt");
+        var eleanor = Eleanor("Элеонора", new Vector3(-1.2f, 0, 5.4f), 150);
+        Use(eleanor, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_office");
+        When(eleanor, "eleanor_met", "london_reached");
 
-        // Доска уже есть в модели: поверх неё только область взаимодействия.
-        var board = Group("Доска", new Vector3(-3.05f, 0, 7.85f));
-        Solid(Node("Cork", new Vector3(-3.05f, 2.2f, 7.84f), 0, board.transform), Vector3.zero, new Vector3(3f, 1.9f, 0.2f));
-        Use(board, Kind.Board, "Доска расследования", "Открыть доску расследования");
+        var board = Group("Доска пропавших", new Vector3(-4.75f, 0, 4.1f));
+        var cork = Node("Cork", new Vector3(-4.86f, 1.95f, 4.1f), 90, board.transform);
+        Solid(cork, Vector3.zero, new Vector3(2.2f, 1.6f, 0.15f));
+        B(cork, Vector3.zero, new Vector3(2.2f, 1.6f, 0.08f), Surface("Cork", "fabric", "9A7250", 0.4f, 0.05f));
+        Frame(cork, 2.2f, 1.6f, 0.09f, 0.1f, darkwood);
+        Clippings(cork, 2.05f, 1.45f, 0.048f, 8);
+        Spot(cork, new Vector3(0, 1.15f, 0.7f), (cork.forward * -0.6f + Vector3.down).normalized, "FFC98A", 3.5f, 2.2f, 80, false);
+        B(cork, new Vector3(0, 1.02f, 0.12f), new Vector3(0.7f, 0.07f, 0.1f), brass);
+        Text("ПРОПАВШИЕ", new Vector3(-4.7f, 2.95f, 4.1f), "D9B66A").transform.rotation = Quaternion.Euler(0, -90, 0);
+        Use(board, Kind.Echo, "Эхо: карточка пропавшей", "Рассмотреть зачёркнутую карточку",
+            "Чернила поднимаются над бумагой. Призрачная рука — ваша рука — выводит: «Элеонора Уорд, Блекфраерс-лейн».\n\nТа же ошибка в названии улицы, что и в некрологе. Вы уже расследовали её исчезновение.",
+            "card_eleanor", "missing_card_found", Need("letter_read"), "Обычная доска с карточками пропавших. Одно имя зачёркнуто.", echo: "card");
+
+        // Доска улик уже есть в модели: поверх неё только область взаимодействия.
+        var clues = Group("Доска", new Vector3(-3.05f, 0, 7.85f));
+        Solid(Node("Cork", new Vector3(-3.05f, 2.2f, 7.84f), 0, clues.transform), Vector3.zero, new Vector3(3f, 1.9f, 0.2f));
+        Use(clues, Kind.Board, "Доска расследования", "Открыть доску расследования");
 
         var table = Thing("Стол улучшений", new Vector3(-3.7f, 0, 5.9f), new Vector3(0.52f, 0.2f, 0.46f), Workings);
         Use(table, Kind.Upgrades, "Механизм часов", "Улучшить временные способности");
         Anchor(new Vector3(3.2f, 0, 6.6f));
 
-        var second = Paper("Второе письмо", new Vector3(3.2f, 0, 2.5f));
-        Use(second, Kind.Inspect, "Новое письмо", "Прочитать новое письмо", "«Некоторые вещи нельзя вернуть. Но вы продолжаете пытаться».\n\nАдрес: заброшенная лечебница за мастерской. Дверь теперь на улице, справа.", "doc_second_letter", "second_letter_read");
-        When(second, "clockmaker_memory_found");
+        // Стук в дверь: точки перед дверью, по очереди.
+        var knock1 = Zone("Первый стук", new Vector3(4.1f, 0, 4), new Vector3(0.6f, 2.2f, 2.6f), "FFC98A");
+        Use(knock1, Kind.Talk, "Дверь", "Открыть дверь", target: "door_knock1");
+        When(knock1, "letter_read", "eleanor_met");
+        var knock2 = Zone("Второй стук", new Vector3(4.1f, 0, 4), new Vector3(0.6f, 2.2f, 2.6f), "FFC98A");
+        Use(knock2, Kind.Talk, "Дверь", "Подойти к двери", target: "door_knock2");
+        When(knock2, "photo_changed", "second_knock_answered");
+        var palm = Zone("Отпечаток ладони", new Vector3(4.45f, 0, 2.0f), new Vector3(0.5f, 2.2f, 0.9f), "6FC4EA");
+        Quad(palm.transform, new Vector3(0.48f, 1.55f, 0), 0.16f, 0.2f, Overlay("Palm", "letter", new Color(0.55f, 0.85f, 1f, 0.55f), false), Rot(0, -90, 0));
+        Use(palm, Kind.Echo, "Эхо: отпечаток ладони", "Коснуться отпечатка (эхо)",
+            "Стекло холодеет. В коридоре проступает Элеонора — промокшая, запыхавшаяся, из прошлой ночи. Она успела добежать до двери перед самым сбросом и прижала ладонь к стеклу: «Здесь уже тринадцать…»\n\nОна гаснет. Эхо помнит то, что мир забыл.",
+            flag: "corridor_echo_seen", echo: "palm");
+        When(palm, "second_knock_answered", "corridor_echo_seen");
+        Ghost("Элеонора прошлой ночи", new Vector3(3.4f, 0, 5.2f), -90, true, "seen_palm");
 
         var door = Door("Дверь на улицу", new Vector3(5, 0, 4), true);
-        Use(door, Kind.Door, "Дверь на улицу", "Открыть дверь", target: "London", requires: Need("burnt_doc_restored", "revolver_taken"),
-            locked: "Сначала разберитесь, что здесь произошло: письмо, часы, револьвер и обгоревший документ в углу.");
+        Use(door, Kind.Door, "Дверь на улицу", "Выйти на улицу", target: "London", requires: Need("corridor_echo_seen", "watch_taken", "revolver_taken"),
+            locked: "Ещё рано. Письмо, стук в дверь, часы и револьвер: сначала разберитесь, что происходит в кабинете.");
     }
 
     static void London()
@@ -322,63 +355,58 @@ public static partial class SceneBuilder
         var back = Door("Дверь кабинета", new Vector3(6.45f, 0.15f, -2), true);
         Use(back, Kind.Door, "Кабинет", "Вернуться в кабинет", target: "Office");
 
-        var body = Group("Тело", new Vector3(-3.0f, 0, 8));
-        Solid(Node("Coat", new Vector3(-3.0f, 0.2f, 8), 0, body.transform), Vector3.zero, new Vector3(1.8f, 0.35f, 0.7f));
-        var lying = Node("Fallen", new Vector3(-2.2f, 0.17f, 8), 0, body.transform);
-        lying.rotation = Quaternion.Euler(0, 0, 90);
-        var dead = Dressed("2E2A28", "262220", false);
-        Figure.Torso(lying, dead);
-        Figure.Head(lying, dead);
-        foreach (var s in new[] { -1, 1 })
-        {
-            var hip = Node("Hip", Vector3.zero, 0, lying);
-            hip.localPosition = new Vector3(s * 0.12f, 0.8f, 0);
-            hip.localRotation = Rot(0, 0, s * 9);
-            Figure.Leg(hip, dead);
-            var shoulder = Node("Shoulder", Vector3.zero, 0, lying);
-            shoulder.localPosition = new Vector3(s * 0.32f, 1.36f, 0);
-            shoulder.localRotation = Rot(0, 0, s > 0 ? 14 : -62);
-            Figure.Arm(shoulder, dead);
-        }
-        L(Node("Hat", new Vector3(-4.0f, 0.1f, 8.6f), 0, body.transform), Vector3.zero, soot, 18, P(0.22f, 0), P(0.22f, 0.015f), P(0.12f, 0.02f), P(0.115f, 0.2f), P(0, 0.21f));
-        Quad(body.transform, Vector3.zero, 0.5f, 0.64f, Picture("StreetNews", "newspaper", "CFC8B4", 0.4f, 0.12f), Rot(-90, 24, 0)).transform.position = new Vector3(-2.55f, 0.42f, 8.15f);
-        Glint(body.transform, new Vector3(-2.55f, 0.85f, 8.15f));
-        Use(body, Kind.Inspect, "Убийство, которого ещё не было", "Осмотреть тело", "Человек мёртв уже несколько часов. Рядом газета с ЗАВТРАШНЕЙ датой:\n«Исчез детектив Артур Блэквуд».", "doc_newspaper", "body_found");
+        // ---------- Глава I: убийство, которого ещё не было ----------
+        // Разбитый фонарь и констебль Хейл.
+        BrokenLamp(new Vector3(-5.5f, 0.15f, 9));
+        var hale = Constable("Констебль Хейл", new Vector3(-3.2f, 0, 11));
+        Use(hale, Kind.Talk, "Констебль Эдвард Хейл", "Поговорить с констеблем", target: "hale");
+        var lamp = EchoMark("Эхо у фонаря", new Vector3(-3.3f, 0, 8.6f));
+        Use(lamp, Kind.Echo, "Эхо у разбитого фонаря", "Увидеть эхо (прошлая ночь)",
+            "Дождь замирает. Прошлая ночь: выстрел — и фонарь брызжет стеклом. Хейл бежит к площади. Бьёт колокол. Потом — ещё один хлопок, и Хейл оборачивается к северным воротам, где стоит человек в вашем пальто.\n\nДорожка записана в журнал (J, «Хронология»).",
+            "echo_lamp", "lamp_echo_seen", Need("hale_testimony_collected", "eleanor_testimony_collected"), "Часы дрожат, но не знают, что искать. Сначала выслушайте обоих: Хейла и Элеонору.", echo: "lamp");
+        Echoes("Фигуры у фонаря", new Vector3(-3.2f, 0, 12.8f), "seen_lamp", "прошлая ночь");
 
-        var hale = Constable("Констебль", new Vector3(3.4f, 0, 12));
-        Use(hale, Kind.Inspect, "Констебль Эдвард Хейл", "Поговорить с констеблем", "«Я дежурил на перекрёстке. Никто не заходил в мастерскую после одиннадцати».", "testimony_constable", "constable_testimony");
-        When(hale, "body_found", "alibi_solved");
-        var confession = Constable("Констебль (признание)", new Vector3(3.4f, 0, 12));
-        Use(confession, Kind.Inspect, "Констебль Эдвард Хейл", "Поговорить с констеблем", "«Ладно. Я стоял у самой мастерской. Видел такое, что не станешь докладывать. Тот человек… у него было ваше лицо. Возьмите ключ».");
-        When(confession, "alibi_solved");
-        var eleanor = Person("Элеонора", new Vector3(-3.4f, 0, 16), 100, body => Human(body, "Eleanor"));
-        Use(eleanor, Kind.Inspect, "Элеонора", "Поговорить со свидетельницей", "«Я видела человека в длинном пальто. Он вошёл туда без четверти двенадцать. Кажется, он был похож на вас».", "testimony_eleanor", "eleanor_testimony");
-        When(eleanor, "body_found");
+        var eleanor = Eleanor("Элеонора", new Vector3(3.6f, 0, 15), -100);
+        Use(eleanor, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_london");
 
-        var spot = Group("Эхо переулка", new Vector3(3, 0, 24));
-        var mark = Node("Mark", new Vector3(3, 0.02f, 24), 0, spot.transform);
-        L(mark, Vector3.up * 0.1f, blue, 32, P(0.56f, 0), P(0.56f, 0.015f), P(0.6f, 0.015f), P(0.6f, 0));
-        L(mark, Vector3.zero, blue, 24, P(0.3f, 0), P(0.3f, 0.012f), P(0.325f, 0.012f), P(0.325f, 0));
-        var hours = Node("Hours", mark.position, 0, mark);
-        for (var i = 0; i < 12; i++) B(hours, Rot(0, i * 30, 0) * new Vector3(0, 0.012f, 0.45f), new Vector3(0.022f, 0.008f, 0.11f), blue, Rot(0, i * 30, 0), 0);
-        hours.gameObject.AddComponent<Spinner>().speed = new Vector3(0, -14, 0);
-        Point(mark, new Vector3(0, 0.5f, 0), "62C8F0", 3.5f, 1.2f).gameObject.AddComponent<Flicker>().speed = 2f;
-        Particles("Echo motes", new Vector3(3, 0.6f, 24), new Vector3(0.9f, 1f, 0.9f), 24, 3f, 0.02f, 0.045f, new Vector3(0, 0.2f, 0), spark).transform.SetParent(spot.transform, true);
-        var area = spot.AddComponent<BoxCollider>();
-        area.center = new Vector3(0, 0.6f, 0);
-        area.size = new Vector3(1, 1.2f, 1);
-        area.isTrigger = true;
-        Use(spot, Kind.Echo, "Эхо 23:45", "Увидеть эхо", "Дождь замирает. Две фигуры у двери мастерской: человек в длинном пальто и констебль.\nНа часах 23:45. Констебль не на перекрёстке.",
-            "echo_alley", "alley_echo_seen", Need("constable_testimony", "eleanor_testimony"), "Часы дрожат, но не знают, что искать. Сначала выслушайте обоих свидетелей.", echo: "alley");
-        Echoes("Фигуры 23:45", new Vector3(1.4f, 0, 31), "seen_alley", "23:45");
+        // Соборная арка: второе эхо и сведение дорожек.
+        Arch(new Vector3(0, 0, 19.5f), 3.2f, 4.4f);
+        var arch = EchoMark("Эхо у арки", new Vector3(2f, 0, 18.4f));
+        Use(arch, Kind.Echo, "Эхо у соборной арки", "Увидеть эхо (эта ночь)",
+            "Эта ночь. Вы и Элеонора под аркой. Бьёт колокол. Элеонора тянется к нише в камне и дёргает правый рычаг. Под собором глухо хлопает заслонка.\n\nДорожка записана в журнал (J, «Хронология»).",
+            "echo_arch", "arch_echo_seen", Need("hale_testimony_collected", "eleanor_testimony_collected"), "Часы дрожат, но не знают, что искать. Сначала выслушайте обоих: Хейла и Элеонору.", echo: "arch");
+        Ghost("Элеонора этой ночи", new Vector3(3.2f, 0, 19.6f), -90, true, "seen_arch");
+        var sync = Zone("Сведение эхо", new Vector3(-1.6f, 0, 18.4f), new Vector3(1.2f, 1.6f, 1.2f), "E3C27E");
+        Use(sync, Kind.Puzzle, "Сопоставить эхо", "Совместить эхо по удару колокола", target: "sync:street",
+            locked: "Нужны обе дорожки прошлого: эхо у разбитого фонаря и эхо у арки.");
 
-        Anchor(new Vector3(-3.3f, 0, 27));
+        // Северные ворота: маршрут Хейла. Решётка закрыта долго, открыта на миг.
+        Anchor(new Vector3(-3.3f, 0, 23));
+        var gate = Portcullis("north_gate", 27, 7, 3.6f);
+        Crossing(gate.gameObject, gate, new Vector3(0, 0.05f, 24.5f), 26.3f, 27.7f, 1, true, "gate_passed",
+            "Решётка с грохотом падает перед вами. Понаблюдайте за ней: сбоку висит аварийная цепь.");
+        var chain = Zone("Аварийная цепь", new Vector3(2.3f, 0, 26.2f), new Vector3(0.8f, 2.4f, 0.6f), "D9B66A");
+        Chain(chain.transform, new Vector3(0, 3.2f, 0.25f), 2.6f);
+        Use(chain, Kind.Mechanism, "Аварийная цепь", "Закрепить решётку цепью", "Цепь заклинила зубец. Решётка остаётся поднятой.", flag: "gate_opened",
+            requires: Need("alibi_reconstructed"), locked: "Цепь не дотянуть до зубца, пока решётка внизу или движется. Остановите время (Q), когда она поднимется, и закрепите.",
+            target: "lock:north_gate");
+        When(Ghost("Двойник за решёткой", new Vector3(0.5f, 0, 31), 180), "alibi_reconstructed", "gate_opened");
+        var keys = Thing("Связка ключей", new Vector3(-2.2f, 0, 31), new Vector3(0.3f, 0.06f, 0.2f), Shard("D9B66A"));
+        Use(keys, Kind.Inspect, "Связка ключей", "Подобрать ключи",
+            "Двойник исчез в тумане, но обронил связку. Бирка 1: адрес часовой мастерской. Бирка 2: «Лечебница, камера 13».", "keys_bundle", "workshop_key_found");
+        When(keys, "gate_opened", "workshop_key_found");
+
+        // Посыльный часовщика: ложный подозреваемый.
+        var messenger = Person("Человек в бордовом пальто", new Vector3(3.2f, 0, 33.5f), -140, body => Figured(body, Dressed("6E1F2A", "2A2024", true)));
+        Use(messenger, Kind.Talk, "Человек в бордовом пальто", "Окликнуть", target: "messenger");
+        When(messenger, "workshop_key_found", "messenger_met");
+
         var workshop = Door("Дверь мастерской", new Vector3(-6.68f, 0.15f, 31), true);
-        Use(workshop, Kind.Door, "Мастерская часовщика", "Открыть дверь мастерской", target: "Clockmaker", requires: Need("alibi_solved"),
-            locked: "Дверь заперта. Констебль что-то скрывает: сопоставьте улики на доске расследования в кабинете.");
+        Use(workshop, Kind.Door, "Мастерская часовщика", "Открыть дверь мастерской", target: "Clockmaker", requires: Need("workshop_key_found"),
+            locked: "Заперто. Ключа у вас нет. Хейл видел вас у северных ворот — пройдите его маршрутом.");
         var asylum = Door("Дверь лечебницы", new Vector3(6.45f, 0.15f, 5), true);
-        Use(asylum, Kind.Door, "Заброшенная лечебница", "Войти в лечебницу", target: "Asylum", requires: Need("second_letter_read", "upgrades_seen"),
-            locked: "Заколочено. Вы ещё не знаете, зачем сюда идти. Загляните в кабинет: стол улучшений и новое письмо.");
+        Use(asylum, Kind.Door, "Заброшенная лечебница", "Войти в лечебницу", target: "Asylum", requires: Need("doppel_plate_echo_seen"),
+            locked: "В связке есть ключ от камеры 13 этой лечебницы. Но сначала — мастерская.");
     }
 
     static void Rain(Vector3 at, Vector3 area)
@@ -411,8 +439,8 @@ public static partial class SceneBuilder
     {
         Sky("17130F", "63503F", 0.019f, 0.2f);
         Hall(0, 52, 6, boards, brick, 4.5f);
-        var workshopHall = Environment("Workshop", new Vector3(0, 0, 52), "Rain");
-        Hole(workshopHall, "Walls", new Bounds(new Vector3(0, 1.75f, 51.6f), new Vector3(3.2f, 3.5f, 1.4f)));
+        var workshopHall = Environment("Workshop", new Vector3(0, 0, 52.8f), "Rain"); // передняя стена модели толщиной 0,8 за стеной зала
+        Hole(workshopHall, "Walls", new Bounds(new Vector3(0, 1.75f, 52.4f), new Vector3(3.2f, 3.5f, 1.4f)));
         foreach (var (x, y, z) in new[] { (-4f, 4f, 56f), (4f, 4f, 62f), (-3f, 5f, 69f) }) Glow(new Vector3(x, y, z), "FFB45E", 13, 2.1f, z == 62);
         Glow(new Vector3(0, 6, 73), "9FC0F0", 16, 2.6f);
         Cross(0, 6, brick, 4.5f);
@@ -441,6 +469,7 @@ public static partial class SceneBuilder
         Crate(new Vector3(-5.5f, 0, 1.2f), 0.7f, 6);
         Crate(new Vector3(5.45f, 0, 29.2f), 0.8f, -9);
         Barrel(new Vector3(-5.55f, 0, 40.8f));
+        Barrel(new Vector3(5.55f, 0, 51.1f));
         Loose(new Vector3(-3.9f, 0, 47.4f), 1.4f, 14);
         Loose(new Vector3(4, 0, 8), 1.3f, 9);
         foreach (var z in new[] { 9f, 36f, 58f }) Fog(new Vector3(0, 0.35f, z), new Vector3(10, 0.3f, 8), 5);
@@ -454,40 +483,38 @@ public static partial class SceneBuilder
         var exit = Door("Выход", new Vector3(0, 0, 0.2f));
         Use(exit, Kind.Door, "Улица", "Выйти на улицу", target: "London");
 
-        // Комната 1: первый бой.
+        // Комната 1: вход охраняет Безликий.
         Anchor(new Vector3(-4.5f, 0, 3));
         Enemy("faceless", "faceless_1", new Vector3(0, 0, 10));
         Cross(14, 6, brick, 4.5f);
         Gate(14, "faceless_defeated", "Решётка 1");
 
-        // Комната 2: механизм.
-        Anchor(new Vector3(4.5f, 0, 15.8f));
-        var machine = Group("Механизм");
-        var entry = Group("Entry", new Vector3(0, 0.05f, 15.2f));
-        entry.transform.SetParent(machine.transform);
-        var script = machine.AddComponent<TimeMechanism>();
-        var pistons = new List<Transform>();
-        for (var p = 0; p < 5; p++)
+        // Комната 2: лезвия (замедление) и шестерня с просветом (остановка).
+        Anchor(new Vector3(4.5f, 0, 15.6f));
+        for (var b = 0; b < 3; b++)
         {
-            var at = new Vector3(0, 1.5f, 19 + p * 1.3f);
-            var piston = Decor("Piston", at, new Vector3(2.4f, 3f, 0.4f), iron, machine.transform);
-            foreach (var y in new[] { -1.3f, 0f, 1.3f }) Decor("Band", at + new Vector3(0, y, 0), new Vector3(2.5f, 0.18f, 0.52f), brass, piston.transform);
-            foreach (var x in new[] { -1.14f, 1.14f }) Decor("Edge", at + new Vector3(x, 0, 0), new Vector3(0.14f, 3.04f, 0.5f), brass, piston.transform);
-            foreach (var x in new[] { -0.8f, 0f, 0.8f })
-            foreach (var y in new[] { -0.65f, 0.65f }) Decor("Rivet", at + new Vector3(x, y, 0), new Vector3(0.11f, 0.11f, 0.56f), brass, piston.transform);
-            pistons.Add(piston.transform);
-            Decor("Rail", new Vector3(0, 3.12f, 19 + p * 1.3f), new Vector3(12, 0.14f, 0.14f), iron);
-            Decor("Track", new Vector3(0, 0.008f, 19 + p * 1.3f), new Vector3(12, 0.016f, 0.2f), iron);
+            var blade = Group("Лезвие", new Vector3(0, 1f, 16.8f + b * 1.5f));
+            L(blade.transform, Vector3.zero, iron, 24, P(0, -0.05f), P(0.52f, -0.02f), P(0.58f, 0), P(0.52f, 0.02f), P(0, 0.05f)).transform.localRotation = Rot(90, 0, 0);
+            var teeth = Node("Teeth", blade.transform.position, 0, blade.transform);
+            for (var k = 0; k < 10; k++) B(teeth, Rot(0, 0, k * 36) * new Vector3(0, 0.55f, 0), new Vector3(0.13f, 0.13f, 0.025f), iron, Rot(0, 0, k * 36 + 45), 0);
+            teeth.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, 220);
+            var trap = blade.AddComponent<Trap>();
+            trap.travel = new Vector3(4.6f, 0, 0);
+            trap.speed = 2.6f + b * 0.6f;
+            Decor("Slot", new Vector3(0, 0.01f, 16.8f + b * 1.5f), new Vector3(10.4f, 0.02f, 0.12f), iron);
         }
-        script.pistons = pistons.ToArray();
-        script.entry = entry.transform;
-        script.zoneStart = 18.3f;
-        script.zoneEnd = 25.1f;
-        script.reach = 4.6f;
-        Decor("Danger line", new Vector3(0, 0.012f, 18.3f), new Vector3(12, 0.024f, 0.2f), wine);
+        var bladesLine = Group("Лезвия пройдены", new Vector3(0, 0, 20.8f)).AddComponent<FlagLine>();
+        bladesLine.z = 20.8f;
+        bladesLine.flag = "blades_passed";
+        Decor("Danger line", new Vector3(0, 0.012f, 16f), new Vector3(12, 0.024f, 0.2f), wine);
+        Cross(24, 6, brick, 4.5f);
+        var wheel = Wheel("gear_wheel", new Vector3(0, 1.7f, 23.5f), 3.3f, 0.9f, iron);
+        Crossing(wheel.gameObject, wheel, new Vector3(0, 0.05f, 21.6f), 23f, 24.6f, 2, false, "gear_passed",
+            "Спицы шестерни отбрасывают вас. Замедлите её (C), дождитесь просвета внизу и остановите время (Q).");
+        Text("ПРОСВЕТ ВНИЗУ — ОСТАНОВИ ВРЕМЯ", new Vector3(0, 3.9f, 22.4f), "D9B66A");
         Cross(28, 6, brick, 4.5f);
 
-        // Комната 3: броня.
+        // Комната 3: Часовой слышит шаги и охраняет привод.
         Anchor(new Vector3(-4.5f, 0, 30));
         Plate(new Vector3(3, 1.2f, 35), new Vector3(2.5f, 2.4f, 0.4f));
         Plate(new Vector3(-5.9f, 1.6f, 36), new Vector3(0.2f, 2.4f, 6f));
@@ -496,25 +523,57 @@ public static partial class SceneBuilder
         Cross(42, 6, brick, 4.5f);
         Gate(42, "armored_defeated", "Решётка 2");
 
-        // Комната 4: часовой замок.
-        var hint = Paper("Записка", new Vector3(-4, 0, 45));
-        Use(hint, Kind.Inspect, "Записка часовщика", "Прочитать записку", "«Дверь помнит минуту, когда она родилась: без четверти двенадцать».", "doc_clock_hint", "clock_hint_read");
-        var locker = Thing("Замок", new Vector3(3, 0, 50), new Vector3(0.5f, 0.52f, 0.2f), ClockCase, 1.1f);
-        Use(locker, Kind.ClockLock, "Часовой замок", "Выставить стрелки", flag: "clock_puzzle_solved");
+        // Комната 4: противовес. Платформа проходит среднее положение слишком быстро.
+        Anchor(new Vector3(4.5f, 0, 43.5f));
+        var manual = Paper("Записка о приводе", new Vector3(3.8f, 0, 46));
+        Use(manual, Kind.Inspect, "Записка о приводе", "Прочитать записку", ItemDb.Items["doc_drive_manual"].description, "doc_drive_manual", "drive_manual_read");
+        var ramp = Box("Пандус", new Vector3(-3.6f, 0.55f, 45.6f), new Vector3(2.4f, 0.2f, 3.2f), boards);
+        ramp.transform.rotation = Quaternion.Euler(-21, 0, 0);
+        var lift = Group("Противовес", new Vector3(-3.6f, 1.05f, 48.6f));
+        var deck = Node("Deck", lift.transform.position, 0, lift.transform);
+        Solid(deck, Vector3.zero, new Vector3(2.4f, 0.3f, 2.4f));
+        B(deck, Vector3.zero, new Vector3(2.4f, 0.3f, 2.4f), iron);
+        B(deck, new Vector3(0, 0.16f, 0), new Vector3(2.3f, 0.02f, 2.3f), boards);
+        Chain(deck, new Vector3(-1.1f, 3f, -1.1f), 2.8f);
+        Chain(deck, new Vector3(1.1f, 3f, 1.1f), 2.8f);
+        var liftLoop = Loop(lift, "lift", deck, new[] { new Vector3(0, -1.2f, 0), Vector3.zero, new Vector3(0, 1.2f, 0) },
+            new[] { 2.4f, 0f, 2.4f }, new[] { 0.6f, 0.6f, 0.6f }, 1);
+        liftLoop.tolerance = 0.25f;
+        liftLoop.rewindSpeed = 0.3f;
+        var ledge = Box("Уступ", new Vector3(-3.6f, 0.6f, 51.1f), new Vector3(2.4f, 1.2f, 2.4f), stone);
+        Decor("Ledge rail", new Vector3(-2.45f, 1.6f, 51.1f), new Vector3(0.08f, 0.8f, 2.4f), brass, ledge.transform);
+        var drive = Thing("Привод противовеса", new Vector3(-0.6f, 0, 46.2f), new Vector3(0.6f, 0.5f, 0.4f), ClockCase, 1.0f);
+        Use(drive, Kind.Mechanism, "Привод противовеса", "Перемотать привод назад (локально)", target: "rewind:lift",
+            locked: "Часы пока не умеют перематывать отдельный механизм. Прочтите записку у привода.");
+        var latch = Zone("Средний фиксатор", new Vector3(-1.6f, 0, 48.6f), new Vector3(0.8f, 1.6f, 0.8f), "D9B66A");
+        Use(latch, Kind.Mechanism, "Средний фиксатор", "Закрепить платформу", "Защёлка входит в паз. Платформа встала вровень с уступом: путь к журналу открыт.",
+            flag: "workshop_platform_fixed", target: "lock:lift",
+            locked: "Платформа не у среднего фиксатора или идёт слишком быстро. Перемотайте привод назад (E у привода) и остановите время (Q), когда платформа будет вровень с уступом.");
+        var journal = Paper("Журнал часовщика", new Vector3(-3.6f, 1.2f, 51.3f));
+        Use(journal, Kind.Inspect, "Журнал часовщика", "Взять журнал", ItemDb.Items["doc_clockmaker_journal"].description, "doc_clockmaker_journal", "clockmaker_journal_found",
+            Need("workshop_platform_fixed"), "Журнал лежит на уступе. Без платформы до него не добраться.");
         Cross(52, 6, brick, 4.5f);
-        Gate(52, "clock_puzzle_solved", "Решётка 3");
+        Gate(52, "clockmaker_journal_found", "Решётка 3");
 
-        // Финальная комната.
-        var memory = Thing("Воспоминание часовщика", new Vector3(-3, 0, 57), Vector3.one * 0.38f, Shard("5CAFCF"));
-        Use(memory, Kind.Memory, "Воспоминание часовщика", "Коснуться воспоминания", item: "memory_clockmaker", flag: "clockmaker_memory_found");
-        When(memory, "", "clockmaker_memory_found");
-        Echoes("Заказчик", new Vector3(-3.5f, 0, 60), "clockmaker_memory_found", "Заказ: вернуть прошлое");
+        // Комната 5: приказ с вашей подписью, протокол привода и эхо двойника.
         var order = Paper("Заказ", new Vector3(3, 0, 57));
-        Use(order, Kind.Inspect, "Заказ на механизм", "Забрать заказ", "Заказ на механизм возвращения прошлого. Подпись заказчика: А. Б.", "doc_commission", "commission_read");
+        Use(order, Kind.Inspect, "Заказ с вашей подписью", "Прочитать заказ", ItemDb.Items["doc_order_arthur"].description, "doc_order_arthur", "order_found");
+        var protocol = Thing("Аварийный протокол", new Vector3(-3, 0, 57.4f), new Vector3(0.5f, 0.52f, 0.2f), ClockCase, 1.1f);
+        Use(protocol, Kind.Inspect, "Аварийный протокол привода", "Сверить протокол",
+            "Привод отбивает четыре удара, и на каждом в окошке встаёт пластина: КЛЮЧ. ЛУНА. (пусто). КОЛОКОЛ.\n\nНа крышке: «Аварийный протокол читать в обратном порядке». Третьей пластины нет — её вырвали.",
+            "doc_protocol_partial", "archive_cipher_partial", Need("clockmaker_journal_found"), "Сначала журнал часовщика: без него знаки на приводе ничего не значат.");
+        var plate = EchoMark("Эхо пластины", new Vector3(-3, 0, 59.8f));
+        Use(plate, Kind.Echo, "Эхо: третья пластина", "Увидеть эхо",
+            "Человек в вашем пальто вырывает третью пластину из привода. Его часы идут вперёд. Часовщик за его спиной торопливо переписывает знак на листок: «Ученику. Лечебница, камера 13».",
+            flag: "doppel_plate_echo_seen", requires: Need("archive_cipher_partial"), locked: "Сначала сверьте протокол привода.", echo: "plate");
+        Echoes("Двойник у привода", new Vector3(-3.6f, 0, 61), "seen_plate", "третья пластина");
+        var helper = Eleanor("Элеонора", new Vector3(2.6f, 0, 60.5f), -120);
+        Use(helper, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_workshop");
+        When(helper, "doppel_plate_echo_seen");
         Anomaly(new Vector3(-3.4f, 2.9f, 61.5f), 1.1f, "5CAFCF", true);
-        var home = Door("Выход в кабинет", new Vector3(0, 0, 75.7f));
-        Use(home, Kind.Door, "Часы тянут назад", "Вернуться в кабинет", target: "Office", requires: Need("clockmaker_memory_found", "commission_read"),
-            locked: "Часы не отпускают: в этой комнате остались воспоминание и заказ часовщика.");
+        var home = Door("Выход на улицу", new Vector3(0, 0, 75.7f));
+        Use(home, Kind.Door, "К лечебнице", "Выйти на улицу", target: "London", requires: Need("doppel_plate_echo_seen"),
+            locked: "Здесь ещё есть что узнать: протокол привода и то, что с ним случилось.");
     }
 
     static void Asylum()
@@ -533,6 +592,8 @@ public static partial class SceneBuilder
         Hole(ward, "Floor", new Bounds(new Vector3(0, -0.5f, 15), new Vector3(17, 2, 6)));
         foreach (var s in new[] { -1, 1 }) Box("Pit wall", new Vector3(s * 7.7f, -2.2f, 15), new Vector3(0.4f, 4, 6), plasterDark);
         foreach (var z in new[] { 11.8f, 18.2f }) Box("Pit edge", new Vector3(0, -2.2f, z), new Vector3(15.4f, 4, 0.4f), plasterDark);
+        Clear(ward, -7, -4, 8.4f, 10.8f);  // дверь северного крыла
+        Clear(ward, -7, -1.6f, 30.5f, 40); // камера 13
         Spawn(new Vector3(0, 0.05f, 2));
         foreach (var z in new[] { 4, 10, 21, 27, 36 }) Glow(new Vector3(z % 2 == 0 ? -3 : 3, 3.4f, z), "9FD8C8", 11, 1.9f, z == 10 || z == 36);
         Glow(new Vector3(0, 9, 22), "B8D0F0", 18, 1.6f);
@@ -547,9 +608,30 @@ public static partial class SceneBuilder
 
         var exit = Door("Выход", new Vector3(0, 0, 0.2f));
         Use(exit, Kind.Door, "Улица", "Выйти на улицу", target: "London");
-        Anchor(new Vector3(-3.9f, 0, 5.6f), "asylum_anchor");
+        Anchor(new Vector3(-4.5f, 0, 5));
 
-        // Разрушенный мост через провал.
+        // ---------- Глава III: ложный звонок ----------
+        var log = Paper("Дежурный журнал", new Vector3(2.2f, 0, 4.4f));
+        Use(log, Kind.Inspect, "Дежурный журнал", "Прочитать журнал", "«Северное крыло запирают на втором звонке, южное — на третьем».\n\nПодпись дежурного размыта, будто её писали много раз поверх.",
+            "doc_duty_log", "duty_log_read");
+        var pivot = Node("Маятник", new Vector3(0, 3.9f, 8.6f));
+        var swing = Node("Swing", pivot.position, 0, pivot);
+        Rod(swing, new Vector3(0, -1.1f, 0), 0.02f, 2.2f, brass);
+        L(swing, new Vector3(0, -2.3f, 0), brass, 20, P(0, -0.2f), P(0.22f, -0.05f), P(0.22f, 0.05f), P(0, 0.2f)).transform.localRotation = Rot(90, 0, 0);
+        swing.gameObject.AddComponent<Pendulum>();
+        var bells = Zone("Звонки", new Vector3(0, 0, 7.6f), new Vector3(1.4f, 1.6f, 0.8f), "E3C27E");
+        Use(bells, Kind.Puzzle, "Маятник и звонки", "Прислушаться к звонкам",
+            "Звонков было три. Но на втором и третьем маятник качнулся одинаково: один из звуков — эхо. Наблюдение записано в журнал (J).", target: "bells");
+        var north = Door("Северное крыло", new Vector3(-6.75f, 0, 9.5f), true);
+        Use(north, Kind.Puzzle, "Северное крыло", "Войти в северное крыло", target: "wing:north");
+        Cross(11.6f, 7, plaster);
+        Gate(11.6f, "asylum_bell_puzzle_solved", "Южное крыло");
+        var south = Zone("Решётка южного крыла", new Vector3(0, 0, 10.9f), new Vector3(2.6f, 2f, 0.4f), "E3C27E");
+        Use(south, Kind.Puzzle, "Южное крыло", "Толкнуть решётку южного крыла",
+            "Настоящих звонков было два: северное крыло заперто, южное ещё открыто. Решётка поддаётся.", target: "wing:south");
+        When(south, "", "asylum_bell_puzzle_solved");
+
+        // Разрушенный мост через провал: локальная перемотка.
         var bridge = Box("Мост", new Vector3(0, -0.25f, 15), new Vector3(3.2f, 0.5f, 6.1f), boards);
         BridgeDetails(bridge.transform, 15);
         var debris = Group("Обломки");
@@ -566,32 +648,84 @@ public static partial class SceneBuilder
         var restorable = lever.AddComponent<TemporalObject>();
         restorable.restored = bridge;
         restorable.broken = debris;
-        Use(lever, Kind.Restore, "Восстановление прошлого", "Восстановить прошлое", "Доски взлетают из темноты и встают на свои места. Мост снова цел.",
-            flag: "bridge_restored", locked: "Часы не знают этого мгновения. Активируйте временной якорь в этой комнате.");
+        Use(lever, Kind.Restore, "Локальная перемотка", "Перемотать мост", "Доски взлетают из темноты и встают на свои места. Мост снова цел. Остальной мир этого не заметил.",
+            flag: "bridge_restored", locked: "Часы не умеют перематывать отдельную вещь. Этому учит привод в мастерской часовщика.");
 
-        // Комната 2.
-        Enemy("forgotten", "forgotten_1", new Vector3(0, 0, 25.5f));
-        var lullaby = Thing("Колыбельная", new Vector3(-3.8f, 0, 27.2f), Vector3.one * 0.38f, Shard("8966B5"));
-        Use(lullaby, Kind.Inspect, "Редкое воспоминание", "Взять воспоминание", "Кто-то поёт ребёнку. Это воспоминание плотнее прочих: им можно вытащить человека из временной петли.", "memory_lullaby", "lullaby_found");
-        When(lullaby, "", "lullaby_found");
-        var record = Thing("История болезни", new Vector3(3.8f, 0, 28), new Vector3(0.38f, 0.07f, 0.48f), Dossier(linen, false));
-        Use(record, Kind.Inspect, "История болезни", "Прочитать", "«Пациент повторяет последние 40 секунд. Приёмные часы: вчера».");
-        Cross(30, 7, plaster);
-        Anchor(new Vector3(4.5f, 0, 31.6f));
-        Enemy("time_eater", "time_eater_1", new Vector3(2.5f, 0, 37), "witness_resolved");
+        // Палата: Забытый охраняет редкое воспоминание.
+        Enemy("forgotten", "forgotten_1", new Vector3(0, 0, 27));
+        var lullaby = Thing("Колыбельная", new Vector3(-3.8f, 0, 29), Vector3.one * 0.38f, Shard("8966B5"));
+        Use(lullaby, Kind.Inspect, "Редкое воспоминание", "Взять воспоминание", "Кто-то поёт ребёнку. Это воспоминание плотнее прочих: им можно вытащить человека из временной петли — или усилить часы.", "memory_lullaby", "rare_memory_found");
+        When(lullaby, "", "rare_memory_found");
+        var record = Thing("История болезни", new Vector3(3.8f, 0, 30), new Vector3(0.38f, 0.07f, 0.48f), Dossier(linen, false));
+        Use(record, Kind.Inspect, "История болезни", "Прочитать", "«Камера 13. Ученик часовщика. Повторяет одну минуту. Приёмные часы: вчера».");
+        Cross(31, 7, plaster);
+        Anchor(new Vector3(4.8f, 0, 32.4f));
 
-        // Комната свидетеля.
-        var witness = Witness("Свидетель", new Vector3(-3.5f, 0, 35), 110, true);
-        Use(witness, Kind.Witness, "Человек в петле", "Поговорить со свидетелем", "«Не открывайте… не открывайте… не открывайте…» Он повторяет последние секунды своей жизни.",
-            requires: Need("lullaby_found"), locked: "Он не видит вас. Нужно воспоминание плотнее обычного: поищите в соседней палате.");
-        When(witness, "", "witness_saved,witness_lost");
-        When(Anomaly(new Vector3(-3.5f, 1.3f, 35), 0.8f, "5CAFCF"), "", "witness_saved,witness_lost");
-        var free = Witness("Свободный свидетель", new Vector3(-3.5f, 0, 35), 100, false);
-        Use(free, Kind.Inspect, "Свидетель", "Поговорить", "«Он хотел вернуть дочь. Сначала исчезали минуты. Потом целые дни. Потом люди. Он не остановился».");
-        When(free, "witness_saved");
-        var archive = Door("Дверь архива", new Vector3(0, 0, 39.6f));
-        Use(archive, Kind.Door, "Архив разрушенных линий", "Войти в архив", target: "Archive", requires: Need("witness_resolved"),
-            locked: "За дверью ваш собственный голос: «Сначала реши, что будет с ним».");
+        // ---------- Камера 13: ученик в минутной петле ----------
+        foreach (var z in new[] { 32.4f, 39.6f }) Box("Cell bars", new Vector3(-4.3f, 1.5f, z), new Vector3(5.4f, 3f, 0.08f), iron);
+        // Фронт камеры сплошной: внутрь только через дверь, а дверь ходит вместе с петлёй.
+        Box("Cell front", new Vector3(-1.6f, 1.5f, 33.2f), new Vector3(0.08f, 3f, 1.6f), iron);
+        Box("Cell front", new Vector3(-1.6f, 1.5f, 37.6f), new Vector3(0.08f, 3f, 4f), iron);
+        var call = Zone("Окликнуть ученика", new Vector3(-0.9f, 0, 38.4f), new Vector3(0.8f, 1.8f, 0.8f), "9FD8C8");
+        Use(call, Kind.Talk, "Ученик часовщика", "Окликнуть ученика через решётку", target: "apprentice");
+        var cellRoot = Group("Дверь камеры", new Vector3(-1.4f, 0, 34.8f));
+        var slab = Node("Slab", cellRoot.transform.position, 0, cellRoot.transform);
+        Solid(slab, new Vector3(0, 1.3f, 0), new Vector3(0.15f, 2.6f, 1.6f));
+        B(slab, new Vector3(0, 1.3f, 0), new Vector3(0.12f, 2.6f, 1.6f), iron);
+        B(slab, new Vector3(0, 1.8f, 0), new Vector3(0.14f, 0.3f, 0.5f), soot);
+        var cell = Loop(cellRoot, "cell_door", slab, new[] { Vector3.zero, new Vector3(0, 0, 1.7f) }, new[] { 2.6f, 0.9f }, new[] { 0.35f, 0.35f }, 1);
+        cell.tolerance = 0.15f;
+        var hold = Zone("Подпереть дверь", new Vector3(-0.6f, 0, 36.8f), new Vector3(0.8f, 1.8f, 0.8f), "D9B66A");
+        Use(hold, Kind.Mechanism, "Дверь камеры", "Подпереть дверь", "Вы подпираете дверь стулом. Петля больше не захлопнет её.", flag: "cell_door_held",
+            requires: Need("apprentice_met"), locked: "Дверь ходит вместе с петлёй. Остановите время (Q), когда она откроется, и подоприте.", target: "lock:cell_door");
+
+        var apprentice = Witness("Ученик часовщика", new Vector3(-4f, 0, 36), 90, false);
+        Use(apprentice, Kind.Talk, "Ученик часовщика", "Поговорить с учеником", target: "apprentice");
+        When(Anomaly(new Vector3(-4f, 1.3f, 36), 0.8f, "5CAFCF"), "", "apprentice_saved");
+        Bed(new Vector3(-5f, 0, 38.2f), 90);
+        var mattress = EchoMark("Эхо у матраса", new Vector3(-3.4f, 0, 38.4f));
+        Use(mattress, Kind.Echo, "Эхо у матраса", "Увидеть эхо",
+            "Ученик прячет листок под матрас — рука закрывает рисунок. Шаги. Звон упавшего подноса. Листок летит в печь.",
+            flag: "cell_echo_mattress_seen", requires: Need("apprentice_met"), locked: "Сначала поговорите с учеником.", echo: "cell_mattress");
+        Cabinet(new Vector3(-5.6f, 0, 33.6f), 90);
+        var glass = EchoMark("Эхо в стекле", new Vector3(-4.4f, 0, 33.4f));
+        Use(glass, Kind.Echo, "Эхо в стекле шкафа", "Увидеть эхо",
+            "В стекле шкафа отражается та же минута с другой стороны. Звон подноса — и на миг в отражении виден рисунок на листке.",
+            flag: "cell_echo_glass_seen", requires: Need("apprentice_met"), locked: "Сначала поговорите с учеником.", echo: "cell_glass");
+        var tray = Zone("Упавший поднос", new Vector3(-2.6f, 0, 37.2f), new Vector3(0.9f, 0.8f, 0.9f), "9FD8C8");
+        Decor("Tray", new Vector3(-2.6f, 0.02f, 37.2f), new Vector3(0.5f, 0.02f, 0.35f), brass, tray.transform);
+        Use(tray, Kind.Puzzle, "Упавший поднос", "Совместить эхо по звону подноса", target: "sync:tray",
+            locked: "Нужны два эхо этой минуты: у матраса и в стекле шкафа.");
+        var stove = Group("Печь", new Vector3(-5.2f, 0, 35.2f));
+        Box("Stove body", new Vector3(-5.2f, 0.6f, 35.2f), new Vector3(0.9f, 1.2f, 0.9f), soot, stove.transform);
+        var ash = Decor("Пепел", new Vector3(-5.2f, 1.22f, 35.2f), new Vector3(0.5f, 0.04f, 0.5f), Mat("Ash", "3A3633", 0.1f), stove.transform);
+        var sheet = Decor("Листок с ключом", new Vector3(-5.2f, 1.25f, 35.2f), new Vector3(0.3f, 0.02f, 0.4f), Mat("Sheet", "E8E0CC", 0.2f), stove.transform);
+        var oven = stove.AddComponent<TemporalObject>();
+        oven.objectId = "asylum_stove";
+        oven.restored = sheet;
+        oven.broken = ash;
+        Use(stove, Kind.Restore, "Печь", "Перемотать печь", "Пепел собирается в листок, листок — в свёрток. Внутри ключ с биркой «Архив». Ученик прятал его вместе с копией протокола.",
+            flag: "stove_restored", requires: Need("apprentice_echo_synchronized"), locked: "В печи только пепел. Сначала узнайте, что и когда туда бросили.");
+
+        // Подменённый приказ: документ и его эхо.
+        var orderDoc = Paper("Приказ о заключении", new Vector3(2.6f, 0, 34));
+        Use(orderDoc, Kind.Inspect, "Приказ о заключении", "Прочитать приказ", "«Запереть камеру после моего ухода… ученика до моего возвращения». Подпись: А. Блэквуд. Подпись настоящая — ваша.",
+            flag: "order_doc_seen");
+        var orderEcho = EchoMark("Эхо приказа", new Vector3(3.8f, 0, 35.6f));
+        Use(orderEcho, Kind.Echo, "Эхо приказа", "Увидеть эхо документа",
+            "Тот же лист час назад: «Запереть камеру после моего ухода». Больше ничего. В стекле лампы отражается рука в вашем пальто — она дописывает строку свежими чернилами.",
+            flag: "order_echo_seen", requires: Need("order_doc_seen"), locked: "Сначала прочитайте сам приказ.", echo: "order");
+        var compare = Zone("Сравнить приказ", new Vector3(2.6f, 0, 36.4f), new Vector3(0.9f, 1.4f, 0.9f), "E3C27E");
+        Use(compare, Kind.Puzzle, "Подменённый приказ", "Сопоставить состояния приказа", target: "question:order",
+            requires: Need("order_echo_seen"), locked: "Нужно увидеть, каким был приказ раньше: эхо у документа.");
+
+        Enemy("time_eater", "time_eater_1", new Vector3(2.5f, 0, 33), "apprentice_echo_synchronized");
+        var eleanor = Eleanor("Элеонора", new Vector3(2.6f, 0, 38.6f), -150);
+        Use(eleanor, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_asylum");
+        When(eleanor, "archive_key_found");
+        var archive = Door("Дверь архива", new Vector3(0, 0, 39.8f));
+        Use(archive, Kind.Door, "Архив разрушенных линий", "Войти в архив", target: "Archive", requires: Need("archive_key_found"),
+            locked: "Заперто. Ключ от архива у ученика часовщика… или там, куда он его бросил.");
     }
 
     static void BridgeDetails(Transform bridge, float z)
@@ -620,29 +754,40 @@ public static partial class SceneBuilder
         Use(exit, Kind.Door, "Лечебница", "Вернуться в лечебницу", target: "Asylum");
         Anchor(new Vector3(3.8f, 0, 3));
 
-        var medical = Thing("Медицинская карта", new Vector3(-3.5f, 0, 6), new Vector3(0.38f, 0.07f, 0.48f), Dossier(linen, false));
-        Use(medical, Kind.Inspect, "Медицинская карта", "Прочитать карту", "Пациент: Артур Блэквуд. Дат смерти несколько, и все разные.", "doc_medical", "medical_read");
-        var photo = Thing("Фотография Эмили", new Vector3(3.5f, 0, 8), new Vector3(0.36f, 0.46f, 0.16f), Portrait("portrait_b", 0.3f, 0.4f));
-        Use(photo, Kind.Inspect, "Фотография", "Взять фотографию", "Та самая девочка. «Эмили Блэквуд». Дата смерти зачёркнута и написана снова.", "photo_emily", "emily_photo_found");
-        var emily = Thing("Смех Эмили", new Vector3(-3.5f, 0, 11), Vector3.one * 0.36f, Shard("5CAFCF"));
-        Use(emily, Kind.Memory, "Смех Эмили", "Коснуться воспоминания", item: "memory_emily", flag: "emily_memory_found");
+        // ---------- Глава IV: три газеты с одной датой ----------
+        var papers = new[] { ("doc_news_dead", "news_dead_read", new Vector3(-3.5f, 0, 5.5f)), ("doc_news_fire", "news_fire_read", new Vector3(3.5f, 0, 7)), ("doc_news_dawn", "news_dawn_read", new Vector3(-3.5f, 0, 8.5f)) };
+        foreach (var (item, flag, at) in papers)
+        {
+            var paper = Thing(ItemDb.Items[item].name, at, new Vector3(0.42f, 0.05f, 0.52f), Sheet("newspaper", "D8D0BC", 0.38f, 0.48f));
+            Use(paper, Kind.Inspect, ItemDb.Items[item].name, "Прочитать газету", ItemDb.Items[item].description, item, flag);
+        }
+        var compare = Zone("Сравнить газеты", new Vector3(3.5f, 0, 9.6f), new Vector3(1f, 1.6f, 1f), "E3C27E");
+        Use(compare, Kind.Puzzle, "Протоколы запуска", "Сравнить газеты с протоколами", target: "question:newspapers",
+            requires: Need("news_dead_read", "news_fire_read", "news_dawn_read"), locked: "Сначала прочитайте все три газеты.");
+
+        // Сейф первого запуска: обратный код протокола.
+        var safe = Thing("Сейф первого запуска", new Vector3(3.4f, 0, 15), new Vector3(0.5f, 0.52f, 0.2f), ClockCase, 1.1f);
+        Use(safe, Kind.Puzzle, "Сейф первого запуска", "Ввести аварийный код", target: "cipher");
+        var emily = Thing("Воспоминание Эмили", new Vector3(-3.5f, 0, 13), Vector3.one * 0.36f, Shard("F2E6C8"));
+        Use(emily, Kind.Memory, "Последнее воспоминание Эмили", "Коснуться воспоминания", item: "memory_emily", flag: "emily_memory_found",
+            requires: Need("first_launch_heard"), locked: "Воспоминание дрожит за стеклом. Сейф первого запуска держит его взаперти.");
         When(emily, "", "emily_memory_found");
-        var journal = Thing("Журнал опытов", new Vector3(3.5f, 0, 15), new Vector3(0.38f, 0.07f, 0.48f), Dossier(books1, true));
-        Use(journal, Kind.Inspect, "Журнал опытов", "Прочитать журнал", "«Я проходил этот путь уже много раз. Часы передают следующему то, что я успел узнать. Каждая попытка вернуть её стирает чужую линию».", "doc_experiments", "experiments_read");
-        var letters = Paper("Письма", new Vector3(-3.5f, 0, 15));
-        Use(letters, Kind.Inspect, "Письма самому себе", "Прочитать письма", "Десятки писем одним почерком. «Монстры — это то, что осталось от них. Ты усиливаешься их воспоминаниями».");
-        var board = Thing("Доска архива", new Vector3(-2.5f, 0, 18), new Vector3(0.6f, 0.6f, 0.08f), Pinned);
-        Use(board, Kind.Board, "Доска расследования", "Открыть доску расследования");
+        var medical = Thing("Медицинская карта", new Vector3(-3.5f, 0, 16), new Vector3(0.38f, 0.07f, 0.48f), Dossier(linen, false));
+        Use(medical, Kind.Inspect, "Медицинская карта", "Прочитать карту", "Пациент: Артур Блэквуд. Дат смерти несколько, и все разные. Последняя запись: «Дочь — Эмили, 7 лет. Скарлатина»." );
+        var letters = Paper("Письма", new Vector3(3.2f, 0, 17.4f));
+        Use(letters, Kind.Inspect, "Письма самому себе", "Прочитать письма", "Десятки писем одним почерком, все начинаются одинаково: «Впусти Элеонору…». Перед каждым сбросом вы оставляли себе одно и то же. Пока однажды не дописали что-то новое.");
 
         var cathedral = Door("Спуск", new Vector3(0, 0, 19.8f));
-        Use(cathedral, Kind.Door, "Подземный собор", "Спуститься в собор", target: "Cathedral", requires: Need("machine_proven"),
-            locked: "Замок ждёт признания. Докажите на доске связь Артура с механизмом: заказ, карта, фотография.");
+        Use(cathedral, Kind.Door, "Подземный собор", "Спуститься в собор", target: "Cathedral", requires: Need("first_launch_heard", "emily_memory_resolved"),
+            locked: "Сначала запись первого запуска (сейф) и решение о последнем воспоминании Эмили.");
     }
 
     static void Cathedral()
     {
         Sky("171120", "86759A", 0.011f, 0.65f);
-        Environment("Cathedral");
+        var nave = Environment("Cathedral");
+        Clear(nave, 5.8f, 11, 3, 16);   // площадка второго якоря и пандус
+        Clear(nave, 5.5f, 11, 20, 25);  // место Элеоноры
         Spawn(new Vector3(0, 0.05f, 3));
         foreach (var z in new[] { 7.6f, 19.6f, 31.6f })
             foreach (var x in new[] { -4.4f, 4.4f })
@@ -661,14 +806,54 @@ public static partial class SceneBuilder
         wind.kind = "wind";
         wind.volume = 0.35f;
         wind.range = 30;
-        foreach (var x in new[] { -9, 9 })
-            foreach (var z in new[] { 5, 31 })
-                Anchor(new Vector3(x, 0, z));
+        foreach (var (x, z) in new[] { (-9, 5), (-9, 31), (9, 31) }) Anchor(new Vector3(x, 0, z));
         var exit = Door("Назад", new Vector3(0, 0, 0.2f));
         Use(exit, Kind.Door, "Архив", "Вернуться в архив", target: "Archive");
-        Enemy("doppelganger", "doppelganger", new Vector3(0, 0, 16));
+
+        // ---------- Финал: пробный запуск ----------
+        var gear = Wheel("trial_gear", new Vector3(-6.5f, 3.2f, 26.5f), 2.4f, 1.1f, soot);
+        Decor("Метка протокола", new Vector3(-6.5f, 0.5f, 26.2f), new Vector3(0.5f, 0.5f, 0.05f), Mat("ProtocolMark", "E3C27E", 0.3f, 0f, 1.2f));
+        Text("ПЕСОЧНЫЕ ЧАСЫ", new Vector3(-6.5f, 0.15f, 26.1f), "E3C27E").transform.localScale = Vector3.one * 0.6f;
+        var marks = Zone("Метки шестерён", new Vector3(-5f, 0, 24), new Vector3(1f, 1.6f, 1f), "E3C27E");
+        Use(marks, Kind.Puzzle, "Пробный запуск", "Сверить метки шестерни с протоколом",
+            "Просвет шестерни встал над знаком «Песочные часы». Левая заслонка с лязгом приоткрывается: за ней что-то тяжёлое, с клеймом часовщика.",
+            target: "trial", locked: "Просвет шестерни проскакивает мимо знака протокола. Остановите время (Q), когда просвет окажется внизу, над знаком, и сверьте.");
+        var latch = Thing("Правая защёлка", new Vector3(6.5f, 0, 26), new Vector3(0.5f, 0.52f, 0.2f), ClockCase, 1.1f);
+        Use(latch, Kind.Inspect, "Правая защёлка", "Осмотреть правую защёлку",
+            "На защёлке правого рычага — тот же завиток, что в свежих чернилах подменённого приказа. Его поставил Первый Артур. Правый рычаг не тормозит машину: он запускает сброс.",
+            flag: "right_lever_identified");
+        var brake = Thing("Настоящий тормоз", new Vector3(-3.2f, 0, 29.6f), new Vector3(0.4f, 0.9f, 0.3f), Support, 0.5f);
+        Use(brake, Kind.Inspect, "Настоящий тормоз", "Осмотреть рычаг за левой заслонкой",
+            "За левой заслонкой — тяжёлый рычаг с клеймом часовщика. Настоящий тормоз.\n\nИз тени машины выходит человек в вашем пальто.",
+            flag: "true_brake_found", requires: Need("trial_gear_stopped"), locked: "Левая заслонка закрыта. Сначала пробный запуск: сверьте метки шестерни.");
+        var eleanor = Eleanor("Элеонора", new Vector3(7.2f, 0, 22.5f), -110);
+        Use(eleanor, Kind.Talk, "Элеонора Уорд", "Поговорить с Элеонорой", target: "eleanor_cathedral");
+
+        // Первый Артур и три якоря. Второй стоит на площадке, к которой ведёт пандус: его он рушит.
+        Enemy("doppelganger", "doppelganger", new Vector3(0, 0, 18), "true_brake_found");
+        Group("BossAnchor1", new Vector3(-7, 0, 14));
+        Box("BossPlatform", new Vector3(8.8f, 0.8f, 11), new Vector3(4, 1.6f, 4), stone);
+        Group("BossAnchor2", new Vector3(9.4f, 1.6f, 12));
+        Group("BossAnchor3", new Vector3(3.2f, 0, 26.5f));
+        Decor("Заслонка", new Vector3(3.2f, 1.6f, 25.4f), new Vector3(2.2f, 3.2f, 0.15f), iron);
+        var ramp = Box("Пандус площадки", new Vector3(8.8f, 0.78f, 7.4f), new Vector3(2.4f, 0.2f, 3.6f), stone);
+        ramp.transform.rotation = Quaternion.Euler(-25, 0, 0);
+        var rubble = Group("Обломки пандуса");
+        for (var i = 0; i < 6; i++)
+            Decor("Rubble", new Vector3(8f + i % 3 * 0.8f, 0.15f, 6.2f + i / 3 * 1.2f), new Vector3(0.7f, 0.3f, 0.5f), stone, rubble.transform).transform.rotation = Quaternion.Euler(i * 17, i * 40, i * 9);
+        var restore = Thing("Обломки площадки", new Vector3(6f, 0, 4.4f), new Vector3(0.5f, 0.3f, 0.34f), Support);
+        var platform = restore.AddComponent<TemporalObject>();
+        platform.objectId = "boss_platform";
+        platform.startRestored = true;
+        platform.restored = ramp;
+        platform.broken = rubble;
+        Use(restore, Kind.Restore, "Пандус площадки", "Перемотать пандус (локально)", "Камни взлетают и складываются в пандус. Площадка второго якоря снова доступна.",
+            flag: "boss_platform_restored", locked: "Нужна локальная перемотка.");
+        var off = Zone("Отключить якорь", new Vector3(8.8f, 1.6f, 11f), new Vector3(1.4f, 1.6f, 1.4f), "B9A0E8");
+        Use(off, Kind.Puzzle, "Якорь II", "Отключить якорь", target: "anchor2");
+
         var machine = Thing("Часовой механизм", new Vector3(0, 0, 28), new Vector3(0.66f, 0.95f, 0.66f), Mechanism, 1.2f);
-        Use(machine, Kind.Final, "Часовой механизм", "Сделать выбор");
+        Use(machine, Kind.Final, "Настоящий тормоз", "Потянуть тормоз / сделать выбор");
         When(machine, "boss_defeated");
     }
 

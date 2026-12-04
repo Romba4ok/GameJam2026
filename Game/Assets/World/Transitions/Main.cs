@@ -29,6 +29,7 @@ public class Main : MonoBehaviour
     FlagSwitch[] switches = new FlagSwitch[0];
     EnemySpawn[] spawns = new EnemySpawn[0];
     TemporalObject[] bridges = new TemporalObject[0];
+    LoopMechanism[] mechanisms = new LoopMechanism[0];
     ParticleSystem[] particles = new ParticleSystem[0];
     bool dirty;
 
@@ -45,6 +46,8 @@ public class Main : MonoBehaviour
         GameEvents.BossDefeated += OnBossDefeated;
         GameEvents.PlayerDied += OnPlayerDied;
         GameEvents.Hint += OnHint;
+        GameEvents.AnchorDestroyed += OnAnchor;
+        State.Cue += OnCue;
     }
 
     void OnDestroy()
@@ -54,6 +57,7 @@ public class Main : MonoBehaviour
         GameEvents.BossDefeated -= OnBossDefeated;
         GameEvents.PlayerDied -= OnPlayerDied;
         GameEvents.Hint -= OnHint;
+        GameEvents.AnchorDestroyed -= OnAnchor;
     }
 
     IEnumerator Start()
@@ -74,12 +78,19 @@ public class Main : MonoBehaviour
         UI.Open("menu");
     }
 
-    public void NewGame(bool looped = false)
+    public void NewGame()
     {
         Playing = false;
         State.Reset();
         SaveSystem.Erase();
-        if (looped) State.SetFlag("looped");
+        Playing = true;
+        StartCoroutine(Enter("Office", true, UI.Prologue));
+    }
+
+    // «Снова полночь»: полный сброс. Новая ночь с наследованием, а не новая игра.
+    public void NewCycle()
+    {
+        if (!State.BeginNextCycle()) return;
         Playing = true;
         StartCoroutine(Enter("Office", true, UI.Prologue));
     }
@@ -108,9 +119,9 @@ public class Main : MonoBehaviour
         dirty = false;
     }
 
-    public void Travel(string location)
+    public void Travel(string location, Vector3? at = null)
     {
-        if (!Busy) StartCoroutine(Enter(location, false, null));
+        if (!Busy) StartCoroutine(Enter(location, false, at == null ? (Action)null : () => Player.SpawnAt(at.Value, SpawnPoint.rotation, false)));
     }
 
     IEnumerator Enter(string location, bool restore, Action then)
@@ -119,11 +130,11 @@ public class Main : MonoBehaviour
         yield return Load(location);
         Player.SpawnAt(SpawnPoint.position, SpawnPoint.rotation, restore);
         State.Location = location;
-        if (location == "Asylum") State.SetFlag("asylum_reached");
-        if (location == "Cathedral") State.SetFlag("cathedral_entered");
+        var arrival = location == "London" ? "london_reached" : location == "Clockmaker" ? "workshop_entered" : location == "Asylum" ? "asylum_reached"
+            : location == "Archive" ? "archive_entered" : location == "Cathedral" ? "cathedral_entered" : "";
+        if (!InArena) State.SetFlag(arrival);
         dirty = true;
         then?.Invoke();
-        if (location == "Cathedral" && !State.Has("boss_defeated")) UI.FirstArthur();
     }
 
     IEnumerator Load(string location)
@@ -138,6 +149,7 @@ public class Main : MonoBehaviour
         switches = new FlagSwitch[0];
         spawns = new EnemySpawn[0];
         bridges = new TemporalObject[0];
+        mechanisms = new LoopMechanism[0];
         particles = new ParticleSystem[0];
         if (LoadedLocation != "") yield return SceneManager.UnloadSceneAsync(LoadedLocation);
         yield return SceneManager.LoadSceneAsync(location, LoadSceneMode.Additive);
@@ -149,6 +161,7 @@ public class Main : MonoBehaviour
         switches = Find<FlagSwitch>();
         spawns = Find<EnemySpawn>();
         bridges = Find<TemporalObject>();
+        mechanisms = Find<LoopMechanism>();
         particles = Find<ParticleSystem>();
         SpawnPoint = roots.First(r => r.name == "SpawnPoint").transform;
         // Арены можно проходить сколько угодно раз.
@@ -164,7 +177,9 @@ public class Main : MonoBehaviour
     {
         if (Busy) return;
         foreach (var s in switches) s.Apply(State);
-        foreach (var b in bridges) b.Apply(State.Restored.Contains(b.objectId));
+        foreach (var b in bridges) b.Apply(State.Restored.Contains(b.objectId) || b.startRestored && !State.Has(b.objectId + "_broken"));
+        foreach (var m in mechanisms)
+            if (m.Locked < 0 && State.Has(m.objectId + "_locked")) m.ForceLock(m.lockable);
         foreach (var s in spawns)
         {
             if (!Playing || !s.gameObject.activeInHierarchy || spawned.Contains(s.id)) continue;
@@ -193,6 +208,23 @@ public class Main : MonoBehaviour
     }
 
     void OnHint(string text) => UI.Notify(text);
+
+    void OnAnchor(int index)
+    {
+        if (InArena) return;
+        State.AnchorDestroyed(index);
+        if (index == 1) State.Break("boss_platform"); // Первый Артур рушит площадку второго якоря
+    }
+
+    void OnCue(string cue)
+    {
+        if (cue == "knock")
+        {
+            Sounds.Knock();
+            UI.Notify(State.Has("photo_changed") ? "Второй стук в дверь. Элеонора стоит рядом с вами." : "Стук в дверь.");
+        }
+        else if (cue == "voice") UI.Notify("Голос из-за двери — голос Элеоноры.");
+    }
 
     void OnPlayerDied()
     {

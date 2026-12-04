@@ -39,7 +39,7 @@ public static class EnemyTests
         var boss = Make<Doppelganger>("doppelganger");
         Check(Part(boss, "Gear_1") && Part(boss, "Gear_2") && Local(boss, "Muzzle").z > 0.4f, "Первый Артур: шестерни и револьвер вперёд");
         Stands(boss, 2.2f);
-        var anchor = BossAnchor.Spawn(new Vector3(4, 0, 9));
+        var anchor = BossAnchor.Spawn(new Vector3(4, 0, 9), 1);
         Check(Part(anchor, "TimeAnchor_Crystal") && Part(anchor, "TimeAnchor_Ring_3"), "якорь босса: кристалл и кольца");
         var hero = TestWorld.Create();
         Check(Part(hero, "Watch").position.z > hero.transform.position.z && Part(hero, "RightUpperArm").position.x > Part(hero, "LeftUpperArm").position.x,
