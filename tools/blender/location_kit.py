@@ -780,11 +780,14 @@ def export(path, top):
             o.name = base
     saved = {o: o.matrix_world.copy() for o in objs}
     meshes = {o.data for o in objs if o.type == "MESH"}
+    arms = {o.data for o in objs if o.type == "ARMATURE"}  # скелет (Пожиратель): кости переводятся вместе с сетками
     owner = {}
     for o in objs:
         if o.type == "MESH":
             owner.setdefault(o.data, o)
     for me, o in owner.items():
+        if me.get("keep_uv"):  # своя развёртка (пряди шерсти с картинкой волосков)
+            continue
         box_uv(me, o.matrix_world)
     inv = C_UNITY.inverted()
     for me in meshes:
@@ -797,17 +800,21 @@ def export(path, top):
             bm.to_mesh(me)
             bm.free()
         me.transform(C_UNITY)
+    for a in arms:
+        a.transform(C_UNITY)
     for o in objs:
         o.matrix_world = C_UNITY @ saved[o] @ inv
         bpy.context.view_layer.update()
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH", "EMPTY"},
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"MESH", "EMPTY", "ARMATURE"},
                              apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
                              use_space_transform=False, mesh_smooth_type="FACE", add_leaf_bones=False)
     for me in meshes:
         me.transform(inv)
+    for a in arms:
+        a.transform(inv)
     for o in objs:
         o.matrix_world = saved[o]
         bpy.context.view_layer.update()

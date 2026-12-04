@@ -1,7 +1,7 @@
 """Рисует тайловые текстуры поверхностей для материалов URP: оттенок (серый, умножается на цвет материала) и карту нормалей.
 
 Запуск (обычный Python с numpy и Pillow, Blender не нужен):
-  python tools/blender/make_textures.py Game/Assets/Art/Textures
+  python tools/blender/make_textures.py Game/Assets/Art/Textures [Skin ...]
 
 Текстуры бесшовные: шум строится через БПФ, поэтому края сходятся сами. Какой материал какую текстуру получает,
 решает collect_materials.py (по словам в имени), размер плитки в метрах — там же.
@@ -85,13 +85,28 @@ def leather():
     return shade, noise(0.015) + cracks * 2, 0.3
 
 
-KINDS = {"Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather}
+def skin():
+    # Звериная кожа (подушки лап, кожа под шерстью): сетка глубоких складок, мелкие морщинки поперёк и поры.
+    crease = np.exp(-(noise(0.05) / 0.12) ** 2)
+    fine = np.exp(-(noise(0.015, aniso=(1.0, 0.35)) / 0.16) ** 2)
+    bumps = noise(0.012)  # бугорки, как на подушках лап
+    pores = np.clip(noise(0.002) - 1.9, 0, None)
+    blotch = noise(0.2)
+    shade = 0.85 + 0.08 * blotch + 0.05 * bumps - 0.35 * crease - 0.14 * fine - 0.2 * pores
+    return shade, bumps * 0.5 - crease * 2.0 - fine * 0.8 - pores * 1.2, 0.9
+
+
+KINDS = {"Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather,
+         "Skin": skin}
 
 
 def main():
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    only = sys.argv[2:]  # можно перерисовать только нужные: make_textures.py <папка> Skin
     for name, fn in KINDS.items():
+        if only and name not in only:
+            continue
         shade, height, bump = fn()
         save(out, name, shade, height, bump)
         print("TEXTURE", name)

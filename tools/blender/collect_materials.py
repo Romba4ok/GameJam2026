@@ -57,8 +57,10 @@ def collect(path):
 
 
 # Текстура поверхности по словам в имени материала (первое совпадение) и размер одной плитки текстуры в метрах.
-# Светящимся и прозрачным текстура не нужна; кожа, волосы, бумага, книги и мелкие детали остаются гладкими.
+# Светящимся и прозрачным текстура не нужна; волосы, бумага, книги и мелкие детали остаются гладкими.
+# Skin — звериная кожа Пожирателя (лапы, кожа под шерстью, дёсны).
 TEXTURES = [
+    ("Skin", ("TE_FurDark", "TE_Gum"), 0.5),
     ("Leather", ("Leather", "Hide", "Boots", "Strap"), 0.6),
     ("Wood", ("Wood", "Plank", "Mahogany", "Trim", "Box", "Cork"), 1.2),
     ("Metal", ("Iron", "Brass", "Bronze", "Gold", "Silver", "Enamel", "BlackPaint"), 0.8),
@@ -84,6 +86,8 @@ def main():
     mats = {}
     for fn in sorted(os.listdir(here)):
         if not fn.endswith(".py") or fn == os.path.basename(__file__):
+            continue
+        if fn == "reginald_character.py":  # у Реджинальда свои материалы в Art/Characters/Reginald
             continue
         for m in collect(os.path.join(here, fn)):
             old = mats.get(m["name"])
