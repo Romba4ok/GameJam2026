@@ -135,20 +135,4 @@ public partial class GameUI
     }
 
     bool Button(string text) => GUILayout.Button(text, button);
-
-    void DrawNotices()
-    {
-        notices.RemoveAll(n => n.until < Time.unscaledTime);
-        var y = 112f;
-        foreach (var (text, until) in notices)
-        {
-            var age = 5f - (until - Time.unscaledTime);
-            var alpha = Mathf.Clamp01(age / 0.25f) * Mathf.Clamp01((until - Time.unscaledTime) / 0.6f);
-            var height = Mathf.Max(40, tiny.CalcHeight(new GUIContent(text), 296) + 18);
-            var x = width - 336 + (1 - Mathf.Clamp01(age / 0.3f)) * 40f;
-            Panel9(new Rect(x, y, 320, height), alpha * 0.95f);
-            Text(new Rect(x + 14, y + 9, 296, height - 12), text, tiny, alpha);
-            y += height + 6;
-        }
-    }
 }

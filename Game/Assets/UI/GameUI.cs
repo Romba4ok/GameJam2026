@@ -215,7 +215,7 @@ public partial class GameUI : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
         Overlays();
-        if (M.Playing && Panel != "death" && Panel != "ending" && Panel != "inventory") Hud();
+        if (M.Playing && Panel == "") Hud();
         var scaled = GUI.matrix;
         DrawMenuLayer();
         GUI.matrix = scaled;

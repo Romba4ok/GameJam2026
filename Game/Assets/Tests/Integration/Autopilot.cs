@@ -580,9 +580,11 @@ public class Autopilot : MonoBehaviour
         yield return Walk(-1.4f, 0.5f);
         P.View.Yaw = -80;
         yield return Shot("01b_prompt");
+        Check(M.UI.HudShown >= 1f && M.UI.HudPrompt.StartsWith("[E] "), "HUD виден, подсказка у предмета с настоящей клавишей: " + M.UI.HudPrompt);
         P.View.Yaw = 0;
         M.UI.Open("pause");
         yield return Shot("01c_pause");
+        Check(M.UI.HudShown == 0f && Time.timeScale == 0f, "под паузой HUD скрыт");
         M.UI.Open("settings");
         yield return Shot("01d_settings");
         M.UI.Open("controls");
@@ -599,6 +601,7 @@ public class Autopilot : MonoBehaviour
         Check(S.Quests.Completed.Contains("q_letter"), "квест «Письмо самому себе» выполнен");
         yield return Door("Дверь на улицу", "London");
         yield return Shot("02_london");
+        Check(M.UI.HudShown >= 1f && M.UI.HudGoal == S.Quests.Objective(S.Flags), "после перехода HUD показывает настоящую цель: " + M.UI.HudGoal);
         yield return Survey("london", View(0, 3.2f, -3.5f, 0, 2.4f, 20), View(4.5f, 2.2f, 5, -5, 1f, 12), View(-3, 2f, 18, 4, 2.6f, 36), View(0, 4.5f, 22, 3, 7f, 44));
 
         yield return Use("Мастерская часовщика");

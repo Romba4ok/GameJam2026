@@ -64,6 +64,13 @@
 - Замена временной картинки: положить файл с тем же именем. `python -E tools/menu/prepare_inventory.py` перезаписывает всю папку по макету, ручные замены после него нужно вернуть.
 - Страницы по 12 предметов появляются сами, когда предметов в категории больше.
 
+## Игровой HUD
+- Панели: `UI/Hud/GameUI.HudPanels.cs` (IMGUI), разметка в пикселях макета `image/hud.png` (1600x900): `UI/Hud/HudLayout.cs`. Прицел и эффекты поверх картинки остались в `UI/GameUI.Hud.cs`.
+- HUD только читает игрока, `TimeController`, `Quests`, инвентарь и `M.Focus`; своей игровой логики и сохранения у него нет. Под любым окном (`Panel != ""`) он скрыт.
+- Картинки рисует `python -E tools/menu/prepare_hud.py` в `UI/Hud/Resources/Hud/`. Замена: файл с тем же именем; повторный запуск скрипта перезапишет ручные замены.
+- Новому этапу квеста добавь значок в `HudLayout.Goals`, иначе упадёт тест.
+- Новая способность: запись в `hudSlots` и расчёт в `HudAbilityState`, значок в `Resources/Hud/Icons/`.
+
 ## Модели
 Файлы лежат в `Assets/Art/` (их ведёт monami66, не перемещать). Подключение:
 1. поле в `Gameplay/Components/GameplayConfig.cs` и строка `Link(...)` в `SceneBuilder.GameplayAssets`;

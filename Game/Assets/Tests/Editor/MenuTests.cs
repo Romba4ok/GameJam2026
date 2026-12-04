@@ -6,7 +6,7 @@ using static TestRunner;
 
 public static class MenuTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite), ("inventory-ui", InventorySuite) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite), ("inventory-ui", InventorySuite), ("hud-ui", HudTests.Suite) };
 
     static void InventorySuite()
     {
