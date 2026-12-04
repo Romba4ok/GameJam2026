@@ -131,7 +131,14 @@ public partial class Autopilot : MonoBehaviour
         while (new Vector2(At.x - x, At.z - z).magnitude > 0.35f && (met == null || !met()))
         {
             if (keepAlive) Sustain();
-            if (Time.realtimeSinceStartup > until) { Fail($"не дойти до ({x}, {z}), панель «{M.UI.Panel}», управление {P.ControlsEnabled}, время {Time.timeScale}, жив {!P.IsDead}, окно в фокусе {Application.isFocused}"); yield break; }
+            if (Time.realtimeSinceStartup > until)
+            {
+                // Кто стоит у цели: статика обычно ни при чём, а подошедший враг в логе не виден.
+                var near = Physics.OverlapSphere(new Vector3(x, At.y + 1f, z), 0.9f, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(o => !o.transform.IsChildOf(P.transform)).Select(o => $"{o.transform.root.name}/{o.name} {o.bounds.center}").Take(5);
+                Fail($"не дойти до ({x}, {z}), панель «{M.UI.Panel}», управление {P.ControlsEnabled}, время {Time.timeScale}, жив {!P.IsDead}, окно в фокусе {Application.isFocused}; у цели: {string.Join("; ", near)}");
+                yield break;
+            }
             P.WalkTo = new Vector3(x, 0, z);
             yield return null;
         }
