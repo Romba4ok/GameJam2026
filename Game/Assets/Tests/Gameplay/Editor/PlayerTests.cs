@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.pupil", Pupil), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold) };
 
     // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
     static void People()
@@ -71,6 +71,35 @@ public static class PlayerTests
         }
         Check(path > 1f, "стопа подолгу стоит на полу: " + path.ToString("0.00") + " м хода");
         Check(slip < path * 0.2f, "опорная стопа почти не скользит: " + slip.ToString("0.00") + " из " + path.ToString("0.00") + " м");
+        UnityEngine.Object.DestroyImmediate(root.gameObject);
+    }
+
+    // Ученик в петле дёргает руками по кругу, спасённый лежит спокойно.
+    static void Pupil()
+    {
+        var root = new GameObject("bed").transform;
+        var pose = new GameObject("Pose").transform;
+        pose.SetParent(root, false);
+        var arm = new GameObject("Arm_R").transform;
+        arm.SetParent(pose, false);
+        var life = pose.gameObject.AddComponent<Lively>();
+        life.manner = "bed";
+        float Widest()
+        {
+            life.Step(0.05f, null, false);
+            var first = arm.localRotation;
+            var widest = 0f;
+            for (var i = 0; i < 60; i++)
+            {
+                life.Step(0.05f, null, false);
+                widest = Mathf.Max(widest, Quaternion.Angle(first, arm.localRotation));
+            }
+            return widest;
+        }
+        var looped = Widest();
+        life.Calm = true;
+        var calm = Widest();
+        Check(looped > 12f && calm < 1f, "петля заметно дёргает руки, после спасения они лежат: " + looped.ToString("0") + " и " + calm.ToString("0.0"));
         UnityEngine.Object.DestroyImmediate(root.gameObject);
     }
 

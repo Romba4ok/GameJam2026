@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Linq;
 using UnityEngine;
 
@@ -43,6 +44,7 @@ public class TemporalObject : MonoBehaviour, ITemporalObject
             flight.Arc = 1.1f;
             flight.EndScale = 0.4f;
         }
+        if (views.Length > 0) StartCoroutine(Grow(views, whole));
         if (objectId != "asylum_stove") return;
         var flame = Fx.Hex("FF8A3C");
         var fire = new GameObject("Stove flare");
@@ -53,6 +55,27 @@ public class TemporalObject : MonoBehaviour, ITemporalObject
         light.intensity = 3.5f;
         fire.AddComponent<FxFade>().life = 2.5f;
         Fx.Sparks(fire.transform.position, flame, 26, 2.5f);
+    }
+
+    // 0 — у опоры (края длинной стороны), 1 — середина пролёта.
+    public static float FromSupport(Bounds whole, Vector3 at)
+    {
+        var axis = whole.size.x > whole.size.z ? 0 : 2;
+        return whole.extents[axis] <= 0 ? 0 : 1f - Mathf.Clamp01(Mathf.Abs(at[axis] - whole.center[axis]) / whole.extents[axis]);
+    }
+
+    // Целое проявляется от опор к пролёту, пока летят обломки; коллизии готовы сразу.
+    IEnumerator Grow(Renderer[] views, Bounds whole)
+    {
+        foreach (var view in views) view.enabled = false;
+        for (var age = 0f; age < 1f; age += Time.deltaTime)
+        {
+            foreach (var view in views)
+                if (view) view.enabled = age >= 0.15f + FromSupport(whole, view.bounds.center) * 0.7f;
+            yield return null;
+        }
+        foreach (var view in views)
+            if (view) view.enabled = true;
     }
 
     // Восстановление состояния из сохранения: без эффектов и событий.

@@ -9,6 +9,8 @@ public class Lively : MonoBehaviour
     public static Transform Speaker; // с кем сейчас разговаривают
 
     public string manner = ""; // "nervous" — оглядывается и вздрагивает; "echo" — дёргается, как заевшая запись; "bed" — лежит; "heavy" — патруль с фонарём
+    [System.NonSerialized] public bool Calm; // лежащий ученик спасён из петли
+    static readonly float[] LoopLeft = { -24f, -14f, -34f }, LoopRight = { -16f, -32f, -12f };
     public float Offer;        // кат-сцена: правая рука вытянута вперёд на столько градусов
 
     class Part
@@ -74,6 +76,7 @@ public class Lively : MonoBehaviour
         if (eye && (eye.transform.position - transform.position).sqrMagnitude > Far * Far) return;
         var hero = PlayerController.Current;
         var talking = Speaker && Speaker == transform.root && Main.I && Main.I.UI.Talking;
+        if (manner == "bed" && Main.I) Calm = Main.I.State.Has("apprentice_saved");
         Step(Time.deltaTime * Mathf.Max(0, WorldClock.Rate), hero ? hero.transform.position : (Vector3?)null, talking);
     }
 
@@ -116,11 +119,25 @@ public class Lively : MonoBehaviour
         var talk = talking ? 1f : 0f;
         if (manner == "bed")
         {
-            // Лежит: грудь ходит, руки не находят покоя.
-            transform.localScale = new Vector3(1, 1, 1 + breath * 0.02f);
             var side = transform.right;
-            armLeft.Pose(side, -14f - Mathf.PerlinNoise(t * 0.9f, 0.2f) * 28f - talk * 20f);
-            armRight.Pose(side, -10f - Mathf.PerlinNoise(0.7f, t * 1.1f) * 34f - talk * (18f + Mathf.Sin(t * 3.1f) * 12f));
+            if (Calm)
+            {
+                // Спасён: дышит ровно, пальцы отпущены, руки лежат вдоль тела.
+                transform.localScale = new Vector3(1, 1, 1 + Mathf.Sin(time * 1.1f) * 0.012f);
+                armLeft.Pose(side, -3f - talk * 20f);
+                armRight.Pose(side, -2f - talk * (18f + Mathf.Sin(t * 3.1f) * 8f));
+                return;
+            }
+            // В минутной петле: локти прижаты к груди, три короткие позы идут по кругу.
+            transform.localScale = new Vector3(1, 1, 1 + Mathf.Sin(t * 5.2f) * 0.018f);
+            var beat = Mathf.Repeat(t / 0.8f, 3f);
+            var now = (int)beat;
+            var snap = Mathf.Clamp01((beat - now) * 5f);
+            float Held(float[] poses) => Mathf.Lerp(poses[(now + 2) % 3], poses[now], snap) - talk * 12f;
+            armLeft.Pose(side, Held(LoopLeft));
+            armRight.Pose(side, Held(LoopRight));
+            if (armLeft.t) armLeft.t.Rotate(transform.forward, 34f, Space.World);
+            if (armRight.t) armRight.t.Rotate(transform.forward, -34f, Space.World);
             return;
         }
         var tremble = nervous ? Mathf.Sin(t * 23f) * 0.5f : 0;

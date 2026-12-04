@@ -25,6 +25,8 @@ public static class TemporalObjectTests
         var ruin = TestWorld.Box(new Vector3(24, 1, 20), Vector3.one);
         var thing = new GameObject("Temporal").AddComponent<TemporalObject>();
         thing.objectId = "test_bridge";
+        var span = new Bounds(Vector3.zero, new Vector3(3, 1, 6));
+        Check(TemporalObject.FromSupport(span, new Vector3(0, 0, 3)) < 0.01f && TemporalObject.FromSupport(span, Vector3.zero) > 0.99f, "доски встают от опор к середине пролёта");
         thing.restored = whole;
         thing.broken = ruin;
         thing.Apply(false);
