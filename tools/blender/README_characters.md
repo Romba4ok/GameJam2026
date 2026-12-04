@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Артур Блэквуд | `Characters/Artur/Artur.fbx` | ~2.8 тыс. | `PlayerModel.cs`, `Figure.cs` |
 | Первый Артур, босс | `Characters/Bosses/FirstArtur.fbx` | ~5.2 тыс. | `Doppelganger.cs` |
-| Пожиратель времени | `Characters/Enemies/TimeEater.fbx` | ~43 тыс. (из них ~35 тыс. пряди шерсти) | `TimeEater.cs` |
+| Пожиратель времени | `Characters/Enemies/TimeEater.fbx` | ~53 тыс. (из них ~45 тыс. пряди шерсти) | `TimeEater.cs` |
 | Магические карманные часы | `Props/MagicPocketWatch.fbx` | ~2.5 тыс. | 13 отметок, голубое свечение |
 | Дверь с часовым замком | `Props/ClockDoor.fbx` | ~2 тыс. | |
 | Временной якорь | `Props/TimeAnchor.fbx` | ~1.5 тыс. | `BossAnchor.cs` |
@@ -17,7 +17,7 @@
   - У Артура пустышка `RevolverSlot` у правой руки: туда револьвер `Vanderbilt_M1879`. Часы на поясе светятся (`CH_MagicBlue`), рядом `Light_Magic`.
   - У босса `Gear_1`, `Gear_2` крутить вокруг локальной Z (40 и −70 °/с, как в коде), фиолетовые трещины `BS_Rift`.
 - Пожиратель времени (по эскизу дизайна): лохматое фиолетовое тело, четыре светящихся глаза, костяной рог, круглая пасть с кольцом зубов и светящейся воронкой, длинные руки и короткие ноги со звериными лапами (по четыре пальца с крючковатыми когтями), на спине цепь с шестерёнкой и карманными часами.
-  - Шерсть — пряди-карточки (`*_Fur`) с картинкой волосков `Characters/Enemies/TE_FurStrands.png`: материал `TE_FurCards`, Alpha Clip, видны с обеих сторон (настраивает `tools/unity/ApplyArtMaterials.cs`).
+  - Шерсть — пряди-карточки (`*_Fur`) с картинкой волосков `Characters/Enemies/TE_FurStrands.png`: материал `TE_FurCards`, Alpha Clip, видны с обеих сторон (настраивает `tools/unity/ApplyArtMaterials.cs`). Пряди причёсаны вниз и назад. Под шерстью рук и ног — тёмные трубки `TE_FurUnder` с кольцами на сгибах, чтобы при ходьбе руки не вылезали из шерсти.
   - Голая кожа (`TE_FurDark`, `TE_Gum`) с текстурой `T_Skin` из `make_textures.py`: складки, бугорки, поры.
   - Скелет `TE_Rig` (22 кости): `Hips` → `Spine` → `Chest` → `Head`; ноги `Thigh_L/R` → `Shin` → `Foot`; руки `UpperArm_L/R` (от `Chest`) → `Forearm` → `Hand`; пасть `Mouth` и воронка `Swirl` (от `Spine`); веки `Eyelid_0…3`. Все сетки — SkinnedMeshRenderer с плавными весами.
   - Анимации в `Characters/Enemies/Animations`: `TimeEater_Idle` (дыхание, воронка крутится, моргание), `TimeEater_Walk` (шаг с коленями и стопами, 1.1 с на два шага), `TimeEater_Attack` (замах, удар лапами, пасть сжимается). Контроллер `TimeEater.controller`: параметр `Speed` > 0.1 — ходьба, триггер `Attack` — удар. Чтобы они играли в игре, на модель нужен `Animator` с этим контроллером (код игры).

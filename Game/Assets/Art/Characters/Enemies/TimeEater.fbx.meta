@@ -37,6 +37,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: TE_FurUnder
+    second: {fileID: 2100000, guid: 97ec127afa358da43970acd13a8d704f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: TE_Gum
     second: {fileID: 2100000, guid: 4972e3f0565fd5048b547bb35c811c46, type: 2}
   - first:
