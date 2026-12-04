@@ -20,6 +20,7 @@ public class GameState
     public IPlayer Player;
     public event Action Changed;
     public event Action<string> Notice;
+    public event Action<Quest> QuestClosed;
 
     public bool Has(string flag) => Flags.Contains(flag);
     void Touch() => Changed?.Invoke();
@@ -35,6 +36,7 @@ public class GameState
             Notice?.Invoke("Квест выполнен: " + q.name);
             if (q.reward > 0) Inventory.Add("fragment", q.reward);
             if (q.id == "q_workshop") Grant("unlock_rewind", "Открыта способность: перемотка (F)");
+            QuestClosed?.Invoke(q);
         }
         Touch();
     }

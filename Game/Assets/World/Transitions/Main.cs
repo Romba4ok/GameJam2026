@@ -39,6 +39,7 @@ public class Main : MonoBehaviour
         Sounds = GetComponent<Sounds>();
         State.Changed += OnChanged;
         State.Notice += OnNotice;
+        State.QuestClosed += UI.QuestClosed;
         GameEvents.MemoryCollected += State.CollectMemory;
         GameEvents.EnemyDefeated += State.EnemyDefeated;
         GameEvents.BossDefeated += OnBossDefeated;
