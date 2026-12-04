@@ -23,6 +23,8 @@ def extra_materials(K):
     K.core = material("EN_Core", "5CAFCF", glow="5CAFCF", strength=10.0)
     K.pale = material("EN_FacelessSkin", "7A746C", rough=0.45, metal=0.12)
     K.pale_dark = material("EN_FacelessShadow", "1C1917", rough=0.9)
+    K.ooze = material("EN_FacelessOoze", "0B0908", rough=0.12)
+    K.ember = material("EN_FacelessEmber", "752E35", glow="C2303C", strength=4.0)
     K.tatters = material("EN_FacelessRag", "1E1B19", rough=0.95)
     K.page = material("EN_Page", "D9C49A", rough=0.85)
     K.rag = material("EN_Rag", "34383F", rough=0.95)
@@ -155,6 +157,7 @@ def clockwork(K):
 FACELESS_TORSO = [(0.0, 0.88), (0.15, 0.88), (0.17, 0.95), (0.16, 1.05), (0.13, 1.18), (0.14, 1.3), (0.18, 1.45), (0.2, 1.58),
                   (0.2, 1.66), (0.16, 1.73), (0.09, 1.78), (0.04, 1.8), (0.0, 1.8)]
 FACELESS_DEPTH = 0.62
+FACELESS_WAIST = (0, 1.0, 0)  # точка наклона корпуса: на уровне пояса, чтобы ткань у пояса не расходилась
 
 
 def faceless_radius(y):
@@ -202,31 +205,190 @@ def faceless_tatters(K, rt):
             o["sway"] = (a, rnd.uniform(0, 2 * math.pi), h)
 
 
-def faceless_sway(rt, frames=48):
-    """Запекает покачивание ткани: петля 2 с (48 кадров при 24 к/с). Ключи на delta_rotation_euler сразу в осях Unity,
-    потому что export() переводит оси через matrix_world. Возвращает функцию, которая снимает анимацию после экспорта."""
+# Клипы Безликого на одной шкале кадров (24 к/с); в Unity режутся по этим границам (Legacy, см. README_enemies.md).
+FACELESS_CLIPS = {"Sway": (0, 48), "Walk": (50, 98), "Attack": (100, 130)}  # между клипами пустой кадр
+
+
+FACELESS_JOINTS = ("Body", "Head", "Arm_L", "Arm_R", "Forearm_L", "Forearm_R", "Leg_L", "Leg_R", "Shin_L", "Shin_R")
+
+
+def _ease(x):
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3 - 2 * x)
+
+
+def _jitter(f, part, amp):
+    """Мелкая дрожь сломанной куклы: детерминированный шум, повторяется каждые 48 кадров (петли не рвутся)."""
+    k = (f % 48) + 7 * sum(map(ord, part))
+    return amp * (math.sin(k * 2.17) * 0.6 + math.sin(k * 5.3 + 1.1) * 0.4)
+
+
+def _snaps(f, keys, length):
+    """Рывки: значение держится до следующего ключа и перескакивает за 1 кадр. keys: [(кадр, (вперёд, вбок, вокруг))]."""
+    f = f % length
+    cur = keys[-1][1]
+    prev = keys[-1][1]
+    for k, v in keys:
+        if f >= k:
+            prev, cur = cur, v
+            start = k
+    t = min(1.0, f - start) if f >= keys[0][0] else 1.0
+    return tuple(p + (c - p) * t for p, c in zip(prev, cur))
+
+
+WIND_UP, WIND_YAW, WIND_FOLD = 120, 35, -95  # замах удара: подъём плеча, разворот влево, сгиб локтя
+
+
+def faceless_pose(f):
+    """Поза на кадре f: {часть: (вперёд, вбок, вокруг вертикали)} в градусах, повороты в своей точке вращения.
+    Вперёд: низ части уходит в +f (у корпуса и головы минус — наклон вперёд). Вбок: низ уходит в +r. Вокруг: + поворачивает перёд влево."""
+    pose = {}
+    s0, s1 = FACELESS_CLIPS["Sway"]
+    w0, w1 = FACELESS_CLIPS["Walk"]
+    a0, a1 = FACELESS_CLIPS["Attack"]
+    if s0 <= f <= s1:
+        # Стойка: сутулится, голова свёрнута набок, плечи вразнобой; дважды за петлю голова дёргается и замирает.
+        k = f - s0
+        head = _snaps(k, [(0, (-12, 26, 8)), (17, (-4, -18, -24)), (20, (-12, 26, 8)), (33, (-20, 34, 14)), (36, (-12, 26, 8))],
+                      s1 - s0)
+        pose["Head"] = tuple(h + _jitter(f, "IdleHead" + str(i), 1.2) for i, h in enumerate(head))
+        pose["Body"] = (-9 + _jitter(f, "IdleBody", 0.6), 3, -4)
+        pose["Arm_L"] = (7, -3, 0)
+        pose["Forearm_L"] = (10 + _jitter(f, "IdleFl", 2.0), 0, 0)
+        twitch = 22 if 26 <= k < 28 else 0
+        pose["Arm_R"] = (4, 5, 0)
+        pose["Forearm_R"] = (22 + twitch + _jitter(f, "IdleFr", 2.5), -4, 0)
+        pose["Leg_L"] = (3, 0, 0)
+        pose["Shin_L"] = (-6, 0, 0)
+        pose["Leg_R"] = (-2, 0, 0)
+    elif w0 <= f <= w1:
+        # Быстрая ходьба сломанной куклы: 4 цикла за 2 с, широкий шаг, рывок-замирание-рывок в каждом шаге.
+        k = f - w0
+        steps = 8 * k / (w1 - w0)
+        n, p = int(steps), steps - int(steps)
+        if p < 0.4:
+            q = 0.72 * _ease(p / 0.4)
+        elif p < 0.62:
+            q = 0.72 + 0.03 * (p - 0.4) / 0.22
+        else:
+            q = 0.75 + 0.25 * _ease((p - 0.62) / 0.38)
+        g = math.pi * (n + q)
+        leg = 32 * math.cos(g)
+        pose["Leg_L"] = (leg + _jitter(f, "Leg_L", 1.5), 0, 0)
+        pose["Leg_R"] = (-leg + _jitter(f, "Leg_R", 1.5), 0, 0)
+        pose["Shin_L"] = (-6 - 55 * max(0.0, -math.sin(g)), 0, 0)
+        pose["Shin_R"] = (-6 - 55 * max(0.0, math.sin(g)), 0, 0)
+        # Корпус: наклон вперёд, переваливается с ноги на ногу и подкручивается.
+        pose["Body"] = (-17 + 3 * abs(math.sin(g)) + _jitter(f, "Body", 1.2), 6 * math.sin(g), 7 * math.sin(g) + _jitter(f, "BodyY", 2))
+        # Голова: свёрнута набок и дёргается рывками.
+        head = _snaps(k, [(0, (-10, 22, 0)), (9, (-24, -14, 28)), (14, (-8, 26, -6)), (27, (12, 34, -22)), (31, (-12, 20, 4)),
+                          (39, (-20, -26, 12)), (43, (-10, 22, 0))], w1 - w0)
+        pose["Head"] = tuple(h + _jitter(f, "Head" + str(i), 2.5) for i, h in enumerate(head))
+        # Левая рука висит плетью и болтается с опозданием, правая тянется вперёд к жертве и подёргивается.
+        pose["Arm_L"] = (14 * math.sin(g + 1.2) + 4, -8, 0)
+        pose["Forearm_L"] = (18 + 16 * math.sin(g + 2.4), 0, 0)
+        tw = _snaps(k, [(0, (0, 0, 0)), (6, (14, 6, 0)), (8, (0, 0, 0)), (22, (-10, 10, 8)), (25, (0, 0, 0)), (35, (18, -4, 0)),
+                        (37, (0, 0, 0))], w1 - w0)
+        pose["Arm_R"] = (48 + 6 * math.sin(g) + tw[0], 10 + tw[1], -10 + tw[2])
+        pose["Forearm_R"] = (28 + _jitter(f, "Fr", 4), -6, 0)
+    elif a0 <= f <= a1:
+        # Удар правой наотмашь: резкий замах поперёк груди (5 кадров), дрожь в напряжении, хлёст вправо на 12-15 кадре
+        # (замах в игре 0.55 с), застывает в вывернутой позе, рывком возвращается.
+        k = f - a0
+        wind = _ease(k / 5.0)
+        hit = _ease((k - 12) / 3.0)
+        back = _ease((k - 24) / 6.0)
+        hold = 1 - back
+        tr = _jitter(f, "Tr", 2.0) * (1 if 5 <= k < 12 else 0.5 if 15 <= k < 24 else 0)
+        # Замах: локоть вверх-вперёд над плечом, кисть заносится к левому плечу перед лицом, а не сквозь грудь.
+        yaw_r = (WIND_YAW * wind - (WIND_YAW + 120) * hit) * hold
+        pose["Arm_R"] = ((WIND_UP * wind + (85 - WIND_UP) * hit) * hold + tr, 0, yaw_r)
+        pose["Forearm_R"] = (0, (WIND_FOLD * wind - WIND_FOLD * hit) * hold + tr, 0)
+        pose["Body"] = ((-6 * wind - 10 * hit) * hold, (-4 * hit) * hold, (30 * wind - 68 * hit) * hold + tr)
+        pose["Head"] = ((-10 * wind + 18 * hit) * hold, (24 * wind - 58 * hit) * hold + tr, (-20 * wind + 55 * hit) * hold)
+        pose["Arm_L"] = ((-10 * wind - 18 * hit) * hold, (-10 * hit) * hold, 0)
+        pose["Forearm_L"] = ((10 + 30 * hit) * hold, 0, 0)
+        step = (20 * hit) * hold
+        pose["Leg_L"] = (step - 4 * wind * hold, 0, 0)
+        pose["Shin_L"] = (-10 * hit * hold, 0, 0)
+        pose["Leg_R"] = (-12 * hit * hold, 0, 0)
+        pose["Shin_R"] = (-14 * hit * hold, 0, 0)
+    return pose
+
+
+def faceless_sway(rt):
+    """Запекает клипы Безликого: качание ткани по всей шкале (петля 48 кадров), позы суставов в Walk и Attack.
+    Полосы ткани отходят от ног: бедро, ушедшее вперёд или назад, не пробивает ткань.
+    Ключи на delta_rotation_euler сразу в осях Unity, потому что export() переводит оси через matrix_world.
+    Возвращает функцию, которая снимает анимацию после экспорта."""
+    frames = 48
+    end = max(e for _, e in FACELESS_CLIPS.values())
     sc = bpy.context.scene
-    sc.render.fps, sc.frame_start, sc.frame_end = 24, 0, frames
+    sc.render.fps, sc.frame_start, sc.frame_end = 24, 0, end
     C = C_UNITY.to_3x3()
     Ci = C.inverted()
-    parts = [o for o in rt.children if o.name.startswith("Tatter_")]
-    for o in parts:
+    up, right, fwd = V(0, 1, 0), V(1, 0, 0), V(0, 0, -1)  # fwd: оси игры левые, как в Unity, так «вбок +» уводит низ в +r
+    tatters = [o for o in rt.children if o.name.split(".")[0].startswith("Tatter_")]
+    for o in tatters:
         a, ph, h = o["sway"]
-        side = V(math.cos(rad(a)), 0, -math.sin(rad(a))).normalized()  # ось петли вдоль пояса
-        up = V(0, 1, 0)
+        side = V(math.cos(rad(a)), 0, -math.sin(rad(a))).normalized()  # ось петли вдоль пояса; + уводит низ наружу
         amp = 5.0 + 6.0 * h  # длинные полосы качаются сильнее
-        for f in range(frames + 1):
+        for f in range(end + 1):
             t = 2 * math.pi * f / frames
-            swing = rad(amp) * (0.7 * math.sin(t + ph) + 0.3 * math.sin(2 * t + 1.7 * ph))
+            boost = 1.6 if FACELESS_CLIPS["Walk"][0] <= f <= FACELESS_CLIPS["Walk"][1] else 1.0
+            sway = amp * boost * (0.7 * math.sin(t + ph) + 0.3 * math.sin(2 * t + 1.7 * ph))
+            pose = faceless_pose(f)
+            push = 0.0
+            for leg, sgn in (("Leg_L", -1), ("Leg_R", 1)):
+                ang = pose.get(leg, (0, 0, 0))[0]
+                near = 0.65 + 0.35 * sgn * math.sin(rad(a))           # полосы со стороны этой ноги отходят сильнее
+                out = ang * math.cos(rad(a)) if math.cos(rad(a)) > 0 else -ang * -math.cos(rad(a))
+                push = max(push, near * out * 1.15 + (4 if out > 2 else 0))
+            swing = rad(max(sway, push + sway * 0.4) if push > 0 else sway)
             twist = rad(3.0) * math.sin(t + ph + 1.3)
             D = Matrix.Rotation(swing, 3, side) @ Matrix.Rotation(twist, 3, up)
             o.delta_rotation_euler = (C @ D @ Ci).to_euler()
             o.keyframe_insert("delta_rotation_euler", frame=f)
+    pages = [o for o in rt.children_recursive if o.name.split(".")[0].startswith("Page_")]
+    starts = sorted(b for b, _ in FACELESS_CLIPS.values())
+    for o in pages:
+        a0, r0, y0, seed = o["fly"]
+        rnd = random.Random(seed)
+        sign = rnd.choice((-1, 1))
+        A1, A2 = sign * rnd.uniform(70, 140), rnd.uniform(-50, 50)
+        ph = [rnd.uniform(0, 2 * math.pi) for _ in range(7)]
+        axis = V(rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)).normalized()
+        turns = rnd.choice((-1, 1)) * rnd.choice((1, 1, 2))
+        p0 = V(math.sin(rad(a0)) * r0, y0, math.cos(rad(a0)) * r0 * 0.85)
+        for f in range(end + 1):
+            u = f - max(b for b in starts if b <= f)     # время внутри своего клипа: у каждого клипа своя петля
+            w = 2 * math.pi * u / frames
+            th = A1 * math.sin(w + ph[0]) + A2 * math.sin(2 * w + ph[1])
+            r = r0 + 0.08 * math.sin(w + ph[2])
+            y = y0 + 0.12 * math.sin(2 * w + ph[3]) + 0.05 * math.sin(3 * w + ph[4])
+            a = a0 + th
+            pos = V(math.sin(rad(a)) * r, y, math.cos(rad(a)) * r * 0.85)
+            o.delta_location = C @ (pos - p0)
+            D = (Matrix.Rotation(rad(th), 3, up) @ Matrix.Rotation(2 * math.pi * turns * u / frames, 3, axis)
+                 @ Matrix.Rotation(rad(25 * math.sin(4 * w + ph[5])), 3, right))
+            o.delta_rotation_euler = (C @ D @ Ci).to_euler()
+            o.keyframe_insert("delta_location", frame=f)
+            o.keyframe_insert("delta_rotation_euler", frame=f)
+    joints = [o for o in rt.children_recursive if o.name.split(".")[0] in FACELESS_JOINTS]
+    for o in joints:
+        name = o.name.split(".")[0]
+        for f in range(end + 1):
+            pf, ps, py = faceless_pose(f).get(name, (0, 0, 0))
+            D = Matrix.Rotation(rad(py), 3, up) @ Matrix.Rotation(rad(pf), 3, right) @ Matrix.Rotation(rad(ps), 3, fwd)
+            o.delta_rotation_euler = (C @ D @ Ci).to_euler()
+            o.keyframe_insert("delta_rotation_euler", frame=f)
+    parts = tatters + joints + pages
 
     def clear():
         for o in parts:
             o.animation_data_clear()
             o.delta_rotation_euler = (0, 0, 0)
+            o.delta_location = (0, 0, 0)
         sc.frame_set(0)
     return clear
 
@@ -240,9 +402,10 @@ def faceless(K):
     B.lathe((0, 0, 0), FACELESS_TORSO, K.pale, n=28, s=(1, 1, FACELESS_DEPTH))
     B.lathe((0, 0, 0), [(0.0, 1.76), (0.034, 1.76), (0.03, 1.86), (0.033, 1.95), (0.0, 1.96)], K.pale, n=12)
     B.torus((0, 1.79, 0), 0.036, 0.006, K.pale_dark, axis="u", n=14, k=4)
-    # Голова: гладкое яйцо, узкое снизу.
-    B.lathe((0, 0, 0.005), [(0.0, 1.91), (0.06, 1.925), (0.105, 1.97), (0.125, 2.04), (0.125, 2.11), (0.11, 2.17), (0.075, 2.22),
-                            (0.0, 2.245)], K.pale, n=24, s=(1, 1, 1.12))
+    # Голова: гладкое яйцо, узкое снизу. Отдельная часть Head (кивки и рывки), трещины на ней ниже.
+    Hd = Part("Head")
+    Hd.lathe((0, 0, 0.005), [(0.0, 1.91), (0.06, 1.925), (0.105, 1.97), (0.125, 2.04), (0.125, 2.11), (0.11, 2.17), (0.075, 2.22),
+                             (0.0, 2.245)], K.pale, n=24, s=(1, 1, 1.12))
     # Часы, вделанные в грудь: латунный корпус, циферблат, римские метки, стрелки у двенадцати.
     c = (0.0, 1.47, 0.0)
     front = faceless_radius(c[1]) * FACELESS_DEPTH
@@ -266,21 +429,37 @@ def faceless(K):
         dx, dy = -math.sin(rad(ang)) * length / 2, math.cos(rad(ang)) * length / 2
         B.box((dx, c[1] + dy, z + 0.003), (width, length, 0.003), K.ink, spin=-ang)
     B.cyl((0, c[1], z + 0.004), 0.008, 0.006, K.brass, axis="f", n=10)
+    # Треснувшее стекло: лучи от точки удара у «двух часов».
+    hit = (-0.045, c[1] + 0.035)
+    for ang, ln in ((10, 0.07), (75, 0.05), (140, 0.09), (200, 0.06), (260, 0.1), (320, 0.05)):
+        dx, dy = -math.sin(rad(ang)) * ln / 2, math.cos(rad(ang)) * ln / 2
+        B.box((hit[0] + dx, hit[1] + dy, z + 0.008), (0.002, ln, 0.002), K.ink, spin=-ang)
+    # Из-под корпуса часов сочится чёрное масло и стекает к поясу.
+    for x0, ln, w in ((-0.05, 0.3, 0.014), (0.015, 0.4, 0.011), (0.07, 0.22, 0.012)):
+        y = c[1] - R * 0.85
+        for k in range(6):
+            y2 = y - ln / 6
+            ym = (y + y2) / 2
+            xx = x0 + 0.008 * math.sin(k * 1.7 + x0 * 40)
+            zz = math.sqrt(max(faceless_radius(ym) ** 2 - xx * xx, 0.0)) * FACELESS_DEPTH + 0.002
+            B.box((xx, ym, zz), (w * (1 - k / 8), ln / 6 + 0.006, 0.004), K.ooze)
+            y = y2
+        B.sphere((xx, y, zz + 0.002), w * 0.45, K.ooze, n=8, s=(1, 1.4, 0.5))
     # Трещины по фарфору: от часов, на плечах, большая на спине.
     for y, a, n, sd in ((1.55, 25, 5, 1), (1.4, -28, 4, 2), (1.62, -40, 3, 3), (1.3, 40, 4, 4), (1.7, 60, 3, 5), (1.2, -60, 3, 6),
                         (1.05, 15, 2, 7), (1.68, -75, 3, 8)):
         faceless_crack(B, K.pale_dark, y, a, n, sd)
     for y, a, n, sd in ((1.66, 180, 6, 11), (1.62, 175, 4, 12), (1.6, 190, 4, 13), (1.45, 150, 3, 14), (1.3, 210, 3, 15)):
         faceless_crack(B, K.pale_dark, y, a, n, sd, back=True)
-    B.box((0.0, 1.6, -faceless_radius(1.6) * FACELESS_DEPTH), (0.05, 0.07, 0.02), K.pale_dark, spin=20)
-    B.box((0.01, 1.555, -faceless_radius(1.55) * FACELESS_DEPTH), (0.02, 0.06, 0.02), K.pale_dark, spin=-15)
-    for y, a, n, sd in ((2.12, 30, 2, 21), (2.0, -50, 2, 22)):
-        rnd = random.Random(sd)
-        for k in range(n):
-            yy = y - 0.04 * k
-            aa = a + rnd.uniform(-10, 10)
-            B.box((math.sin(rad(aa)) * 0.127, yy, math.cos(rad(aa)) * 0.14), (0.006, 0.05, 0.01), K.pale_dark, yaw=aa,
-                  spin=rnd.uniform(-30, 30))
+    # Скол на спине: тёмный провал в оболочке, внутри ржавые шестерни, по краю зубцы фарфора.
+    zb = -faceless_radius(1.6) * FACELESS_DEPTH
+    B.sphere((0.0, 1.6, zb + 0.01), 0.075, K.pale_dark, n=14, s=(1, 1.25, 0.35))
+    B.gear((0.02, 1.62, zb - 0.012), 0.04, 9, 0.012, K.bronze, axis="f")
+    B.gear((-0.035, 1.57, zb - 0.006), 0.028, 7, 0.012, K.brass, axis="f")
+    for i in range(10):
+        a = 36 * i
+        B.box((math.sin(rad(a)) * 0.078, 1.6 + math.cos(rad(a)) * 0.095, zb - 0.002), (0.022, 0.035, 0.008), K.pale,
+              spin=-a + random.uniform(-25, 25))
     # Собранная ткань на поясе: закрывает верх полос, край неровный.
     for y0, y1, off in ((0.985, 1.07, 0.012), (1.03, 1.085, 0.02)):
         prof = [(faceless_radius(y) + off + 0.006 * math.sin(y * 90), y) for y in (y0, (y0 + y1) / 2, y1)]
@@ -290,58 +469,106 @@ def faceless(K):
         r = faceless_radius(1.0) + 0.02
         B.sheet((math.sin(rad(a)) * r, 1.0, math.cos(rad(a)) * r * FACELESS_DEPTH), 0.1, 0.06, K.tatters, seed=40 + i, wave=0.01,
                 tatter=0.7, nx=3, ny=3, yaw=-a + 180, tilt=-12)
-    B.obj(parent=rt)
+    for y, a, n, sd in ((2.12, 30, 2, 21), (2.0, -50, 2, 22)):
+        rnd = random.Random(sd)
+        for k in range(n):
+            yy = y - 0.04 * k
+            aa = a + rnd.uniform(-10, 10)
+            Hd.box((math.sin(rad(aa)) * 0.127, yy, math.cos(rad(aa)) * 0.14), (0.006, 0.05, 0.01), K.pale_dark, yaw=aa,
+                  spin=rnd.uniform(-30, 30))
+    body = B.obj(pivot=FACELESS_WAIST, parent=rt)
+    bpy.context.view_layer.update()
+    # Чёрные «слёзы»: текут из мест, где были бы глаза, хотя глаз нет.
+    def head_z(x, y):
+        r = 0.125 * math.sqrt(max(0.0, 1 - ((y - 2.07) / 0.17) ** 2))
+        return math.sqrt(max(r * r - x * x, 0.0)) * 1.12 + 0.005
+    for sx, ln in ((-1, 0.19), (1, 0.15)):
+        x0, y = sx * 0.045, 2.07
+        Hd.sphere((x0, y, head_z(x0, y) - 0.004), 0.016, K.ooze, n=10, s=(1.2, 0.8, 0.4))
+        pts = []
+        for k in range(9):
+            yy = y - ln * k / 8
+            xx = x0 + sx * 0.003 * k + 0.002 * math.sin(k * 2.1)
+            pts.append((xx, yy, head_z(xx, yy) + 0.002))
+        Hd.tube(pts, 0.0055, K.ooze, k=6)
+        Hd.sphere(pts[-1], 0.0075, K.ooze, n=8, s=(1, 1.5, 0.7))
+    # Пролом в черепе сверху слева: тёмная дыра, внутри тлеет красный огонёк, края отколоты.
+    ha = rad(-40)
+    hc = (math.sin(ha) * 0.105, 2.15, math.cos(ha) * 0.1)
+    Hd.sphere(hc, 0.05, K.pale_dark, n=12, s=(1, 0.8, 1))
+    Hd.sphere((hc[0] * 0.75, hc[1] - 0.01, hc[2] * 0.75), 0.016, K.ember, n=8)
+    for i in range(8):
+        a = 45 * i
+        Hd.box((hc[0] + math.cos(rad(a)) * 0.05, hc[1] + math.sin(rad(a)) * 0.042, hc[2] + 0.004), (0.022, 0.03, 0.01), K.pale,
+               yaw=math.degrees(ha), spin=a + random.uniform(-30, 30))
+    head = Hd.obj(pivot=(0, 1.86, 0), parent=body)
+    bpy.context.view_layer.update()
+    light_mark(head, (hc[0] * 0.6, hc[1], hc[2] * 0.6), "Ember")  # слабый красный свет из пролома, по желанию
     faceless_tatters(K, rt)
     for s, name in ((-1, "L"), (1, "R")):
+        # Рука: плечо (Arm_*, точка в плечевом шаре) и предплечье с кистью (Forearm_*, точка в локтевом шаре).
         A = Part("Arm_" + name)
         x = s * 0.255
         xl = x + s * 0.02
-        # Шар плеча, плечо, шар локтя, предплечье, шар запястья, костлявая кисть.
+        xe = (x + xl) / 2
         A.sphere((x, 1.665, 0), 0.058, K.pale, n=14)
         A.lathe((x, 0, 0), [(0.0, 1.22), (0.034, 1.22), (0.041, 1.4), (0.045, 1.58), (0.0, 1.63)], K.pale, n=14)
         A.torus((x, 1.235, 0), 0.034, 0.004, K.pale_dark, axis="u", n=16, k=6)
-        A.sphere(((x + xl) / 2, 1.2, 0), 0.04, K.pale, n=12)
-        A.lathe((xl, 0, 0), [(0.0, 0.83), (0.027, 0.83), (0.034, 0.98), (0.035, 1.15), (0.0, 1.19)], K.pale, n=14)
-        A.torus((xl, 0.85, 0), 0.027, 0.004, K.pale_dark, axis="u", n=16, k=6)
-        A.sphere((xl, 0.81, 0), 0.028, K.pale, n=10)
-        A.sphere((xl, 0.755, 0.0), 0.03, K.pale, n=10, s=(0.6, 1.3, 1.15))
+        arm = A.obj(pivot=(x, 1.665, 0), parent=body)
+        F = Part("Forearm_" + name)
+        F.sphere((xe, 1.2, 0), 0.04, K.pale, n=12)
+        F.lathe((xl, 0, 0), [(0.0, 0.83), (0.027, 0.83), (0.034, 0.98), (0.035, 1.15), (0.0, 1.19)], K.pale, n=14)
+        F.torus((xl, 0.85, 0), 0.027, 0.004, K.pale_dark, axis="u", n=16, k=6)
+        F.sphere((xl, 0.81, 0), 0.028, K.pale, n=10)
+        F.sphere((xl, 0.755, 0.0), 0.03, K.pale, n=10, s=(0.6, 1.3, 1.15))
         # Длинные костлявые пальцы, чуть согнуты вперёд.
         for z in (-0.03, -0.01, 0.01, 0.03):
             p0 = (xl, 0.725, z * 0.8)
             p1 = (xl + s * 0.004, 0.655, z * 1.1 + 0.004)
             p2 = (xl + s * 0.002, 0.585, z * 1.3 + 0.014)
             p3 = (xl - s * 0.004, 0.53, z * 1.4 + 0.03)
-            p4 = (xl - s * 0.008, 0.495, z * 1.45 + 0.048)
+            p4 = (xl - s * 0.008, 0.48, z * 1.45 + 0.052)
+            p5 = (xl - s * 0.01, 0.445, z * 1.5 + 0.072)
             for q, qn, r in ((p0, p1, 0.0068), (p1, p2, 0.006), (p2, p3, 0.0052), (p3, p4, 0.0044)):
-                A.rod(q, qn, r, K.pale, n=6)
+                F.rod(q, qn, r, K.pale, n=6)
+            F.rod(p4, p5, 0.0034, K.ooze, n=5)  # тёмный коготь
             for q in (p1, p2, p3):
-                A.sphere(q, 0.0088, K.pale, n=6)
+                F.sphere(q, 0.0088, K.pale, n=6)
         for q0, q1 in (((xl, 0.745, 0.03), (xl - s * 0.004, 0.69, 0.05)), ((xl - s * 0.004, 0.69, 0.05), (xl - s * 0.006, 0.64, 0.062))):
-            A.rod(q0, q1, 0.0062, K.pale, n=6)
-        A.obj(pivot=(x, 1.665, 0), parent=rt)
+            F.rod(q0, q1, 0.0062, K.pale, n=6)
+        bpy.context.view_layer.update()
+        F.obj(pivot=(xe, 1.2, 0), parent=arm)
+        # Нога: бедро (Leg_*, точка в тазобедренном) и голень со стопой (Shin_*, точка в колене).
         L = Part("Leg_" + name)
         x = s * 0.09
-        # Бедро, коленный шарнир, голень, щиколотка, гладкая стопа манекена.
         L.sphere((x, 0.86, 0), 0.07, K.pale, n=12)
         L.lathe((x, 0, 0), [(0.0, 0.47), (0.052, 0.47), (0.062, 0.6), (0.072, 0.78), (0.07, 0.86), (0.0, 0.88)], K.pale, n=14)
         L.torus((x, 0.475, 0), 0.052, 0.005, K.pale_dark, axis="u", n=14, k=4)
-        L.sphere((x, 0.45, 0.005), 0.048, K.pale, n=12)
-        L.lathe((x, 0, 0), [(0.0, 0.09), (0.036, 0.09), (0.046, 0.2), (0.054, 0.34), (0.048, 0.43), (0.0, 0.44)], K.pale, n=14)
-        L.torus((x, 0.42, 0), 0.047, 0.004, K.pale_dark, axis="u", n=14, k=4)
-        L.sphere((x, 0.085, 0.0), 0.034, K.pale, n=10)
-        L.sphere((x, 0.04, 0.045), 0.055, K.pale, n=12, s=(0.82, 0.72, 1.9))
         L.box((x, 0.6, 0.061), (0.004, 0.08, 0.005), K.pale_dark, spin=s * 12)
-        L.obj(pivot=(x, 0.82, 0), parent=rt)
-    # Листы бумаги кружат вокруг (часть Shards: игра вращает её вокруг вертикали).
-    Sh = Part("Shards")
+        leg = L.obj(pivot=(x, 0.82, 0), parent=rt)
+        Sn = Part("Shin_" + name)
+        Sn.sphere((x, 0.45, 0.005), 0.048, K.pale, n=12)
+        Sn.lathe((x, 0, 0), [(0.0, 0.09), (0.036, 0.09), (0.046, 0.2), (0.054, 0.34), (0.048, 0.43), (0.0, 0.44)], K.pale, n=14)
+        Sn.torus((x, 0.42, 0), 0.047, 0.004, K.pale_dark, axis="u", n=14, k=4)
+        Sn.sphere((x, 0.085, 0.0), 0.034, K.pale, n=10)
+        Sn.sphere((x, 0.04, 0.045), 0.055, K.pale, n=12, s=(0.82, 0.72, 1.9))
+        bpy.context.view_layer.update()
+        Sn.obj(pivot=(x, 0.45, 0), parent=leg)
+    # Листы бумаги вокруг. Shards — пустышка, которую игра крутит вокруг вертикали; каждый лист Page_NN — отдельный объект
+    # со своим запечённым полётом (faceless_sway): туда-обратно в разные стороны, от тела и к телу, вверх-вниз, кувырком.
+    shards = root("Shards", (0, 1.75, 0), rt)
+    bpy.context.view_layer.update()
+    fly = random.Random(77)
     for k in range(11):
         a = 360 * k / 11 + random.uniform(-12, 12)
-        r = random.uniform(0.45, 0.62)
+        r = random.uniform(0.48, 0.64)
         p = (math.sin(rad(a)) * r, random.uniform(1.1, 2.05), math.cos(rad(a)) * r * 0.85)
         w, h = random.uniform(0.07, 0.1), random.uniform(0.09, 0.12)
         yaw, tilt, spin = random.uniform(0, 180), random.uniform(-40, 40), random.uniform(-60, 60)
-        Sh.box(p, (w, h, 0.003), K.page, yaw=yaw, tilt=tilt, spin=spin)
-    Sh.obj(pivot=(0, 1.75, 0), parent=rt)
+        P = Part("Page_%02d" % (k + 1))
+        P.box(p, (w, h, 0.003), K.page, yaw=yaw, tilt=tilt, spin=spin)
+        o = P.obj(pivot=p, parent=shards)
+        o["fly"] = (a, r, p[1], fly.random() * 1000)
     return rt
 
 
