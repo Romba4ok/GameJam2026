@@ -651,7 +651,7 @@ public static partial class SceneBuilder
         Chain(deck, new Vector3(1.1f, 3f, 1.1f), 2.8f);
         var liftLoop = Loop(lift, "lift", deck, new[] { new Vector3(0, -1.2f, 0), Vector3.zero, new Vector3(0, 1.2f, 0) },
             new[] { 2.4f, 0f, 2.4f }, new[] { 0.6f, 0.6f, 0.6f }, 1);
-        liftLoop.tolerance = 0.15f;
+        liftLoop.tolerance = 0.25f;
         liftLoop.rewindSpeed = 0.3f;
         var ledge = Box("Уступ", new Vector3(-3.6f, 0.6f, 51.1f), new Vector3(2.4f, 1.2f, 2.4f), stone);
         Decor("Ledge rail", new Vector3(-2.45f, 1.6f, 51.1f), new Vector3(0.08f, 0.8f, 2.4f), brass, ledge.transform);
@@ -761,7 +761,7 @@ public static partial class SceneBuilder
         var bells = Zone("Звонки", new Vector3(0, 0, 7.6f), new Vector3(1.4f, 1.6f, 0.8f), "E3C27E");
         Use(bells, Kind.Puzzle, "Маятник и звонки", "Прислушаться к звонкам",
             "Звонков было три. Но на втором и третьем маятник качнулся одинаково: один из звуков — эхо. Наблюдение записано в журнал (J).", target: "bells");
-        var north = Door("Северное крыло", new Vector3(-6, 0, 9.5f), true);
+        var north = Door("Северное крыло", new Vector3(-5.75f, 0, 9.5f), true);
         Use(north, Kind.Puzzle, "Северное крыло", "Войти в северное крыло", target: "wing:north");
         Gate(11.6f, "asylum_bell_puzzle_solved", "Южное крыло");
         var south = Zone("Решётка южного крыла", new Vector3(0, 0, 10.9f), new Vector3(2.6f, 2f, 0.4f), "E3C27E");

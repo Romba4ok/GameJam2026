@@ -106,6 +106,7 @@ public class Autopilot : MonoBehaviour
         var until = Time.realtimeSinceStartup + 15f;
         while (new Vector2(At.x - x, At.z - z).magnitude > 0.35f && (met == null || !met()))
         {
+            if (keepAlive) Sustain();
             if (Time.realtimeSinceStartup > until) { Fail($"не дойти до ({x}, {z}), панель «{M.UI.Panel}», управление {P.ControlsEnabled}, время {Time.timeScale}, жив {!P.IsDead}, окно в фокусе {Application.isFocused}"); yield break; }
             P.WalkTo = new Vector3(x, 0, z);
             yield return null;
@@ -117,14 +118,24 @@ public class Autopilot : MonoBehaviour
     static Interactable Find(string title) => Interactable.All.Where(i => i.title == title).OrderBy(i => Vector3.Distance(At, i.Point)).FirstOrDefault();
 
     // Дойти по центральному проходу, подойти к объекту, убедиться что он в фокусе, взаимодействовать.
-    IEnumerator Use(string title, string choice = null, bool keepOpen = false)
+    IEnumerator Use(string title, string choice = null, bool keepOpen = false, bool direct = false)
     {
         var it = Find(title);
         if (it == null) { Fail("нет активного объекта: " + title); yield break; }
+        yield return UseIt(it, choice, keepOpen, direct);
+    }
+
+    // direct: не выходить на центральный проход (камера, площадка) — подойти прямо с текущего места.
+    IEnumerator UseIt(Interactable it, string choice = null, bool keepOpen = false, bool direct = false)
+    {
+        var title = it.title;
         var goal = it.Point;
         var lineZ = Mathf.Abs(goal.x) < 0.5f ? goal.z + (At.z < goal.z ? -1.7f : 1.7f) : goal.z;
-        yield return Walk(0, At.z);
-        yield return Walk(0, lineZ);
+        if (!direct)
+        {
+            yield return Walk(0, At.z);
+            yield return Walk(0, lineZ);
+        }
         var until = Time.realtimeSinceStartup + 10f;
         while (M.FindFocus() != it)
         {
@@ -154,6 +165,102 @@ public class Autopilot : MonoBehaviour
         CloseDialogs();
         yield return Wait(0.2f);
         Check(M.LoadedLocation == expected, $"переход «{title}» → {expected}");
+    }
+
+    // Пройти по точкам (x, z) по очереди.
+    IEnumerator Route(params float[] xz)
+    {
+        for (var i = 0; i + 1 < xz.Length; i += 2) yield return Walk(xz[i], xz[i + 1]);
+    }
+
+    // Выбрать варианты разговора по очереди (по части текста), остальные окна закрыть.
+    IEnumerator Say(params string[] picks)
+    {
+        foreach (var pick in picks)
+        {
+            var index = M.UI.Choices.FindIndex(c => c.label.Contains(pick));
+            if (M.UI.Panel != "modal" || index < 0) { Fail($"нет варианта «{pick}»: {string.Join(" | ", M.UI.Choices.Select(c => c.label))}"); yield break; }
+            M.UI.Choose(index);
+            yield return Wait(0.15f);
+        }
+        CloseDialogs();
+    }
+
+    // Механизм с собственным временем: дождаться нужного положения, остановить время и взаимодействовать.
+    IEnumerator Freeze(string mechanism, int pose, Interactable it, string flag)
+    {
+        var m = LoopMechanism.Find(mechanism);
+        if (!Check(m != null && it != null, "механизм на месте: " + mechanism)) yield break;
+        var until = Time.realtimeSinceStartup + 40f;
+        while (!S.Has(flag))
+        {
+            if (Time.realtimeSinceStartup > until) { Fail($"не удалось закрепить {mechanism}: положение {m.Pose:0.00}"); yield break; }
+            Sustain();
+            CloseDialogs();
+            if (!TimeController.Stopped && m.Near(pose) && P.TryStopTime())
+            {
+                yield return null;
+                it.Interact(M.PlayerObject);
+                yield return Wait(0.2f);
+                CloseDialogs();
+            }
+            yield return null;
+        }
+    }
+
+    static Interactable Of(Interactable.Kind kind) => Interactable.All.FirstOrDefault(i => i.kind == kind);
+
+    // Первый Артур: три якоря, каждый своей способностью.
+    static bool keepAlive; // в бою с боссом идём под огнём: проверяем механику якорей, а не уклонение
+
+    IEnumerator BossFight()
+    {
+        keepAlive = true;
+        var until = Time.realtimeSinceStartup + 180f;
+        Doppelganger boss = null;
+        while (boss == null && Time.realtimeSinceStartup < until) { boss = Doppelganger.Active; yield return null; }
+        while (boss.Anchors.Count < 3) yield return null;
+        var restoredPlatform = false;
+        while (!S.Has("boss_defeated"))
+        {
+            if (Time.realtimeSinceStartup > until) { Fail($"Первый Артур не остановлен: разбито якорей {boss.Destroyed}"); yield break; }
+            CloseDialogs();
+            Sustain();
+            var anchor = boss.Anchors.FirstOrDefault(a => a && !a.IsDead);
+            if (anchor == null) { yield return null; continue; }
+            var aim = anchor.transform.position + Vector3.up * 1.4f;
+            if (anchor.Index == 1)
+            {
+                if (Vector2.Distance(new Vector2(At.x, At.z), new Vector2(-3.5f, 11f)) > 0.6f) yield return Walk(-3.5f, 11f);
+                if (anchor.ShieldOpen && !TimeController.Stopped) P.TryStopTime();
+                if (anchor.ShieldOpen) P.Fire(aim);
+            }
+            else if (anchor.Index == 2)
+            {
+                if (!restoredPlatform)
+                {
+                    yield return Wait(0.5f);
+                    if (!Check(S.Has("boss_platform_broken"), "Первый Артур рушит пандус к якорю II")) yield break;
+                    if (!Check(!anchor.Hit(500f, aim, false, BulletKind.Normal), "якорь на площадке пуля не берёт")) yield break;
+                    yield return Route(4, At.z, 4, 4.4f);
+                    yield return Use("Пандус площадки", direct: true);
+                    if (!Check(!S.Has("boss_platform_broken") && S.Has("boss_platform_restored"), "пандус перемотан назад")) yield break;
+                    restoredPlatform = true;
+                    Sustain();
+                    yield return Route(At.x, 3.2f, 10, 3.2f, 10, 10.2f);
+                    if (!Check(At.y > 1.2f, "по пандусу можно подняться на площадку")) yield break;
+                    yield return Use("Якорь II", direct: true);
+                }
+                yield return null;
+            }
+            else
+            {
+                if (Vector2.Distance(new Vector2(At.x, At.z), new Vector2(3.2f, 21f)) > 0.6f) yield return Route(At.x, 20.5f, 3.2f, 21f);
+                if (anchor.ShieldOpen) P.Fire(aim);
+            }
+            yield return Wait(0.1f);
+        }
+        keepAlive = false;
     }
 
     static Enemy Foe(string id) => FindObjectsByType<Enemy>(FindObjectsSortMode.None).FirstOrDefault(e => e.Id == id && !e.IsDead);
@@ -515,12 +622,12 @@ public class Autopilot : MonoBehaviour
         ScreenCapture.CaptureScreenshot(Path.Combine(shots, "04a_inventory_opening.png"));
         yield return Wait(0.6f);
         Check(ui.InventorySettled && Time.timeScale == 0f && !P.ControlsEnabled, "инвентарь открыт: игра стоит, персонаж не слушает ввод");
-        Check(ui.InventoryCategory == 3 && ui.InventorySelected.StartsWith("testimony_"), "первой открыта вкладка улик с настоящим предметом");
-        ui.InventoryPick("echo_alley");
-        Check(ui.InventorySelected == "echo_alley", "щелчок по предмету выбирает его");
+        Check(ui.InventoryCategory == 3 && ItemDb.Items.TryGetValue(ui.InventorySelected, out var opened) && opened.type == "evidence", "первой открыта вкладка улик с настоящим предметом");
+        ui.InventoryPick("echo_lamp");
+        Check(ui.InventorySelected == "echo_lamp", "щелчок по предмету выбирает его");
         yield return Shot("04b_inventory");
-        ui.InventoryPick("key_workshop");
-        Check(ui.InventorySelected == "echo_alley", "предмет чужой категории не выбирается");
+        ui.InventoryPick("keys_bundle");
+        Check(ui.InventorySelected == "echo_lamp", "предмет чужой категории не выбирается");
         ui.InventoryTab(4);
         ui.InventoryPick("pocket_watch");
         Check(ui.InventorySelected == "pocket_watch", "магические предметы: часы и револьвер");
@@ -528,7 +635,7 @@ public class Autopilot : MonoBehaviour
         ui.InventoryAct();
         Check(ui.InventorySheet == "", "у обычного предмета нет действий");
         ui.InventoryTab(2);
-        Check(ui.InventorySelected == "key_workshop", "ключ констебля лежит во вкладке ключей");
+        Check(ui.InventorySelected == "keys_bundle", "ключи двойника лежит во вкладке ключей");
         yield return Shot("04b_keys");
         ui.InventoryTab(1);
         Check(ItemDb.Items[ui.InventorySelected].type == "document", "вкладка документов показывает документы");
@@ -544,8 +651,8 @@ public class Autopilot : MonoBehaviour
         // Пробные предметы только в памяти: без события изменения они не попадают в сохранение.
         var fragments = S.Inventory.Count("fragment");
         S.Inventory.Add("memory_lullaby");
-        S.Inventory.Add("doc_letter");
-        ui.InventoryPick("doc_letter");
+        S.Inventory.Add("doc_clockmaker_journal");
+        ui.InventoryPick("doc_clockmaker_journal");
         yield return Shot("04b_long_text");
         ui.InventoryTab(0);
         ui.InventoryPick("memory_lullaby");
@@ -562,7 +669,7 @@ public class Autopilot : MonoBehaviour
         Check(had == 0 && S.Inventory.Count("memory_emily") == 1 && S.Inventory.Fate("memory_emily") == "" && S.Inventory.Count("fragment") == fragments,
             "просмотр ничего не тратит и не начисляет");
         S.Inventory.Remove("memory_emily");
-        S.Inventory.Remove("doc_letter");
+        S.Inventory.Remove("doc_clockmaker_journal");
         ui.InventoryTab(3);
         ui.InventoryTab(0);
         yield return Shot("04b_memories_now");
@@ -595,7 +702,7 @@ public class Autopilot : MonoBehaviour
     IEnumerator Start()
     {
         Directory.CreateDirectory(shots);
-        deadline = Time.realtimeSinceStartup + 600f;
+        deadline = Time.realtimeSinceStartup + 900f;
         while (M == null || M.PlayerObject == null || M.UI.Panel != "menu") yield return null;
         if (volumeProbe != null)
         {
@@ -624,66 +731,107 @@ public class Autopilot : MonoBehaviour
         yield return Shot("01e_controls");
         M.UI.Close();
 
+        // ---------- Пролог: второй стук ----------
         yield return Use("Дверь на улицу");
-        Check(M.LoadedLocation == "Office", "дверь кабинета заперта до осмотра");
+        Check(M.LoadedLocation == "Office", "дверь кабинета заперта до пролога");
         yield return Use("Письмо");
+        Check(S.Has("letter_read") && Find("Дверь") != null, "письмо прочитано: в дверь стучат");
+        yield return Use("Дверь", keepOpen: true);
+        yield return Say("Открыть дверь");
+        Check(S.Has("eleanor_met") && Find("Завтрашняя газета") != null, "Элеонора принесла завтрашнюю газету");
+        yield return Use("Завтрашняя газета");
+        Check(S.Inventory.Count("doc_future_newspaper") == 1 && S.Has("future_newspaper_examined"), "газета из завтра осмотрена");
+        yield return Use("Элеонора Уорд");
+        Check(S.Has("photo_changed"), "на снимке проступил констебль, снова стучат");
+        yield return Shot("02_eleanor");
+        yield return Use("Дверь", keepOpen: true);
+        yield return Say("Спросить через дверь");
+        Check(S.Has("voice_heard") && S.Has("second_knock_answered"), "голос из тринадцатого часа");
+        yield return Use("Эхо: отпечаток ладони");
+        yield return Use("Эхо: карточка пропавшей");
         yield return Use("Карманные часы");
         yield return Use("Револьвер");
-        yield return Use("Эхо: целый документ");
-        Check(S.Quests.Completed.Contains("q_letter"), "квест «Письмо самому себе» выполнен");
+        Check(P.HasAbility("unlock_stop") && S.Has("corridor_echo_seen") && S.Has("missing_card_found"), "пролог: часы, эхо в коридоре, карточка пропавшей");
         yield return Door("Дверь на улицу", "London");
-        yield return Shot("02_london");
+        Check(S.Quests.Completed.Contains("q_prologue"), "пролог завершён");
+        yield return Shot("03_london");
         yield return Survey("london", View(0, 3.2f, -3.5f, 0, 2.4f, 20), View(4.5f, 2.2f, 5, -5, 1f, 12), View(-3, 2f, 18, 4, 2.6f, 36), View(0, 4.5f, 22, 3, 7f, 44));
 
-        yield return Use("Мастерская часовщика");
-        Check(M.LoadedLocation == "London", "мастерская заперта без алиби");
-        yield return Use("Убийство, которого ещё не было");
+        // ---------- Глава I: убийство, которого ещё не было ----------
+        Check(Find("Связка ключей") == null, "ключей от мастерской пока нет");
+        yield return Use("Эхо у разбитого фонаря");
+        Check(!S.Has("lamp_echo_seen"), "эхо без показаний не открывается");
         yield return Use("Констебль Эдвард Хейл");
-        yield return Use("Элеонора");
-        yield return Use("Эхо 23:45");
-        yield return Shot("03_echo");
-        Check(S.Inventory.Count("echo_alley") == 1, "эхо переулка дало улику");
-        yield return Door("Кабинет", "Office");
-        yield return Use("Доска расследования", keepOpen: true);
-        Check(M.UI.Panel == "board" && !S.Conclude(new[] { "testimony_constable", "echo_alley" }).ok, "неполный вывод отклонён");
-        Check(S.Conclude(new[] { "testimony_constable", "testimony_eleanor", "echo_alley" }).ok, "ложное алиби раскрыто");
-        yield return Shot("04_board");
+        yield return Use("Элеонора Уорд");
+        Check(S.Inventory.Count("testimony_hale") == 1 && S.Has("eleanor_testimony_collected"), "два правдивых и противоречивых показания");
+        yield return Use("Эхо у разбитого фонаря");
+        yield return Use("Эхо у соборной арки");
+        yield return Shot("04_echo");
+        yield return Use("Сопоставить эхо", keepOpen: true);
+        Check(M.UI.Panel == "sync", "открыта синхронизация двух дорожек");
+        yield return Shot("04b_sync");
+        Check(!S.TrySync("street", 0) && !S.Has("street_echo_synchronized"), "неверное совмещение ничего не открывает");
+        Check(S.TrySync("street", Timeline.Street.Solution) && S.Inventory.Count("doc_chronology") == 1, "дорожки совмещены по колоколу");
+        M.UI.OpenQuestion("alibi");
+        yield return Shot("04c_alibi");
+        Check(!S.Answer(Timeline.Alibi, (Timeline.Alibi.correct + 1) % 3) && S.Answer(Timeline.Alibi, Timeline.Alibi.correct), "алиби: оба свидетеля говорят правду о разных ночах");
+        M.UI.Close();
+        M.UI.Open("journal");
+        yield return Shot("04d_journal");
+        M.UI.Close();
+
+        yield return Walk(0, 24.5f);
+        P.WalkTo = new Vector3(0, 0, 31);
+        yield return Wait(2f);
+        P.WalkTo = null;
+        Check(!S.Has("gate_passed") && At.z < 26.6f, "решётка не пропускает бегом");
+        yield return Route(0, 25.3f, 1.6f, 25.3f);
+        var chain = Find("Аварийная цепь");
+        yield return UseIt(chain, direct: true);
+        Check(!S.Has("gate_opened"), "цепь не закрепить, пока решётка движется");
+        yield return Freeze("north_gate", 1, chain, "gate_opened");
+        yield return Shot("05_gate");
+        yield return Route(0, 25.3f, 0, 30);
+        Check(S.Has("gate_passed"), "решётка закреплена открытой: проход");
+        yield return Use("Связка ключей");
+        yield return Use("Человек в бордовом пальто");
+        Check(S.Has("workshop_key_found") && S.Has("messenger_met") && S.Quests.Completed.Contains("q_gate"), "ключи двойника, ложный подозреваемый");
         yield return Notebook();
         yield return CaseBook();
-        M.UI.Open("journal");
-        yield return Shot("04c_journal");
-        M.UI.Close();
-        yield return Door("Дверь на улицу", "London");
         yield return Door("Мастерская часовщика", "Clockmaker");
-        yield return Shot("05_clockmaker");
+        yield return Shot("06_clockmaker");
         yield return Survey("clockmaker", View(0, 2.9f, 0.8f, 0, 1.4f, 12), View(2, 2.6f, 45, -4, 1f, 50), View(1.5f, 2.6f, 53, -3, 1.4f, 61));
 
+        // ---------- Глава II: мастерская ----------
+        Check(P.HasAbility("unlock_slow"), "в мастерской открыто замедление");
         yield return Fight("faceless_1");
-        Check(S.Has("faceless_defeated") && P.HasAbility("unlock_stop"), "Безликий побеждён из револьвера, открыта остановка времени");
+        Check(S.Has("faceless_defeated") && P.HasAbility("unlock_rewind"), "Безликий побеждён, открыта перемотка себя");
         yield return Wait(2f);
         Check(S.Inventory.Count("fragment") >= 2, "воспоминание Безликого долетело до игрока");
         Sustain();
-        yield return Walk(0, 16);
-        P.WalkTo = new Vector3(0, 0, 23);
-        yield return Wait(1.2f);
+        var start = At;
+        yield return Walk(start.x, start.z + 3f);
+        Check(P.TryRewind() && Vector3.Distance(At, start) < 1f, "перемотка себя возвращает назад");
+        yield return Wait(0.5f);
+        Sustain();
+        yield return Walk(0, 15.2f);
+        Check(P.TrySlowTime(), "лезвия замедлены");
+        for (var i = 0; i < 40 && !S.Has("blades_passed"); i++) { Sustain(); P.WalkTo = new Vector3(0, 0, 21.6f); yield return Wait(0.1f); }
         P.WalkTo = null;
-        Check(!S.Has("mechanism_passed") && At.z < 19.5f, "без остановки времени механизм отбрасывает");
-        yield return Walk(0, 17.8f);
-        Check(P.TryStopTime(), "время остановлено");
-        M.UI.Open("inventory");
-        yield return Wait(4f); // дольше самой остановки
-        M.UI.InventoryBack();
-        yield return Wait(0.35f);
-        Check(M.UI.Panel == "" && TimeController.Stopped, "открытый инвентарь не тратит остановку времени");
-        yield return Wait(0.1f);
-        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "06a_stop.png"));
-        yield return null;
+        Check(S.Has("blades_passed"), "лезвия пройдены");
+        yield return Walk(0, 21.6f);
+        P.WalkTo = new Vector3(0, 0, 27);
+        yield return Wait(1.5f);
+        P.WalkTo = null;
+        Check(!S.Has("gear_passed") && At.z < 23.2f, "шестерня отбрасывает, пока крутится");
+        var wheel = LoopMechanism.Find("gear_wheel");
+        for (var t = Time.realtimeSinceStartup + 20f; Time.realtimeSinceStartup < t && !(wheel.Near(2) && !TimeController.Stopped);) { Sustain(); yield return null; }
+        Check(P.TryStopTime(), "время остановлено у просвета");
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "06b_gear_stop.png"));
         P.WalkRun = true;
-        yield return Walk(0, 26f);
+        yield return Walk(0, 26.5f);
         P.WalkRun = false;
-        yield return Wait(0.2f);
-        Check(S.Has("mechanism_passed"), "механизм пройден за 2 секунды остановки");
-        yield return Shot("06_mechanism");
+        Check(S.Has("gear_passed"), "через просвет остановленной шестерни");
         yield return Wait(2f);
         Sustain();
         yield return Walk(0, 29);
@@ -691,115 +839,208 @@ public class Autopilot : MonoBehaviour
         while (armored.CoreOpen) yield return null;
         Check(!armored.Hit(25f, armored.Centre, false, BulletKind.Normal), "броня не пробивается при закрытом ядре");
         yield return Fight("clockwork_1");
-        yield return Walk(0, 44);
-        yield return Use("Записка часовщика");
-        yield return Use("Часовой замок", keepOpen: true);
-        Check(!M.UI.TryClock(10, 0) && M.UI.TryClock(11, 45), "часовой замок открывается только на 11:45");
-        yield return Walk(0, 54);
-        yield return Use("Воспоминание часовщика", "Восстановить");
-        yield return Use("Заказ на механизм");
-        yield return Shot("07_memory");
-        yield return Door("Часы тянут назад", "Office");
-        Check(P.HasAbility("unlock_rewind"), "после мастерской открыта перемотка");
 
-        Sustain();
-        var start = At;
-        yield return Wait(0.3f);
-        yield return Walk(start.x, start.z + 3f);
-        Check(P.TryRewind() && Vector3.Distance(At, start) < 1f && P.Energy < P.MaxEnergy, "перемотка возвращает назад в настоящей игре");
-        yield return Wait(0.2f);
-        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "07b_rewind.png"));
-        yield return Wait(0.5f);
+        yield return Use("Записка о приводе");
+        Check(P.HasAbility("unlock_restore"), "открыта локальная перемотка механизма");
+        yield return Use("Журнал часовщика");
+        Check(!S.Has("clockmaker_journal_found"), "без платформы журнал не достать");
+        var lift = LoopMechanism.Find("lift");
+        var drive = Find("Привод противовеса");
+        var latch = Find("Средний фиксатор");
+        yield return UseIt(latch);
+        Check(!S.Has("workshop_platform_fixed"), "платформа проскакивает фиксатор");
+        var energy = P.Energy;
+        for (var tries = 0; tries < 4 && !S.Has("workshop_platform_fixed"); tries++)
+        {
+            Sustain();
+            // Перематывать сразу после того, как платформа проскочила фиксатор: назад она пройдёт его снова.
+            var last = lift.Pose;
+            for (var t = Time.realtimeSinceStartup + 15f; Time.realtimeSinceStartup < t;)
+            {
+                yield return null;
+                var pose = lift.Pose;
+                var away = pose > last && pose > 1.3f && pose < 1.6f || pose < last && pose < 0.7f && pose > 0.4f;
+                last = pose;
+                if (away) break;
+            }
+            energy = P.Energy;
+            drive.Interact(M.PlayerObject);
+            yield return null;
+            Check(lift.Reversing && P.Energy < energy, "привод перематывается локально и стоит энергии");
+            var stand = At;
+            for (var t = Time.realtimeSinceStartup + 6f; Time.realtimeSinceStartup < t && !lift.Near(1) && lift.Reversing;) yield return null;
+            Check(Vector3.Distance(stand, At) < 0.3f, "мир и персонаж не перематываются вместе с приводом");
+            if (lift.Near(1) && P.TryStopTime())
+            {
+                latch.Interact(M.PlayerObject);
+                yield return Wait(0.2f);
+                CloseDialogs();
+            }
+            yield return Wait(4f);
+        }
+        Check(S.Has("workshop_platform_fixed") && lift.Locked == 1, "противовес закреплён у среднего фиксатора");
+        yield return Shot("07_lift");
+        yield return Route(0.6f, 47, 0.6f, 43.4f, -3.6f, 43.4f, -3.6f, 48.6f);
+        yield return Use("Журнал часовщика", direct: true);
+        Check(S.Has("clockmaker_journal_found"), "журнал часовщика с уступа");
+        yield return Route(-3.6f, 47, 0, 47);
+        yield return Use("Заказ с вашей подписью");
+        yield return Use("Аварийный протокол привода");
+        yield return Use("Эхо: третья пластина");
+        yield return Use("Элеонора Уорд");
+        Check(S.Has("order_found") && S.Has("archive_cipher_partial") && S.Has("doppel_plate_echo_seen") && S.Quests.Completed.Contains("q_workshop"), "приказ, протокол без третьего символа, эхо двойника");
+
         var fragments = S.Inventory.Count("fragment");
         P.TakeDamage(100000f);
         yield return Wait(1f);
         yield return Shot("08_death");
         yield return Wait(4f);
         yield return Ready();
-        Check(S.Cycles == 1 && !S.Dead && S.Inventory.Count("fragment") == fragments - fragments * 30 / 100, "наследование после смерти");
-        Check(P.HasAbility("unlock_stop") && S.Inventory.Count("doc_commission") == 1, "способности и документы сохранены");
-
-        yield return Use("Механизм часов", keepOpen: true);
-        Check(S.Buy("stop_duration_1") && P.HasUpgrade("stop_duration_1") && P.StopDuration == 4f, "улучшение куплено и действует");
-        yield return Shot("09_upgrades");
-        M.UI.Close();
-        yield return Use("Новое письмо");
-        yield return Door("Дверь на улицу", "London");
+        Check(S.Cycles == 0 && !S.Dead && S.Inventory.Count("fragment") == fragments - fragments * 30 / 100 && S.Has("workshop_platform_fixed"), "смерть возвращает к якорю, ночь и решения сохранены");
+        yield return Door("К лечебнице", "London");
         yield return Door("Заброшенная лечебница", "Asylum");
         yield return Shot("10_asylum");
         yield return Survey("asylum", View(0, 2.8f, 0.8f, 0, 1f, 14), View(-3, 2.5f, 20, 4.5f, 0.8f, 27), View(2, 2.4f, 33.5f, -3.5f, 1.2f, 40));
 
+        // ---------- Глава III: лечебница ----------
+        yield return Use("Дежурный журнал");
+        yield return Use("Маятник и звонки");
+        yield return Wait(7.5f);
+        CloseDialogs();
+        Check(S.Has("asylum_bells_heard"), "три звонка, маятник повторил движение");
+        yield return Use("Северное крыло");
+        Check(S.Has("asylum_wrong_wing") && At.z < 3.5f && !S.Has("asylum_bell_puzzle_solved"), "ложный звонок возвращает к входу без потери прогресса");
+        yield return Use("Южное крыло");
+        Check(S.Has("asylum_bell_puzzle_solved") && Find("Южное крыло") == null, "южное крыло открыто");
+        yield return Shot("11_wing");
         P.WalkTo = new Vector3(0, 0, 20);
         yield return Wait(4.5f);
         P.WalkTo = null;
         Check(At.z < 18f && At.y > -1f, "через провал не пройти, падение возвращает к входу");
-        yield return Use("Временной якорь");
-        yield return Use("Восстановление прошлого");
+        Sustain();
+        yield return Use("Локальная перемотка");
         yield return Walk(0, 20);
-        Check(At.y > -0.5f, "восстановленный мост держит игрока");
-        yield return Shot("11_bridge");
-        // Забытый идёт навстречу и может занять точку раньше игрока: тогда пора стрелять, а не упираться в него.
+        Check(At.y > -0.5f && S.Has("bridge_restored"), "мост перемотан и держит игрока");
         yield return Walk(0, 21, () => Foe("forgotten_1") is Enemy near && Vector3.Distance(At, near.transform.position) < 2f);
         yield return Fight("forgotten_1");
-        Check(P.HasAbility("unlock_slow"), "в лечебнице открыто замедление");
-        Sustain();
-        P.TrySlowTime();
-        yield return Shot("11b_slow");
         yield return Use("Редкое воспоминание");
-        yield return Walk(0, 36);
-        yield return Use("Человек в петле", "Пожертвовать");
-        Check(S.Has("witness_saved") && S.Inventory.Count("testimony_witness") == 1, "свидетель спасён жертвой");
+        yield return Use("История болезни");
+        Check(S.Inventory.Count("memory_lullaby") == 1, "редкое воспоминание найдено");
+        yield return Route(0, 34, 0, 42.4f);
+        yield return Use("Ученик часовщика", direct: true);
+        Check(S.Has("apprentice_met"), "ученик в минутной петле");
+        yield return Route(0, 40.8f);
+        yield return Freeze("cell_door", 1, Find("Дверь камеры"), "cell_door_held");
+        yield return Shot("12_cell");
+        yield return Route(0, 42.4f);
+        yield return Use("Ученик часовщика", "Пожертвовать", direct: true);
+        Check(S.Has("apprentice_saved") && S.Has("rare_memory_sacrificed") && S.Inventory.Count("memory_lullaby") == 0, "ученик спасён ценой воспоминания");
+        yield return Route(0, 38.8f, -2.6f, 38.8f, -2.6f, 41.4f);
+        yield return Use("Эхо у матраса", direct: true);
+        yield return Route(-2.6f, 38.6f);
+        yield return Use("Эхо в стекле шкафа", direct: true);
+        yield return Route(-2.6f, 40.2f);
+        yield return Use("Упавший поднос", keepOpen: true, direct: true);
+        Check(M.UI.Panel == "sync" && S.TrySync("tray", Timeline.Tray.Solution) && S.Has("archive_cipher_complete"), "эхо ученика совмещены по подносу: четвёртый символ");
+        M.UI.Close();
+        yield return Route(-2.6f, 38.8f, 0, 38.8f, 0, 37);
         yield return Wait(0.5f);
         yield return Fight("time_eater_1");
-        yield return Door("Архив разрушенных линий", "Archive");
-        yield return Shot("12_archive");
-        yield return Survey("archive", View(0, 2.9f, 0.8f, 0, 1.2f, 14), View(3, 2.6f, 17.5f, -3, 1f, 8));
-        yield return Use("Медицинская карта");
-        yield return Use("Фотография");
-        yield return Use("Смех Эмили", "Восстановить");
-        yield return Use("Журнал опытов");
-        yield return Use("Доска расследования", keepOpen: true);
-        Check(S.Conclude(new[] { "doc_commission", "doc_medical", "photo_emily" }).ok, "связь Артура с механизмом доказана");
+        yield return Use("Приказ о заключении");
+        yield return Use("Эхо приказа");
+        yield return Use("Подменённый приказ", keepOpen: true);
+        Check(!S.Answer(Timeline.Order, (Timeline.Order.correct + 1) % Timeline.Order.answers.Length) && S.Answer(Timeline.Order, Timeline.Order.correct), "подпись Артура поставлена позже");
         M.UI.Close();
-        yield return Wait(0.3f);
+        yield return Route(0, 42.4f);
+        yield return Use("Ученик часовщика", keepOpen: true, direct: true);
+        yield return Say("Приказ подменён");
+        Check(S.Has("archive_key_found") && S.Inventory.Count("key_archive") == 1, "ученик отдал ключ архива");
+        yield return Use("Элеонора Уорд");
+        yield return Door("Архив разрушенных линий", "Archive");
+        yield return Shot("13_archive");
+        yield return Survey("archive", View(0, 2.9f, 0.8f, 0, 1.2f, 14), View(3, 2.6f, 17.5f, -3, 1f, 8));
+
+        // ---------- Глава IV: архив ----------
+        foreach (var news in new[] { "doc_news_dead", "doc_news_fire", "doc_news_dawn" }) yield return Use(ItemDb.Items[news].name);
+        yield return Use("Протоколы запуска", keepOpen: true);
+        Check(S.Answer(Timeline.Newspapers, Timeline.Newspapers.correct) && S.Has("emergency_protocol_understood"), "остановить машину и вернуть воспоминания — разные действия");
+        M.UI.Close();
+        yield return Use("Сейф первого запуска", keepOpen: true);
+        Check(M.UI.Panel == "cipher", "окно аварийного протокола");
+        yield return Shot("13b_cipher");
+        Check(!S.EnterCipher(new[] { "Ключ", "Луна", "Песочные часы", "Колокол" }) && S.EnterCipher(Cipher.Code), "код в обратном порядке открывает запись первого запуска");
+        CloseDialogs();
+        M.UI.Close();
+        yield return Use("Последнее воспоминание Эмили", "Сохранить");
+        Check(S.Has("emily_memory_preserved") && S.Inventory.Count("memory_emily") == 1, "воспоминание Эмили сохранено");
+        yield return Use("Медицинская карта");
+        yield return Use("Письма самому себе");
+        Check(S.Quests.Completed.Contains("q_archive"), "архив пройден");
 
         M.ToMenu();
         yield return Wait(0.3f);
         Check(M.Continue(), "продолжение из сохранения");
         yield return Ready();
-        Check(M.LoadedLocation == "Archive" && S.Has("witness_saved") && P.HasUpgrade("stop_duration_1") && P.HasAbility("unlock_restore"),
-            "сохранение восстанавливает место, решения, улучшения и способности");
+        Check(M.LoadedLocation == "Archive" && S.Has("apprentice_saved") && S.Has("first_launch_heard") && P.HasAbility("unlock_restore"),
+            "сохранение восстанавливает место, решения и способности");
 
+        // ---------- Финал: собор ----------
         yield return Door("Подземный собор", "Cathedral");
-        yield return Shot("13_cathedral");
+        yield return Shot("14_cathedral");
         yield return Survey("cathedral", View(0, 4.5f, 1.2f, 0, 3.5f, 31), View(-9, 3.5f, 20, 4, 2f, 31));
-        Check(Find("Часовой механизм") == null && S.AvailableEndings().Count == 0, "до победы над боссом выбора нет");
-        yield return Walk(0, 8);
-        yield return Shot("13b_boss");
-        yield return Fight("doppelganger");
-        Check(S.Has("boss_defeated"), "Первый Артур побеждён через якоря");
-        yield return Walk(0, 25);
+        Check(Of(Interactable.Kind.Final) == null && S.AvailableEndings().Count == 0, "до якорей выбора нет");
+        yield return Use("Правая защёлка");
+        yield return Use("Элеонора Уорд", keepOpen: true);
+        yield return Say("Правый рычаг");
+        Check(S.Has("right_lever_identified") && S.Has("eleanor_warned"), "Элеонора предупреждена о правом рычаге");
+        yield return Use("Настоящий тормоз");
+        Check(!S.Has("true_brake_found"), "левая заслонка закрыта до пробного запуска");
+        yield return Route(-5, 22.6f);
+        yield return Freeze("trial_gear", 2, Find("Пробный запуск"), "trial_gear_stopped");
+        yield return Shot("14b_trial");
+        yield return Use("Настоящий тормоз");
+        Check(S.Has("true_brake_found"), "найден настоящий тормоз, вышел Первый Артур");
+        yield return Wait(0.5f);
+        CloseDialogs();
+        yield return Shot("15_boss");
+        yield return BossFight();
+        Check(S.Has("anchor_1_destroyed") && S.Has("anchor_2_destroyed") && S.Has("anchor_3_destroyed") && S.Has("boss_defeated"), "три якоря: остановка, локальная перемотка, Элеонора");
+        yield return Wait(1f);
+        CloseDialogs();
         M.UI.Open("quests");
         yield return Wait(0.4f);
-        yield return Shot("13c_quests_many");
+        yield return Shot("15c_quests_many");
         M.UI.QuestPick("q_workshop");
-        yield return Shot("13d_quests_workshop");
-        Check(M.UI.QuestSelected == "q_workshop", "в длинном списке выполненных выбирается любое дело");
+        Check(M.UI.QuestSelected == "q_workshop", "в длинном списке выбирается любое дело");
         M.UI.QuestsBack();
         yield return Wait(0.5f);
-        yield return Use("Часовой механизм", keepOpen: true);
-        Check(M.UI.Choices.Count == 4, "доступны четыре концовки");
-        yield return Shot("14_choice");
-        M.UI.Choose(M.UI.Choices.FindIndex(c => c.label.Contains("Уничтожить")));
-        Check(M.UI.Panel == "ending" && S.Ending == "redemption", "концовка «Искупление»");
-        yield return Shot("15_ending");
+        yield return UseIt(Of(Interactable.Kind.Final), keepOpen: true);
+        yield return Shot("16_choice");
+        int Pick(string text)
+        {
+            var index = M.UI.Choices.FindIndex(c => c.label.Contains(text));
+            if (index < 0) Fail($"нет варианта «{text}»: {string.Join(" | ", M.UI.Choices.Select(c => c.label))}");
+            return index;
+        }
+        M.UI.Choose(Pick("Оставить записку"));
+        yield return Wait(0.1f);
+        M.UI.Choose(Pick("колокол"));
+        yield return Wait(0.1f);
+        Check(M.UI.Choices.Count == 3, "доступны три концовки");
+        M.UI.Choose(Pick("Эмили"));
+        Check(M.UI.Panel == "ending" && S.Ending == "midnight" && S.Message == "msg_bell", "концовка «Снова полночь», записка оставлена");
+        yield return Shot("17_ending");
 
-        M.NewGame(true);
+        M.NewCycle();
         yield return Ready();
+        Check(M.LoadedLocation == "Office" && M.UI.Panel == "modal", "новая ночь начинается в кабинете");
         CloseDialogs();
-        Check(M.LoadedLocation == "Office" && S.Has("looped") && S.Inventory.Items.Count == 0 && !P.HasAbility("unlock_stop"), "«Снова полночь» начинает чистый круг");
+        Check(S.Cycles == 1 && S.Has("looped") && P.HasAbility("unlock_stop") && S.Inventory.Count("doc_letter") == 0 && !S.Has("apprentice_saved"), "новый круг: способности остались, ночь заново");
+        Check(S.Has("street_echo_synchronized") && S.Inventory.Count("doc_chronology") == 1, "записка «Слушай колокол» восстановила хронологию");
+        yield return Use("Записка из прошлой ночи");
+        Check(S.Inventory.Count("note_inherited") == 1, "записка прошлого Артура лежит на столе");
         M.UI.Open("quests");
-        yield return Shot("16_quests_loop");
+        yield return Shot("18_quests_loop");
         Check(M.UI.QuestSelected == QuestLog.Pick(S.Quests, ""), "после нового круга журнал показывает дела этого круга");
         M.UI.Close();
 
