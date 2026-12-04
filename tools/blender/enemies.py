@@ -281,11 +281,14 @@ def forgotten(K):
     # Полупрозрачное тело и слои рваного балахона.
     # Все слои растут от плеч, поэтому видны только рваные края разной длины, без ступенек.
     B.lathe((0, 0, 0), [(0.0, 0.9), (0.2, 0.95), (0.21, 1.4), (0.2, 1.64), (0.15, 1.77), (0.0, 1.82)], K.mist_core, n=18)
-    skirt(B, 1.8, 0.15, 0.0, 0.32, K.mist_hem, n=26, ny=12, jag=0.42, seed=3, wave=0.03)
-    skirt(B, 1.79, 0.165, 0.3, 0.33, K.mist, n=22, ny=10, jag=0.5, seed=1, wave=0.03)
-    skirt(B, 1.78, 0.18, 0.72, 0.31, K.mist, n=18, ny=8, jag=0.55, seed=2, wave=0.025)
-    skirt(B, 1.77, 0.19, 1.25, 0.27, K.mist, n=14, ny=5, jag=0.5, seed=4, wave=0.02)
     B.obj(parent=rt)
+    # Балахон отдельной частью: точка вращения под кольцом, чтобы он мог раскачиваться и развеваться.
+    Cl = Part("Cloak")
+    skirt(Cl, 1.8, 0.15, 0.0, 0.32, K.mist_hem, n=26, ny=12, jag=0.42, seed=3, wave=0.03)
+    skirt(Cl, 1.79, 0.165, 0.3, 0.33, K.mist, n=22, ny=10, jag=0.5, seed=1, wave=0.03)
+    skirt(Cl, 1.78, 0.18, 0.72, 0.31, K.mist, n=18, ny=8, jag=0.55, seed=2, wave=0.025)
+    skirt(Cl, 1.77, 0.19, 1.25, 0.27, K.mist, n=14, ny=5, jag=0.5, seed=4, wave=0.02)
+    Cl.obj(pivot=(0, 1.78, 0), parent=rt)
     for s, name in ((-1, "L"), (1, "R")):
         A = Part("Arm_" + name)
         x = s * 0.25
@@ -417,4 +420,5 @@ def main():
         render(out, top, {}, cfg, fast="--fast" in sys.argv)
 
 
-main()
+if __name__ == "__main__":
+    main()
