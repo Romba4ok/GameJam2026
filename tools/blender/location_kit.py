@@ -741,6 +741,28 @@ def depth(o):
     return d
 
 
+def box_uv(me, mw):
+    """Развёртка «кубом» в мировых метрах: грань берёт две оси, поперёк которых смотрит. Так текстуры поверхностей
+    (дерево, камень, ткань) ложатся одним масштабом на всё и без швов между соседними деталями."""
+    rot = mw.to_3x3()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    uv = bm.loops.layers.uv.verify()
+    for f in bm.faces:
+        n = rot @ f.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for loop in f.loops:
+            p = mw @ loop.vert.co
+            if ax == 2:
+                loop[uv].uv = (p.x, p.y)
+            elif ax == 0:
+                loop[uv].uv = (p.y, p.z)
+            else:
+                loop[uv].uv = (p.x, p.z)
+    bm.to_mesh(me)
+    bm.free()
+
+
 def export(path, top):
     """Переводит оси в Unity (Y вверх, вперёд +Z) прямо в данных и возвращает обратно после экспорта."""
     objs = sorted([top, *top.children_recursive], key=depth)
@@ -758,6 +780,12 @@ def export(path, top):
             o.name = base
     saved = {o: o.matrix_world.copy() for o in objs}
     meshes = {o.data for o in objs if o.type == "MESH"}
+    owner = {}
+    for o in objs:
+        if o.type == "MESH":
+            owner.setdefault(o.data, o)
+    for me, o in owner.items():
+        box_uv(me, o.matrix_world)
     inv = C_UNITY.inverted()
     for me in meshes:
         # Многоугольники после вырезов (окна, двери) Unity бьёт на треугольники сам и иногда выбрасывает

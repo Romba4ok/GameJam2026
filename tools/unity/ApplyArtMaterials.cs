@@ -7,10 +7,11 @@ using UnityEngine;
 
 public static class ApplyArtMaterials
 {
-    [System.Serializable] class Entry { public string name, color, glow, source; public float metal, rough, strength, alpha; }
+    [System.Serializable] class Entry { public string name, color, glow, source, texture; public float metal, rough, strength, alpha, tile; }
     [System.Serializable] class Root { public List<Entry> materials; }
 
     const string Folder = "Assets/Art/Materials";
+    const string Textures = "Assets/Art/Textures"; // T_<вид>.png и T_<вид>_N.png из tools/blender/make_textures.py
     static readonly Dictionary<string, float> Soft = new Dictionary<string, float> { ["WS_WindowLit"] = 0.8f, ["WS_TowerFace"] = 0.9f };
     static readonly string[] ModelFolders = { "Assets/Art/Locations", "Assets/Art/Characters", "Assets/Art/Props" };
 
@@ -20,6 +21,7 @@ public static class ApplyArtMaterials
         var data = JsonUtility.FromJson<Root>(File.ReadAllText(json));
         if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Art", "Materials");
         var shader = Shader.Find("Universal Render Pipeline/Lit");
+        PrepareTextures();
         var made = new Dictionary<string, Material>();
         foreach (var e in data.materials)
         {
@@ -58,6 +60,23 @@ public static class ApplyArtMaterials
         Debug.Log($"ApplyArtMaterials: materials {made.Count}, models {models}, links {links}");
     }
 
+    static void PrepareTextures()
+    {
+        foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { Textures }))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            if (!(AssetImporter.GetAtPath(path) is TextureImporter ti)) continue;
+            var normal = path.EndsWith("_N.png");
+            var type = normal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (ti.textureType == type && ti.wrapMode == TextureWrapMode.Repeat && ti.anisoLevel == 4) continue;
+            ti.textureType = type;
+            ti.wrapMode = TextureWrapMode.Repeat;
+            ti.anisoLevel = 4;
+            ti.sRGBTexture = !normal;
+            ti.SaveAndReimport();
+        }
+    }
+
     static Color Hex(string hex, float alpha = 1f)
     {
         ColorUtility.TryParseHtmlString("#" + hex, out var c);
@@ -84,6 +103,15 @@ public static class ApplyArtMaterials
             m.SetColor("_EmissionColor", Color.black);
             m.DisableKeyword("_EMISSION");
         }
+        // Текстура поверхности: серый оттенок умножается на цвет, нормали дают рельеф. UV у моделей в метрах.
+        var tex = string.IsNullOrEmpty(e.texture) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>($"{Textures}/T_{e.texture}.png");
+        var nrm = tex ? AssetDatabase.LoadAssetAtPath<Texture2D>($"{Textures}/T_{e.texture}_N.png") : null;
+        m.SetTexture("_BaseMap", tex);
+        m.SetTexture("_BumpMap", nrm);
+        var scale = tex && e.tile > 0 ? Vector2.one / e.tile : Vector2.one;
+        m.SetTextureScale("_BaseMap", scale);
+        m.SetFloat("_BumpScale", 1f);
+        if (nrm) m.EnableKeyword("_NORMALMAP"); else m.DisableKeyword("_NORMALMAP");
         var transparent = e.alpha < 0.999f;
         m.SetFloat("_Surface", transparent ? 1 : 0);
         m.SetFloat("_Blend", 0);
