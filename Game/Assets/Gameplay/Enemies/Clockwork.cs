@@ -95,7 +95,14 @@ public class Clockwork : Enemy
     {
         var body = remains.Body;
         remains.Life = 3.4f;
-        remains.Pose = age => body.localRotation = Quaternion.Euler(0, 0, 82f * Mathf.Pow(Mathf.Clamp01((age - 0.5f) / 0.7f), 2f));
+        var stood = body.localPosition;
+        remains.Pose = age =>
+        {
+            var sag = Mathf.SmoothStep(0, 1, age / 0.45f); // сначала корпус оседает под своим весом
+            var down = Mathf.Pow(Mathf.Clamp01((age - 0.5f) / 0.7f), 2f);
+            body.localPosition = stood + Vector3.down * (0.16f * sag * (1f - down));
+            body.localRotation = Quaternion.Euler(7f * sag * (1f - down), 0, 82f * down);
+        };
         Scatter(remains, 3f, "Arm_", "Gear", "Shutter");
     }
 

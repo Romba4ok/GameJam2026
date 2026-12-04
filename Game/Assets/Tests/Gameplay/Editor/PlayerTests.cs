@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.pupil", Pupil), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold), ("mechanism.shutter", Shutter) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.soles", Soles), ("animation.cane", Cane), ("animation.pupil", Pupil), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold), ("mechanism.shutter", Shutter) };
 
     // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
     static void People()
@@ -47,6 +47,12 @@ public static class PlayerTests
     // Нога без колена: пока стопа внизу, она стоит на месте, а тело проходит над ней.
     static void Soles()
     {
+        Sole(1f / 60f);
+        Sole(1f / 30f);
+    }
+
+    static void Sole(float dt)
+    {
         var root = new GameObject("walker").transform;
         var pose = new GameObject("Pose").transform;
         pose.SetParent(root, false);
@@ -55,22 +61,24 @@ public static class PlayerTests
         leg.localPosition = new Vector3(-0.12f, 0.8f, 0);
         var life = pose.gameObject.AddComponent<Lively>();
         life.manner = "heavy";
-        life.Step(0.02f, null, false);
+        life.Step(dt, null, false);
+        var rate = " (" + Mathf.RoundToInt(1f / dt) + " кадров/с)";
         float slip = 0, path = 0;
         var was = Vector3.zero;
         var stood = false;
-        for (var i = 0; i < 300; i++)
+        var step = 0.85f * dt; // шаг патруля: 0,85 м/с
+        for (var i = 0; i < 6f / dt; i++)
         {
-            root.position += Vector3.forward * 0.017f;
-            life.Step(0.02f, null, false);
+            root.position += Vector3.forward * step;
+            life.Step(dt, null, false);
             var foot = leg.position - leg.up * 0.8f;
-            var down = i > 30 && foot.y < 0.012f;
-            if (down && stood) { slip += Mathf.Abs(foot.z - was.z); path += 0.017f; }
+            var down = i > 0.6f / dt && foot.y < 0.012f;
+            if (down && stood) { slip += Mathf.Abs(foot.z - was.z); path += step; }
             stood = down;
             was = foot;
         }
-        Check(path > 1f, "стопа подолгу стоит на полу: " + path.ToString("0.00") + " м хода");
-        Check(slip < path * 0.2f, "опорная стопа почти не скользит: " + slip.ToString("0.00") + " из " + path.ToString("0.00") + " м");
+        Check(path > 1f, "стопа подолгу стоит на полу: " + path.ToString("0.00") + " м хода" + rate);
+        Check(slip < path * 0.2f, "опорная стопа почти не скользит: " + slip.ToString("0.00") + " из " + path.ToString("0.00") + " м" + rate);
         UnityEngine.Object.DestroyImmediate(root.gameObject);
     }
 
@@ -119,6 +127,16 @@ public static class PlayerTests
         Check(works.slab.localPosition.y < 0.001f && (works.holder.position - works.post).magnitude < 0.05f, "заслонка опустилась, Элеонора у рычага");
         UnityEngine.Object.DestroyImmediate(works.holder.gameObject);
         UnityEngine.Object.DestroyImmediate(works.gameObject);
+    }
+
+    // Трость: урон на середине удара — в этот миг рука уже пришла вперёд из замаха.
+    static void Cane()
+    {
+        float At(float s) => PlayerModel.CanePitch(s);
+        Check(At(0.33f) < -160f && Mathf.Abs(At(0.5f) + 62f) < 1f && At(0.5f) > At(0.45f) + 15f, "замах, а в миг урона трость впереди: " + At(0.33f).ToString("0") + " → " + At(0.5f).ToString("0"));
+        var jump = 0f;
+        for (var i = 1; i <= 330; i++) jump = Mathf.Max(jump, Mathf.Abs(At(i / 330f) - At((i - 1) / 330f)));
+        Check(jump < 4f && Mathf.Abs(At(1f)) < 0.5f, "движение без рывков и кончается у бедра");
     }
 
     static void Hero()

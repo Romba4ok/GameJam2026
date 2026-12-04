@@ -76,6 +76,12 @@ public class PlayerModel : MonoBehaviour
     GameObject held, cane;
     float swingShare;
 
+    // Замах за голову, удар приходит вперёд ровно к середине (там игра наносит урон), короткий пронос и возврат.
+    public static float CanePitch(float s) => s < 0.33f ? Mathf.Lerp(0, -165f, s / 0.33f)
+        : s < 0.5f ? Mathf.Lerp(-165f, -62f, (s - 0.33f) / 0.17f)
+        : s < 0.62f ? Mathf.Lerp(-62f, -36f, (s - 0.5f) / 0.12f)
+        : Mathf.Lerp(-36f, 0, (s - 0.62f) / 0.38f);
+
     // share — пройденная доля удара тростью; 0 — не бьёт. held — трость взята в руку вместо револьвера.
     public void Cane(float share, bool held = false)
     {
@@ -267,11 +273,9 @@ public class PlayerModel : MonoBehaviour
         var turn = 0f;
         if (swingShare > 0)
         {
-            // Замах за голову, резкий удар вперёд и возврат.
             var s = swingShare;
-            var pitch = s < 0.35f ? Mathf.Lerp(0, -165f, s / 0.35f) : s < 0.55f ? Mathf.Lerp(-165f, -45f, (s - 0.35f) / 0.2f) : Mathf.Lerp(-45f, 0, (s - 0.55f) / 0.45f);
-            Arm(armRight, pitch, 0.85f);
-            turn = s < 0.35f ? 22f * s / 0.35f : Mathf.Lerp(-20f, 0, (s - 0.35f) / 0.65f);
+            Arm(armRight, CanePitch(s), 0.85f);
+            turn = s < 0.33f ? 22f * s / 0.33f : s < 0.5f ? Mathf.Lerp(22f, -20f, (s - 0.33f) / 0.17f) : Mathf.Lerp(-20f, 0, (s - 0.5f) / 0.5f);
         }
 
         // Дыхание, взгляд по сторонам, плечи в противоход шагу, корпус за стволом.
