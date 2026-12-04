@@ -187,6 +187,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: WS_Wax
+    second: {fileID: 2100000, guid: 69d2b7bc313824740bc4d17e4517f633, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: WS_WetEdge
     second: {fileID: 2100000, guid: bd4bc55ca9bea65478d4a5cb4064696a, type: 2}
   - first:
