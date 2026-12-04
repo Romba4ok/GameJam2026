@@ -28,6 +28,23 @@ public class TimeEater : Enemy
 
     protected override void Show() { } // наклон в замахе уже есть в клипе
 
+    // Схлопывается в собственную пасть.
+    protected override void Fall(Remains remains)
+    {
+        var body = remains.Body;
+        var light = Fx.Find(body, "Light_Magic");
+        var maw = light ? remains.transform.InverseTransformPoint(light.position) : Vector3.up;
+        remains.Life = 1.9f;
+        remains.Pose = age =>
+        {
+            var size = 1f - 0.97f * Mathf.SmoothStep(0, 1, age / 1f);
+            var turn = Quaternion.AngleAxis(Mathf.Min(age, 1f) * Mathf.Min(age, 1f) * 520f, Vector3.forward);
+            body.localScale = Vector3.one * size;
+            body.localRotation = turn;
+            body.localPosition = maw - turn * (maw * size);
+        };
+    }
+
     protected override void Strike(PlayerController player)
     {
         if (!player.TakeDamage(Damage)) return;

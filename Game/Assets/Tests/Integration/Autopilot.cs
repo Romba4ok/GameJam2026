@@ -21,6 +21,7 @@ public class Autopilot : MonoBehaviour
     bool lightProbe; // "-lights": свет и тени: частота кадров и обзорные снимки каждой локации
     bool paperProbe; // "-papers": стол, бумаги, журнал, прохожие и движение Первого Артура
     bool windowProbe; // "-windows": окна и разговоры по макетам, стекло у двери, надпись над эхо, выстрел
+    bool animProbe;   // "-anim": серии снимков движения: герой, люди, враги, босс
     float deadline;
     string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
 
@@ -48,6 +49,7 @@ public class Autopilot : MonoBehaviour
         pilot.paperProbe = args.Contains("-papers");
         pilot.windowProbe = args.Contains("-windows");
         pilot.viewProbe = args.Contains("-views");
+        pilot.animProbe = args.Contains("-anim");
         pilot.lightProbe = args.Contains("-lights");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
@@ -1094,6 +1096,145 @@ public class Autopilot : MonoBehaviour
         Application.Quit(0);
     }
 
+    // Каждое движение снимается серией кадров: по ним видно, что поза меняется и ничего не разваливается.
+    IEnumerator AnimProbe()
+    {
+        void Look(Vector3 at, Vector3 from)
+        {
+            P.View.enabled = false;
+            P.View.Lens.transform.position = at + from;
+            P.View.Lens.transform.LookAt(at);
+        }
+        IEnumerator Series(string name, Func<Vector3> at, Vector3 from, params float[] times)
+        {
+            var begun = Time.realtimeSinceStartup;
+            for (var i = 0; i < times.Length; i++)
+            {
+                while (Time.realtimeSinceStartup - begun < times[i])
+                {
+                    if (keepAlive) Sustain();
+                    Look(at(), from);
+                    yield return null;
+                }
+                Look(at(), from);
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(Path.Combine(shots, $"{name}_{i}.png"));
+                yield return null;
+            }
+            P.View.enabled = true;
+        }
+        IEnumerator Go(string place)
+        {
+            foreach (var (seen, _) in GameUI.Cutscenes) S.SetFlag("cut_" + seen);
+            M.UI.DebugGo(place);
+            yield return Ready();
+            M.UI.SkipCutscene();
+            CloseDialogs();
+            yield return Wait(0.5f);
+            CloseDialogs();
+        }
+        yield return Wait(1f);
+        M.NewGame();
+        yield return Wait(1f);
+        M.UI.SkipCutscene();
+        CloseDialogs();
+        keepAlive = true;
+        yield return Go("street");
+        yield return Wait(12f); // всплывающие находки уходят
+        foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) Destroy(foe.gameObject);
+
+        var walkers = FindObjectsByType<Patrol>(FindObjectsSortMode.None);
+        P.SpawnAt(new Vector3(0, 0.1f, 8f), Quaternion.identity, false);
+        var legs = walkers.Select(w => Fx.Find(w.transform, "Leg_L")).ToArray();
+        var stood = legs.Select(l => l.localRotation).ToArray();
+        var swung = new float[legs.Length];
+        for (var until = Time.realtimeSinceStartup + 9f; Time.realtimeSinceStartup < until;)
+        {
+            for (var i = 0; i < legs.Length; i++) swung[i] = Mathf.Max(swung[i], Quaternion.Angle(legs[i].localRotation, stood[i]));
+            yield return null;
+        }
+        Check(legs.Length == 2 && swung.All(a => a > 12f), "прохожие переставляют ноги: " + string.Join(", ", swung.Select(a => a.ToString("0"))));
+        for (var i = 0; i < walkers.Length; i++)
+        {
+            var one = walkers[i].transform;
+            yield return Series("walk" + i, () => one.position + Vector3.up, new Vector3(2.6f, 0.5f, 0.4f), 0.1f, 0.4f, 0.7f, 1f);
+        }
+
+        var hero = P.transform;
+        P.SpawnAt(new Vector3(0, 0.1f, 2f), Quaternion.identity, false);
+        yield return Wait(1f);
+        Func<Vector3> self = () => hero.position + Vector3.up;
+        yield return Series("hero_idle", self, new Vector3(1.6f, 0.4f, 2f), 0.1f, 1.4f);
+        P.WalkTo = new Vector3(0, 0, 9f);
+        yield return Series("hero_walk", self, new Vector3(2.8f, 0.4f, 0.3f), 0.4f, 0.55f, 0.7f);
+        P.WalkTo = null;
+        yield return Wait(0.6f);
+        P.Model.Use();
+        yield return Series("hero_use", self, new Vector3(2.2f, 0.4f, 0.8f), 0.22f);
+        P.Model.WatchFlare(Fx.Past);
+        yield return Series("hero_watch", self, new Vector3(1.2f, 0.4f, 2.1f), 0.33f);
+        P.Model.Flinch();
+        yield return Series("hero_flinch", self, new Vector3(2.4f, 0.4f, 0.4f), 0.05f);
+
+        // Враги: появление, покой, удар, гибель.
+        var away = new Vector3(0, 0.1f, 1f);
+        P.SpawnAt(away, Quaternion.identity, false);
+        foreach (var type in new[] { "clockwork", "faceless", "forgotten", "time_eater" })
+        {
+            var spot = new Vector3(0, 0, 19f);
+            var foe = EnemyFactory.Create(type, "anim_" + type, spot);
+            foe.transform.rotation = Quaternion.Euler(0, 180, 0);
+            Func<Vector3> body = () => spot + Vector3.up * 1.1f;
+            var from = new Vector3(1.7f, 0.7f, -3.6f);
+            yield return Series(type + "_born", body, from, 0.15f, 0.4f, 1.4f, 2.4f);
+            foe.Bash(5f, foe.Centre + Vector3.back * 0.5f);
+            yield return Series(type + "_hit", body, from, 0.05f);
+            for (var until = Time.realtimeSinceStartup + 8f; foe && !foe.IsDead && Time.realtimeSinceStartup < until;)
+            {
+                foe.Bash(10000f, foe.Centre + Vector3.back * 0.5f);
+                if (foe && !foe.IsDead) yield return null;
+            }
+            yield return Series(type + "_die", body, from, 0.2f, 0.6f, 1.1f, 1.7f);
+            CloseDialogs();
+            yield return Wait(2.5f);
+            Check(FindObjectsByType<Remains>(FindObjectsSortMode.None).Length == 0, "после гибели ничего не остаётся: " + type);
+        }
+
+        yield return Go("boss");
+        var boss = Doppelganger.Active;
+        Check(boss, "Первый Артур на месте");
+        yield return Wait(2f);
+        CloseDialogs();
+        Func<Vector3> him = () => boss ? boss.transform.position + Vector3.up * 1.2f : P.transform.position;
+        yield return Series("boss_aim", him, new Vector3(2.8f, 0.6f, -2.8f), 0.2f, 1.2f, 2.1f);
+        var first = boss.Anchors[0];
+        var post = first.transform.position + Vector3.up * 1.2f;
+        first.Disable();
+        yield return Series("anchor_break", () => post, new Vector3(2f, 0.9f, -3.6f), 0.15f, 0.5f, 1.2f);
+        CloseDialogs();
+        yield return Series("boss_reel", him, new Vector3(2.8f, 0.6f, -2.8f), 0.25f);
+        var last = boss.transform.position + Vector3.up * 0.9f;
+        boss.Anchors[1].Active = true;
+        boss.Anchors[1].Disable();
+        boss.Anchors[2].Active = true;
+        boss.Anchors[2].Disable();
+        CloseDialogs();
+        yield return Series("boss_die", () => last, new Vector3(3f, 1f, -3f), 0.3f, 1f, 2.2f, 3.2f);
+
+        keepAlive = false;
+        CloseDialogs();
+        yield return Go("street");
+        foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) Destroy(foe.gameObject);
+        P.SpawnAt(new Vector3(0, 0.1f, 2f), Quaternion.identity, false);
+        yield return Wait(1f);
+        P.TakeDamage(10000f);
+        yield return Series("hero_die", () => P.transform.position + Vector3.up * 0.6f, new Vector3(2.6f, 0.8f, 0.6f), 0.1f, 0.3f, 0.55f);
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+
     IEnumerator WindowProbe()
     {
         IEnumerator Snap(string name, float wait = 0.7f)
@@ -1505,6 +1646,11 @@ public class Autopilot : MonoBehaviour
         if (viewProbe)
         {
             yield return ViewProbe();
+            yield break;
+        }
+        if (animProbe)
+        {
+            yield return AnimProbe();
             yield break;
         }
         if (windowProbe)

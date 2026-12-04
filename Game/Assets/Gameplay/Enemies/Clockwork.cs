@@ -5,9 +5,9 @@ public class Clockwork : Enemy
 {
     public const float Closed = 3.2f, Open = 1.8f;
     float cycle;
-    GameObject shutter;
-    Transform model, gear;
-    float spin;
+    Transform shutter, model, gear;
+    Vector3 shutterAt, shutterSize;
+    float spin, open, tick;
     Light glow;
 
     public bool CoreOpen => cycle % (Closed + Open) >= Closed;
@@ -34,7 +34,9 @@ public class Clockwork : Enemy
     {
         model = Model(GameplayConfig.Current.clockworkModel);
         gear = Fx.Find(model, "Gear");
-        shutter = Fx.Find(model, "Shutter").gameObject;
+        shutter = Fx.Find(model, "Shutter");
+        shutterAt = shutter.localPosition;
+        shutterSize = shutter.localScale;
         glow = new GameObject("Core light").AddComponent<Light>();
         glow.transform.SetParent(Fx.Find(model, "Light_Magic"), false);
         glow.color = Fx.Past;
@@ -45,13 +47,18 @@ public class Clockwork : Enemy
     void Reveal()
     {
         // Ядро горит всегда и видно сквозь крест в заслонке; открытое светит заметно ярче.
-        shutter.SetActive(!CoreOpen);
-        glow.intensity = CoreOpen ? 2.5f : 0.6f;
+        glow.intensity = Mathf.Lerp(0.6f, 2.5f, open);
+        // Заслонка уезжает вверх и убирается в корпус, а не пропадает.
+        shutter.gameObject.SetActive(open < 0.97f);
+        shutter.localPosition = shutterAt;
+        shutter.position += transform.up * (0.34f * open);
+        shutter.localScale = shutterSize * (1f - 0.75f * open);
     }
 
     protected override void Advance(float own)
     {
         cycle += own;
+        open = Mathf.MoveTowards(open, CoreOpen ? 1f : 0f, own * 4f);
         Reveal();
     }
 
@@ -61,6 +68,21 @@ public class Clockwork : Enemy
         var c = GameplayConfig.Current;
         Act(model, null, c.clockworkWalk, c.clockworkAttack, 20f / 24f, 1.33f, own, moved);
         gear.localRotation *= Quaternion.Euler(0, 0, spin += own * 90f);
+        Reveal();
+        // На посту тикает: корпус поворачивается рывками, как секундная стрелка.
+        var still = moved <= 0.0001f && Current != State.Attack && Current != State.Recover;
+        tick += own;
+        var want = still ? ((int)tick % 4 == 1 ? 7f : (int)tick % 4 == 3 ? -7f : 0f) : 0f;
+        visual.localRotation = Quaternion.RotateTowards(visual.localRotation, Quaternion.Euler(0, want, 0), own * 120f);
+    }
+
+    // Замирает, а потом заваливается набок; руки, шестерня и заслонка разлетаются.
+    protected override void Fall(Remains remains)
+    {
+        var body = remains.Body;
+        remains.Life = 3.4f;
+        remains.Pose = age => body.localRotation = Quaternion.Euler(0, 0, 82f * Mathf.Pow(Mathf.Clamp01((age - 0.5f) / 0.7f), 2f));
+        Scatter(remains, 3f, "Arm_", "Gear", "Shutter");
     }
 
     protected override void Show() { } // наклон в замахе уже есть в клипе

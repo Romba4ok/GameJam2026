@@ -299,8 +299,9 @@ public class PlayerModel : MonoBehaviour
         if (dead)
         {
             // Сначала подкашиваются колени, потом тело валится на спину.
-            var buckle = Mathf.SmoothStep(0, 1, fallen / 0.4f);
-            var down = Mathf.SmoothStep(0, 1, (fallen - 0.3f) / 0.6f);
+            // Падение укладывается в миг, пока экран «Время истекло» ещё не потемнел.
+            var buckle = Mathf.SmoothStep(0, 1, fallen / 0.2f);
+            var down = Mathf.SmoothStep(0, 1, (fallen - 0.12f) / 0.45f);
             Leg(legLeft, -38f * buckle * (1f - down), 75f * buckle * (1f - down) + 12f * down);
             Leg(legRight, -22f * buckle * (1f - down), 55f * buckle * (1f - down));
             Arm(armLeft, 25f * down, 0, 20f);

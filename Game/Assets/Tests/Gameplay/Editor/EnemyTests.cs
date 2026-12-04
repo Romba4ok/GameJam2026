@@ -6,7 +6,7 @@ using static TestRunner;
 
 public static class EnemyTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.stuck", Stuck), ("enemies.models", Models), ("world.models", World) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.stuck", Stuck), ("enemies.models", Models), ("world.models", World), ("animation.enemies", Motion) };
 
     // Первый Артур, касающийся стены, уходит от неё, а не дрожит на месте.
     static void Stuck()
@@ -90,6 +90,50 @@ public static class EnemyTests
         var lantern = Fx.Find(Load("Props/Furniture/GrandDoor").transform, "Light_Warm").position;
         Check(lantern.z > 0.5f && lantern.y > 2.8f, "дверь: фонарь над входом спереди");
         Check(Mathf.Abs(Fx.Find(Load("Props/Furniture/StreetLamp").transform, "Light_Warm").position.y - 3.45f) < 0.1f, "уличный фонарь горит на высоте 3,45");
+    }
+
+    // Удар виден, гибель доигрывает уже без самого врага и убирается; клипы художника находят кости модели.
+    static void Motion()
+    {
+        var p = TestWorld.Create();
+        var enemy = TestWorld.Enemy<TimeEater>("time_eater", new Vector3(0, 0, 9));
+        var stage = enemy.transform.Find("Stage");
+        for (var i = 0; i < 60; i++) enemy.React(TestWorld.Dt);
+        enemy.Hit(10f, enemy.Centre + Vector3.back, false, BulletKind.Normal);
+        Check(Quaternion.Angle(stage.localRotation, Quaternion.identity) > 8f && stage.up.z > 0.1f, "от попадания откидывается прочь");
+        for (var i = 0; i < 60; i++) enemy.React(TestWorld.Dt);
+        Check(Quaternion.Angle(stage.localRotation, Quaternion.identity) < 0.5f, "и выпрямляется");
+
+        enemy.Hit(1000f, enemy.Centre, false, BulletKind.Normal);
+        var remains = UnityEngine.Object.FindAnyObjectByType<Remains>();
+        Check(!enemy && remains && !remains.GetComponentInChildren<Collider>(), "враг убран сразу, остался только вид без преград");
+        var size = remains.Body.localScale.x;
+        TimeController.Clear();
+        for (var i = 0; i < 25; i++) remains.Step(TestWorld.Dt);
+        Check(remains.Body.localScale.x < size * 0.8f, "Пожиратель схлопывается");
+        for (var i = 0; i < 200 && remains; i++) remains.Step(TestWorld.Dt);
+        Check(!remains, "останки исчезают");
+
+        var anchor = BossAnchor.Spawn(new Vector3(4, 0, 9), 1);
+        anchor.Active = true;
+        anchor.Disable();
+        Check(UnityEngine.Object.FindAnyObjectByType<Remains>(), "якорь разлетается");
+
+        var c = GameplayConfig.Current;
+        foreach (var (model, clips) in new[] { (c.timeEaterModel, new[] { c.eaterIdle, c.eaterWalk, c.eaterAttack }), (c.clockworkModel, new[] { c.clockworkWalk, c.clockworkAttack }) })
+        {
+            var lost = clips.SelectMany(clip => AnimationUtility.GetCurveBindings(clip)).Select(b => b.path).Distinct()
+                .Where(path => path != "" && !model.transform.Find(path)).ToArray();
+            Check(lost.Length == 0, model.name + ": клипы находят все кости: " + string.Join(", ", lost.Take(5)));
+        }
+
+        var ghost = TestWorld.Enemy<Forgotten>("forgotten", new Vector3(0, 0, 9));
+        var body = ghost.transform.Find("Stage/Visual");
+        for (var i = 0; i < 500 && ghost.Visible; i++) ghost.Tick(TestWorld.Dt, null);
+        ghost.Fade(0.1f);
+        Check(body.gameObject.activeSelf && body.localScale.x < 0.95f, "Забытый тает не мгновенно");
+        ghost.Fade(1f);
+        Check(!body.gameObject.activeSelf, "и растворяется целиком");
     }
 
     static void Brain()

@@ -5,7 +5,7 @@ using UnityEngine;
 public class Forgotten : Enemy
 {
     public const float Seen = 3f, Gone = 2.5f;
-    float cycle;
+    float cycle, shown = 1f;
     Transform memories, armLeft, armRight, cloak;
     Quaternion restLeft, restRight, restCloak;
 
@@ -78,5 +78,30 @@ public class Forgotten : Enemy
         part.localRotation = Quaternion.Inverse(part.parent.rotation) * visual.rotation * Quaternion.Euler(pitch, 0, roll)
             * Quaternion.Inverse(visual.rotation) * part.parent.rotation * rest;
 
-    protected override void Show() => visual.gameObject.SetActive(Visible);
+    // Растворяется, вытягиваясь вверх струйкой, и так же проявляется.
+    protected override void Show() => Fade(Time.deltaTime * (Clock.Frozen ? 1f : Clock.Scale));
+
+    public void Fade(float dt)
+    {
+        shown = Mathf.MoveTowards(shown, Visible ? 1f : 0f, dt * 3f);
+        visual.gameObject.SetActive(shown > 0.01f);
+        var ripple = Mathf.Sin(shown * 22f) * 0.08f * (1f - shown);
+        visual.localScale = new Vector3(Mathf.Lerp(0.08f, 1f, shown) + ripple, Mathf.Lerp(1.45f, 1f, shown), Mathf.Lerp(0.08f, 1f, shown) - ripple);
+    }
+
+    // Вытягивается вверх и тает, воспоминания разлетаются.
+    protected override void Fall(Remains remains)
+    {
+        var body = remains.Body;
+        visual.gameObject.SetActive(true);
+        Scatter(remains, 2.4f, "Memory_");
+        remains.Life = 2f;
+        remains.Pose = age =>
+        {
+            var k = Mathf.SmoothStep(0, 1, age / 1.2f);
+            body.localScale = new Vector3(1f - 0.97f * k, 1f + 0.9f * k, 1f - 0.97f * k);
+            body.localPosition = Vector3.up * (0.9f * k);
+            body.localRotation = Quaternion.Euler(0, 260f * k, 0);
+        };
+    }
 }

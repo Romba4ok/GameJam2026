@@ -16,7 +16,10 @@ public class BossAnchor : MonoBehaviour, IDamageable
     public TimeAffected Clock { get; private set; }
     public bool IsDead { get; private set; }
     public float ExposeLeft { get; private set; }
-    Transform crystal, shield;
+    Transform model, crystal, shield;
+    Light light;
+    Vector3 crystalSize;
+    float wide = 1f, jolt, pulse;
     readonly Transform[] rings = new Transform[3];
     float cycle, hintAt = -10f;
 
@@ -34,16 +37,17 @@ public class BossAnchor : MonoBehaviour, IDamageable
         var shape = go.AddComponent<BoxCollider>();
         shape.center = Vector3.up * 1.2f;
         shape.size = new Vector3(0.9f, 2.4f, 0.9f);
-        var model = Instantiate(GameplayConfig.Current.anchorModel, go.transform, false).transform;
+        var model = anchor.model = Instantiate(GameplayConfig.Current.anchorModel, go.transform, false).transform;
         model.localScale *= 1.25f; // боевой якорь крупнее тех, что стоят в локациях
         anchor.crystal = Fx.Find(model, "TimeAnchor_Crystal");
+        anchor.crystalSize = anchor.crystal.localScale;
         for (var i = 0; i < 3; i++) anchor.rings[i] = Fx.Find(model, "TimeAnchor_Ring_" + (i + 1));
         // Защита: латунная клетка, которая разъезжается, когда якорь уязвим.
         anchor.shield = new GameObject("Shield").transform;
         anchor.shield.SetParent(go.transform, false);
         foreach (var side in new[] { -1, 1 })
             Fx.Part(anchor.shield, PrimitiveType.Cube, new Vector3(side * 0.42f, 1.4f, 0), new Vector3(0.12f, 1.2f, 1f), Fx.Mat(Fx.Present, true));
-        var light = go.AddComponent<Light>();
+        var light = anchor.light = go.AddComponent<Light>();
         light.color = Fx.Rift;
         light.range = 7;
         light.intensity = 2.5f;
@@ -61,7 +65,15 @@ public class BossAnchor : MonoBehaviour, IDamageable
         rings[0].Rotate(new Vector3(40, 0, 0) * own);
         rings[1].Rotate(new Vector3(0, 55, 20) * own);
         rings[2].Rotate(new Vector3(20, 0, -70) * own);
-        if (shield) shield.localScale = new Vector3(ShieldOpen && Active ? 2.2f : 1f, 1, 1);
+        // Клетка раздвигается плавно и по времени игрока: у якоря II её открывает как раз остановка.
+        var open = ShieldOpen && Active;
+        wide = Mathf.MoveTowards(wide, open ? 2.2f : 1f, dt * 7f);
+        shield.localScale = new Vector3(wide, 1, 1);
+        pulse += own;
+        jolt = Mathf.MoveTowards(jolt, 0, own * 4f);
+        var beat = open ? 0.5f + 0.5f * Mathf.Sin(pulse * 11f) : 0f;
+        crystal.localScale = crystalSize * (1f + 0.12f * beat + 0.3f * Mathf.Sin(jolt * 20f) * jolt);
+        light.intensity = Active ? 2.5f + 1.5f * beat + 3f * jolt : 1.2f;
     }
 
     public void Expose(float seconds)
@@ -86,6 +98,7 @@ public class BossAnchor : MonoBehaviour, IDamageable
             return false;
         }
         Health -= damage;
+        jolt = 1f;
         Fx.Sparks(point, Fx.Rift, 8);
         Sounds.Play(Sfx.Hit);
         if (Health <= 0) Destroy();
@@ -114,6 +127,17 @@ public class BossAnchor : MonoBehaviour, IDamageable
         Fx.Sparks(transform.position + Vector3.up * 1.4f, Fx.Rift, 24, 5f);
         Sounds.Play(Sfx.Death);
         GameEvents.RaiseAnchorDestroyed(Index);
+        Shatter();
         Fx.Remove(gameObject);
+    }
+
+    // Кольца, кристалл и створки клетки разлетаются, основание оседает.
+    void Shatter()
+    {
+        var remains = Remains.Take(gameObject, model);
+        remains.Life = 2.8f;
+        remains.Fling(crystal, new Vector3(0.6f, 4f, -0.8f));
+        for (var i = 0; i < 3; i++) remains.Fling(rings[i], Quaternion.Euler(0, i * 120f + 40f, 0) * new Vector3(0, 3f, 2.2f));
+        for (var i = shield.childCount - 1; i >= 0; i--) remains.Fling(shield.GetChild(i), new Vector3(i * 4f - 2f, 2f, 0));
     }
 }

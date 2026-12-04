@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -21,6 +22,9 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     Vector3 patrol;
     float lost, hintAt = -10f;
     NavMeshPath path;
+    Transform stage; // над visual: появление и вздрагивание, не мешая позам врагов
+    float born, jolt;
+    Vector3 joltAxis = Vector3.left;
 
     public Vector3 Centre => transform.position + Vector3.up * height * 0.6f;
 
@@ -36,7 +40,8 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         shape.radius = radius;
         shape.center = Vector3.up * height / 2;
         gameObject.AddComponent<Rigidbody>().isKinematic = true;
-        visual = Fx.Pivot(transform, "Visual", Vector3.zero);
+        stage = Fx.Pivot(transform, "Stage", Vector3.zero);
+        visual = Fx.Pivot(stage, "Visual", Vector3.zero);
         Build();
     }
 
@@ -46,7 +51,28 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     void Update()
     {
         Tick(Time.deltaTime, PlayerController.Current);
-        if (!IsDead) Show();
+        if (IsDead) return;
+        Show();
+        React(Time.deltaTime * Clock.Scale);
+    }
+
+    // Появление (вырастает, крутясь) и отклик на удар: откидывается и дрожит. Идёт по времени врага.
+    public void React(float own)
+    {
+        born = Mathf.Min(1f, born + own / 0.7f);
+        jolt = Mathf.MoveTowards(jolt, 0, own * 3.5f);
+        var grown = Mathf.Lerp(0.05f, 1f, Mathf.SmoothStep(0, 1, born));
+        stage.localScale = new Vector3(1f + 0.07f * jolt, 1f - 0.09f * jolt, 1f + 0.07f * jolt) * grown;
+        stage.localRotation = Quaternion.AngleAxis(13f * jolt, joltAxis) * Quaternion.Euler(0, (1f - Mathf.SmoothStep(0, 1, born)) * 220f, 0);
+        stage.localPosition = Vector3.right * (Mathf.Sin(jolt * 38f) * 0.035f * jolt);
+    }
+
+    void Jolt(Vector3 point, float strength)
+    {
+        var away = transform.InverseTransformDirection(Flat(transform.position - point));
+        if (away.sqrMagnitude > 0.001f) joltAxis = Vector3.Cross(Vector3.up, away.normalized);
+        jolt = Mathf.Max(jolt, strength);
+        React(0); // видно сразу, даже в остановленном времени
     }
 
     // Внешний вид, зависящий от состояния.
@@ -225,6 +251,7 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         Health = Mathf.Max(0, Health - damage);
         Fx.Sparks(point, color, 6);
         Sounds.Play(Sfx.Hit);
+        Jolt(point, 1f);
         if (Current == State.Idle || Current == State.Patrol) Enter(State.Chase);
         if (Health <= 0) Die();
     }
@@ -233,6 +260,7 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     {
         Fx.Sparks(point, Fx.Present, 5);
         Sounds.Play(Sfx.Armor);
+        Jolt(point, 0.35f);
         if (Deflect == "" || Time.unscaledTime - hintAt < 4f) return;
         hintAt = Time.unscaledTime;
         GameEvents.RaiseHint(Deflect);
@@ -245,7 +273,28 @@ public abstract class Enemy : MonoBehaviour, IDamageable
         Fx.Ring(transform.position + Vector3.up * 0.1f, 2.5f, Fx.Past, 0.6f);
         Sounds.Play(Sfx.Death);
         Reward();
+        stage.localPosition = Vector3.zero;
+        stage.localRotation = Quaternion.identity;
+        stage.localScale = Vector3.one;
+        Fall(Remains.Take(gameObject, stage));
         Fx.Remove(gameObject);
+    }
+
+    // Как именно гибнет: поза тела по возрасту и разлетающиеся части. Общий случай — валится на спину.
+    protected virtual void Fall(Remains remains)
+    {
+        var body = remains.Body;
+        remains.Pose = age => body.localRotation = Quaternion.Euler(-85f * Mathf.SmoothStep(0, 1, age / 0.9f), 0, 0);
+    }
+
+    // Отрывает названные части модели и разбрасывает их в стороны.
+    protected static void Scatter(Remains remains, float speed, params string[] prefixes)
+    {
+        foreach (var part in remains.Body.GetComponentsInChildren<Transform>().Where(t => prefixes.Any(p => t.name.StartsWith(p))).ToArray())
+        {
+            var way = Random.onUnitSphere;
+            remains.Fling(part, new Vector3(way.x, Mathf.Abs(way.y) + 0.6f, way.z) * speed * Random.Range(0.6f, 1.2f));
+        }
     }
 
     protected virtual float EnergyReward => GameplayConfig.Current.energyPerKill;

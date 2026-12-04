@@ -67,4 +67,17 @@ public class Faceless : Enemy
     }
 
     protected override void Show() { } // наклон в замахе уже есть в клипе
+
+    // Листы и лоскуты взрываются, а само тело складывается вдвое.
+    protected override void Fall(Remains remains)
+    {
+        var body = remains.Body;
+        Scatter(remains, 2.6f, "Page_", "Tatter_");
+        remains.Pose = age =>
+        {
+            var k = Mathf.SmoothStep(0, 1, age / 0.8f);
+            body.localScale = new Vector3(1f, 1f - 0.65f * k, 1f);
+            body.localRotation = Quaternion.Euler(38f * k, 0, 0);
+        };
+    }
 }

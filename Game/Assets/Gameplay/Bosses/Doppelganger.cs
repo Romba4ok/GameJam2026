@@ -21,7 +21,8 @@ public class Doppelganger : Enemy
     float shot = 2f, pulse = 6f, zone = 2.5f, dodge, strafe = 1f, flip, slide, stride;
     bool closing, backing;
     Vector3 slideStep, walked;
-    Transform legLeft, legRight;
+    Transform legLeft, legRight, gunArm, freeArm;
+    float breath, recoil, stagger, roll, aim = -80f;
 
     protected override void Configure()
     {
@@ -39,12 +40,13 @@ public class Doppelganger : Enemy
     protected override void Build()
     {
         var model = Model(GameplayConfig.Current.bossModel);
-        var gunArm = Fx.Find(model, "Arm_R");
+        gunArm = Fx.Find(model, "Arm_R");
+        freeArm = Fx.Find(model, "Arm_L");
         legLeft = Fx.Find(model, "Leg_L");
         legRight = Fx.Find(model, "Leg_R");
         walked = transform.position;
         gunArm.localRotation = Quaternion.Euler(-80, 0, 5);
-        Fx.Find(model, "Arm_L").localRotation = Quaternion.Euler(-6, 0, -5);
+        freeArm.localRotation = Quaternion.Euler(-6, 0, -5);
         // Тот же револьвер, что у Артура, в той же кисти.
         var gun = Instantiate(GameplayConfig.Current.revolverModel, gunArm, false).transform;
         gun.localPosition = new Vector3(0, -0.6f, 0.02f);
@@ -87,6 +89,7 @@ public class Doppelganger : Enemy
         if (index < Anchors.Count && Anchors[index]) Anchors[index].Active = true;
         Fx.Ring(Home + Vector3.up * 0.2f, 9f, Fx.Rift, 1f);
         Sounds.Play(Sfx.Boss);
+        stagger = 1f;
         if (index == 1) GameEvents.RaiseHint("Первый Артур рушит площадку второго якоря! Перемотайте её (E у обломков).");
         if (index == 2) { EleanorWait = 2f; GameEvents.RaiseHint("Элеонора бросается к заслонке третьего якоря!"); }
         if (index == 3) Defeat();
@@ -102,6 +105,9 @@ public class Doppelganger : Enemy
     {
         PlaceAnchors();
         dodge -= own;
+        breath += own;
+        recoil = Mathf.MoveTowards(recoil, 0, own * 4f);
+        stagger = Mathf.MoveTowards(stagger, 0, own * 0.8f);
         // Элеонора держит заслонку: третий якорь открыт на несколько секунд, потом попытка повторяется.
         if (Anchors.Count == 3 && Anchors[2] && Anchors[2].Active && (EleanorWait -= own) <= 0)
         {
@@ -122,6 +128,9 @@ public class Doppelganger : Enemy
             slide -= part;
             if (!Blocked(slideStep.normalized, slideStep.magnitude * part / SlideTime + 0.1f)) transform.position += slideStep * (part / SlideTime);
         }
+        // Ствол смотрит на героя.
+        var sight = player.transform.position - transform.position;
+        aim = Mathf.MoveTowards(aim, -90f - Mathf.Clamp(Mathf.Atan2(sight.y - 0.3f, Flat(sight).magnitude) * Mathf.Rad2Deg, -35f, 35f), dt * 90f);
         if (!Sees(player)) { if (slide <= 0) MoveTo(player.transform.position, Speed, dt); return; }
         var to = Flat(player.transform.position - transform.position);
         var distance = to.magnitude;
@@ -152,7 +161,9 @@ public class Doppelganger : Enemy
         {
             shot = Phase == 1 ? 1.9f : 2.4f;
             var from = transform.position + Vector3.up * 1.4f;
-            Projectile.Spawn(from, (player.transform.position + Vector3.up * 1.1f - from).normalized * 13f, 12f, transform);
+            var way = player.transform.position + Vector3.up * 1.1f - from;
+            Projectile.Spawn(from, way.normalized * 13f, 12f, transform);
+            recoil = 1f;
             Sounds.Play(Sfx.Shot);
         }
         if (Phase == 1 && (pulse -= dt) <= 0)
@@ -192,7 +203,15 @@ public class Doppelganger : Enemy
 
     protected override void Show()
     {
-        base.Show();
+        // Дышит, кренится в уклонении, пошатывается, когда разбит якорь.
+        var side = slide > 0 ? -Mathf.Sign(transform.InverseTransformDirection(slideStep).x) : 0f;
+        roll = Mathf.MoveTowards(roll, side * 16f, Time.deltaTime * Clock.Scale * 110f);
+        var reel = Mathf.Sin(Mathf.PI * Mathf.Min(1f, (1f - stagger) * 2.5f)) * (stagger > 0 ? 1f : 0f);
+        var shiver = Mathf.Sin(stagger * 40f) * 3f * stagger;
+        visual.localRotation = Quaternion.Euler(Mathf.Sin(breath * 1.6f) * 1.2f - 18f * reel - 5f * recoil, 0, roll + shiver);
+        visual.localScale = new Vector3(1f, 1f + Mathf.Sin(breath * 1.6f) * 0.007f, 1f);
+        gunArm.localRotation = Quaternion.Euler(Mathf.Lerp(aim, -15f, stagger * 0.8f) - 24f * recoil, 0, 5f);
+        freeArm.localRotation = Quaternion.Euler(-6f + Mathf.Sin(breath * 1.6f + 1f) * 3f - 55f * reel, 0, -5f - 30f * reel);
         // Шаг по пройденному пути: на месте ноги замирают.
         var moved = Flat(transform.position - walked).magnitude;
         walked = transform.position;
@@ -200,6 +219,25 @@ public class Doppelganger : Enemy
         var swing = Mathf.Sin(stride) * 24f;
         if (legLeft) legLeft.localRotation = Quaternion.Euler(swing, 0, 0);
         if (legRight) legRight.localRotation = Quaternion.Euler(-swing, 0, 0);
+    }
+
+    // Падает на колено, замирает и валится ничком; шестерни выскакивают из тела.
+    protected override void Fall(Remains remains)
+    {
+        var body = remains.Body;
+        Transform right = legRight, arm = gunArm;
+        var from = arm.localRotation;
+        Scatter(remains, 3.2f, "Gear_");
+        remains.Life = 6f;
+        remains.Pose = age =>
+        {
+            var knee = Mathf.SmoothStep(0, 1, age / 0.7f);
+            var down = Mathf.Pow(Mathf.Clamp01((age - 1.8f) / 0.8f), 2f);
+            body.localPosition = new Vector3(0, -0.45f * knee + 0.62f * down, 0);
+            body.localRotation = Quaternion.Euler(14f * knee + 68f * down, 0, 0);
+            if (right) right.localRotation = Quaternion.Euler(-68f * knee * (1f - down), 0, 0);
+            if (arm) arm.localRotation = Quaternion.Slerp(from, Quaternion.Euler(-12f, 0, 12f), knee);
+        };
     }
 
     protected override string Deflect => "Пули проходят сквозь него: он держится вне времени. Разбейте три временных якоря.";
