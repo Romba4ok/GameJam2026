@@ -58,6 +58,12 @@
 - Новому `AudioSource` назначай группу микшера (звукам в локациях: `Sounds.Place`), иначе ползунки «Музыка» и «Эффекты» на него не подействуют.
 - Новое действие в `Controls.Map` добавь строкой в `MenuLayout.ControlRows`, иначе упадёт тест. Подписи клавиш экран берёт из `Controls.Map` сам.
 
+## Инвентарь
+- Экран: `UI/Inventory/GameUI.Inventory.cs` (IMGUI, как меню), разметка и категории: `InventoryLayout.cs` в пикселях макета `image/inventory.png`. Предметы берутся из `ItemDb` и `S.Inventory`, своего хранилища и сохранения у экрана нет.
+- Новый предмет: запись в `ItemDb` и картинка `Resources/Inventory/Icons/<id>.png` (без неё покажется `unknown` и упадёт тест).
+- Замена временной картинки: положить файл с тем же именем. `python -E tools/menu/prepare_inventory.py` перезаписывает всю папку по макету, ручные замены после него нужно вернуть.
+- Страницы по 12 предметов появляются сами, когда предметов в категории больше.
+
 ## Модели
 Файлы лежат в `Assets/Art/` (их ведёт monami66, не перемещать). Подключение:
 1. поле в `Gameplay/Components/GameplayConfig.cs` и строка `Link(...)` в `SceneBuilder.GameplayAssets`;
