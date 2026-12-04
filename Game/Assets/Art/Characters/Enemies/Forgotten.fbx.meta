@@ -7,8 +7,23 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: EN_Cuff
+    second: {fileID: 2100000, guid: cd9d910c8fd11584db79c9387ca836ea, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: EN_GhostEye
     second: {fileID: 2100000, guid: 96231f58fee4a274f9fdbe5bf607553f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_HelmCrack
+    second: {fileID: 2100000, guid: ebe29fdd6b51dde46bfdc2ad405360ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_Letter
+    second: {fileID: 2100000, guid: 2afbdd0941ef72442b409df49bf2db5f, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -17,13 +32,53 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: EN_MistCore
+    second: {fileID: 2100000, guid: 1db2a9b2f69ec5a4eb4cb86995991553, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: EN_MistDark
     second: {fileID: 2100000, guid: 71e0c3866489e2b40857d87feab281d0, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: EN_MistHem
+    second: {fileID: 2100000, guid: ef9a96e2c6e155a40befed181753fb31, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: EN_Photo
     second: {fileID: 2100000, guid: a44319ae2f6c2c84a80caf358a89a509, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_Porcelain
+    second: {fileID: 2100000, guid: f4886433ac4926f4a9aef95b02b7eda2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_PorcelainJoint
+    second: {fileID: 2100000, guid: 3cd39def6afd2ab4a9b56d2da4845250, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_SoulGlow
+    second: {fileID: 2100000, guid: 702fb74bf104cc346ad15d7a854191cd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_Wisp
+    second: {fileID: 2100000, guid: aa44a8effa6c29146b713e1c7b316cc2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Ink
+    second: {fileID: 2100000, guid: 7efc738671c372a4dbcbbe0ba674e546, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule

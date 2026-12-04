@@ -907,6 +907,17 @@ public class Autopilot : MonoBehaviour
         yield return Snap("workshop", new Vector3(0, 3f, 2f), new Vector3(0, 0.8f, 14f));
         yield return Go("asylum");
         yield return Snap("asylum", new Vector3(0, 3f, 2f), new Vector3(0, 0.8f, 16f));
+        var ghost = Foe("forgotten_1") as Forgotten;
+        Check(ghost != null, "Забытый стоит в палате");
+        if (ghost != null)
+        {
+            for (var t = Time.realtimeSinceStartup + 8f; !ghost.Visible && Time.realtimeSinceStartup < t;) yield return null;
+            yield return null;
+            ghost.enabled = false; // замирает видимым, пока снимаем
+            var at = ghost.transform.position;
+            yield return Snap("forgotten_front", at + ghost.transform.forward * 3.2f + Vector3.up * 1.7f, at + Vector3.up * 1.3f);
+            yield return Snap("forgotten_head", at + ghost.transform.forward * 1.5f + ghost.transform.right * 0.5f + Vector3.up * 2.2f, at + Vector3.up * 1.9f);
+        }
         yield return Go("boss");
         yield return Snap("cathedral", new Vector3(0, 4f, 2f), new Vector3(0, 2f, 22f));
         Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
