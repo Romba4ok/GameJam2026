@@ -187,7 +187,13 @@ public static class EnemyTests
         var p = TestWorld.Create("unlock_stop");
         var guard = TestWorld.Enemy<Clockwork>("clockwork", new Vector3(0, 0, 9));
         Check(!guard.CoreOpen && !guard.Hit(25f, guard.Centre, false, BulletKind.Normal) && guard.Health == 90f, "закрытое ядро не пробить");
-        for (var i = 0; i < 500 && !guard.CoreOpen; i++) guard.Tick(TestWorld.Dt, null);
+        var early = false;
+        for (var i = 0; i < 500 && !guard.CoreOpen; i++)
+        {
+            early |= guard.Gap > 0;
+            guard.Tick(TestWorld.Dt, null);
+        }
+        Check(!early && guard.Gap >= 0.45f, "щель появляется ровно в первый кадр окна: " + guard.Gap.ToString("0.00"));
         Check(guard.CoreOpen && guard.Hit(25f, guard.Centre, false, BulletKind.Normal) && guard.Health == 65f, "открытое ядро уязвимо");
         p.TryStopTime();
         for (var i = 0; i < 200; i++) guard.Tick(TestWorld.Dt, p);

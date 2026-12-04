@@ -11,6 +11,17 @@ public class Clockwork : Enemy
     Light glow;
 
     public bool CoreOpen => cycle % (Closed + Open) >= Closed;
+
+    // Насколько видно ядро: в первый же кадр окна заслонка щёлкает почти наполовину (под Q так и застывает),
+    // а в первый кадр после окна уже закрыта.
+    public float Gap
+    {
+        get
+        {
+            var inside = cycle % (Closed + Open) - Closed;
+            return inside < 0 ? 0 : Mathf.Lerp(0.45f, 1f, Mathf.Min(inside, Open - inside) / 0.2f);
+        }
+    }
     protected override bool Vulnerable => CoreOpen;
     protected override string Deflect => "Броня: пули отскакивают, трость пробивает вполсилы. В полную силу — по открытому ядру (Q удержит его).";
     protected override float CaneThrough => 0.5f;
@@ -58,7 +69,10 @@ public class Clockwork : Enemy
     protected override void Advance(float own)
     {
         cycle += own;
-        open = Mathf.MoveTowards(open, CoreOpen ? 1f : 0f, own * 4f);
+        var shut = open <= 0;
+        open = Gap;
+        var near = PlayerController.Current && (PlayerController.Current.transform.position - transform.position).sqrMagnitude < 144f;
+        if (shut && open > 0 && near) Sounds.Play(Sfx.Metal); // щелчок заслонки: ядро открылось
         Reveal();
     }
 
