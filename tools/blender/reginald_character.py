@@ -9,6 +9,7 @@ Blender: персонаж смотрит в -Y, левая рука в +X. В Un
 import math
 import os
 import random
+import time
 import sys
 
 import bmesh
@@ -294,7 +295,7 @@ def fuse(names, new_name, voxel, passes, triangles, weights, extra=None):
 
 def coat():
     shoulder = lambda co: smooth(0.09, 0.13, abs(co.x)) * (1 - smooth(0.25, 0.31, abs(co.x))) * smooth(1.36, 1.43, co.z)
-    fuse(("coat_body", "sleeve"), "coat", 0.0055, 3, 9000,
+    fuse(("coat_body", "sleeve"), "coat", 0.0036, 1, 18000,
          lambda co: torso_w(co) if abs(co.x) < 0.25 else arm_w(co), (shoulder, 14))
 
 
@@ -360,10 +361,10 @@ def torso():
         patch("collar", 1.488, 1.595, lambda z, s=s: s * (edge(z) - 0.002),
               lambda z, s=s: s * (edge(z) + lerp_table(collar, z)[0]), 0.015, "Velvet", 16, 5)
         line_on_torso("coat_edge", [(s * edge(z), z) for z in (1.028, 1.09, 1.15, 1.20)], 0.011, 0.003, "Coat")
-    # ворот сзади
+    # ворот сзади: отложной, стойка у шеи переходит в отворот, к бокам опускается к лацканам
     rings = []
-    for z, r in ((1.565, 0.080), (1.61, 0.067), (1.640, 0.064)):
-        rings.append([V((r * math.sin(a), 0.004 - r * math.cos(a), z + 0.012 * math.cos(a)))
+    for z, r in ((1.556, 0.087), (1.592, 0.081), (1.621, 0.0715), (1.611, 0.0685), (1.575, 0.0700)):
+        rings.append([V((r * math.sin(a), 0.004 - r * math.cos(a), z - 0.026 * (1 + math.cos(a))))
                       for a in [math.radians(75 + 210 * i / 24) for i in range(25)]])
     loft("collar_back", rings, "Velvet", torso_w, closed=False)
 
@@ -398,6 +399,162 @@ def torso():
         ball("back_button", torso_point(x, 1.10, 0.004, True), (0.011, 0.006, 0.011), "Coat", torso_w, 10, 6)
 
 
+# ---------- ткань: встроенная симуляция Blender ----------
+def bump_range(v, a, b, soft):
+    return smooth(a - soft, a, v) * (1 - smooth(b, b + soft, v))
+
+
+def folds(o, axis, bands):
+    """Крупные складки ткани: смещение по нормали волной вдоль оси рукава или штанины.
+    side: 1 — сзади (+Y), -1 — спереди (-Y), 0 — по кругу."""
+    me = o.data
+    me.update()
+    ax = 2 if axis == "z" else 0
+    along = lambda co: co[ax] if ax == 2 else abs(co[ax])
+    bins = {}
+    for v in me.vertices:
+        bins.setdefault(round(along(v.co) / 0.01), []).append(v.co.copy())
+    centers = {k: sum(c, Vector()) / len(c) for k, c in bins.items()}
+    moves = []
+    for v in me.vertices:
+        s = along(v.co)
+        d = v.co - centers[round(s / 0.01)]
+        # угол вокруг оси: 0 — спереди (-Y)
+        theta = math.atan2(d.x if ax == 2 else d.z, -d.y)
+        total = 0.0
+        for b in bands:
+            w = smooth(b["lo"] - b["soft"], b["lo"], s) * (1 - smooth(b["hi"], b["hi"] + b["soft"], s))
+            if not w:
+                continue
+            if b["side"]:
+                w *= smooth(-0.2, 0.6, b["side"] * -math.cos(theta))
+            phase = (s + b["tilt"] * math.cos(theta) + 0.006 * math.sin(3 * theta + 7 * s)) / b["step"]
+            ridge = max(math.sin(2 * math.pi * phase), 0.0) ** 1.6 - 0.25
+            vary = 0.65 + 0.35 * math.sin(2 * theta + 11 * s)
+            total += b["depth"] * w * vary * ridge
+        moves.append(v.normal * total)
+    for v, m in zip(me.vertices, moves):
+        v.co += m
+
+def drape(o, pin, grow, weights, colliders=(), frames=30, gravity=0.0, bending=2.0, inset=0.005,
+          levels=2, triangles=8000, extra_length=0.06, squeeze=None, post=None):
+    """Ткань на объекте: pin(co) закрепляет, grow(co) задаёт, где ткань «лишняя» и собирается в складки."""
+    log = time.time()
+    helpers = []
+    if inset:  # тело под тканью: копия, сдвинутая внутрь
+        body = o.copy()
+        body.data = o.data.copy()
+        body.modifiers.clear()
+        bpy.context.collection.objects.link(body)
+        for v in body.data.vertices:
+            v.co -= v.normal * inset
+        helpers.append(body)
+    for c in list(colliders) + helpers:
+        mod = c.modifiers.new("collision", "COLLISION")
+        c.collision.thickness_outer = 0.0015
+        c.collision.damping = 0.9
+    if levels:
+        mod = o.modifiers.new("dense", "SUBSURF")
+        mod.levels = mod.render_levels = levels
+        apply_modifier(o, mod)
+    pins = o.vertex_groups.new(name="_pin")
+    extra = o.vertex_groups.new(name="_grow")
+    for v in o.data.vertices:
+        pins.add([v.index], clamp(pin(v.co)), "REPLACE")
+        extra.add([v.index], clamp(grow(v.co)), "REPLACE")
+    frames_squeeze = int(frames * 0.6)
+    if squeeze:  # края постепенно подтягиваются на место, лишняя длина ложится складками
+        o.shape_key_add(name="Basis")
+        key = o.shape_key_add(name="squeeze")
+        for v, kv in zip(o.data.vertices, key.data):
+            kv.co = squeeze(v.co.copy())
+        key.value = 0.0
+        key.keyframe_insert("value", frame=1)
+        key.value = 1.0
+        key.keyframe_insert("value", frame=max(frames_squeeze, 2))
+    cloth = o.modifiers.new("cloth", "CLOTH")
+    cs = cloth.settings
+    cs.quality, cs.mass = 10, 0.15
+    cs.tension_stiffness, cs.compression_stiffness = 150, 250
+    cs.shear_stiffness, cs.bending_stiffness = 8, bending
+    cs.air_damping = 2.0
+    cs.vertex_group_mass, cs.pin_stiffness = "_pin", 5
+    cs.vertex_group_shrink, cs.shrink_min, cs.shrink_max = "_grow", 0.0, -extra_length
+    cs.effector_weights.gravity = gravity
+    cc = cloth.collision_settings
+    cc.distance_min, cc.collision_quality = 0.0012, 3
+    cloth.point_cache.frame_start, cloth.point_cache.frame_end = 1, frames
+    scene = bpy.context.scene
+    scene.frame_start, scene.frame_end = 1, frames
+    for f in range(1, frames + 1):
+        scene.frame_set(f)
+    graph = bpy.context.evaluated_depsgraph_get()
+    result = bpy.data.meshes.new_from_object(o.evaluated_get(graph), preserve_all_data_layers=True, depsgraph=graph)
+    old = o.data
+    o.modifiers.clear()
+    if o.data.shape_keys:
+        o.shape_key_clear()
+    o.data = result
+    result.name = old.name
+    bpy.data.meshes.remove(old)
+    scene.frame_set(1)
+    for c in colliders:
+        for mod in [m for m in c.modifiers if m.type == "COLLISION"]:
+            c.modifiers.remove(mod)
+    for c in helpers:
+        bpy.data.objects.remove(c)
+    if post:
+        post(o)
+    o.data.calc_loop_triangles()
+    if len(o.data.loop_triangles) > triangles:
+        mod = o.modifiers.new("less", "DECIMATE")
+        mod.ratio = triangles / len(o.data.loop_triangles)
+        apply_modifier(o, mod)
+    reweight(o, weights)
+    for p in o.data.polygons:
+        p.use_smooth = True
+    print("CLOTH", o.name, len(o.data.vertices), round(time.time() - log, 1), "s")
+
+
+def clothes():
+    named = lambda n: [o for o in PARTS if o.name.split(".")[0] == n]
+    # брюки и рукава: ткань оседает под тяжестью, затем на неё ложатся крупные складки
+    for leg in named("leg"):
+        drape(leg, lambda co: max(smooth(0.93, 0.97, co.z), 1 - smooth(0.112, 0.13, co.z)),
+              lambda co: 0.0, leg_w, gravity=0.6, bending=20.0, triangles=8000, extra_length=0.0, frames=25,
+              post=lambda o: folds(o, "z", [
+                  # залом над туфлей: косые кольца, спереди ниже, чем сзади
+                  dict(lo=0.13, hi=0.33, soft=0.05, step=0.062, depth=0.0075, tilt=0.022, side=0.0),
+                  # под коленом сзади
+                  dict(lo=0.44, hi=0.55, soft=0.03, step=0.038, depth=0.0035, tilt=0.0, side=1.0),
+                  # у бедра спереди, у паха
+                  dict(lo=0.80, hi=0.88, soft=0.03, step=0.045, depth=0.0025, tilt=-0.015, side=-1.0),
+              ]))
+    for sleeve in named("sleeve"):
+        drape(sleeve, lambda co: max(1 - smooth(0.16, 0.22, abs(co.x)), smooth(0.675, 0.70, abs(co.x))),
+              lambda co: 0.0,
+              lambda co: torso_w(co) if abs(co.x) < 0.25 else arm_w(co), gravity=0.5, bending=15.0, triangles=8000,
+              extra_length=0.0, frames=25,
+              post=lambda o: folds(o, "x", [
+                  # сгиб локтя: складки с внутренней стороны
+                  dict(lo=0.40, hi=0.53, soft=0.04, step=0.042, depth=0.0065, tilt=0.018, side=-1.0),
+                  # манжета: ткань собирается кольцами над запястьем
+                  dict(lo=0.60, hi=0.67, soft=0.02, step=0.032, depth=0.0035, tilt=0.01, side=0.0),
+                  # подмышка
+                  dict(lo=0.24, hi=0.31, soft=0.03, step=0.035, depth=0.0025, tilt=0.0, side=1.0),
+              ]))    # фалды: висят на талии, ложатся на брюки и расходятся мягкими волнами книзу
+    colliders = named("leg") + named("pelvis")
+    for tail in named("tail"):
+        drape(tail, lambda co: smooth(1.035, 1.06, co.z),
+              lambda co: 1 - smooth(0.62, 0.92, co.z),
+              tail_w, colliders, frames=45, gravity=1.0, bending=10.0, inset=0, levels=2, triangles=6000,
+              extra_length=0.07)
+        mod = tail.modifiers.new("thick", "SOLIDIFY")
+        mod.thickness, mod.offset = 0.006, 0
+        apply_modifier(tail, mod)
+        reweight(tail, tail_w)
+
+
 def pelvis():
     table = [(0.875, 0.075, 0.062, 0.070), (0.92, 0.135, 0.082, 0.100), (0.98, 0.143, 0.090, 0.108),
              (1.04, 0.134, 0.091, 0.100)]
@@ -428,15 +585,11 @@ def tails():
             ring = []
             for c in range(cols + 1):
                 a = math.radians(start + (end - start) * c / cols)
-                fold = 1 + 0.035 * t * math.sin(c / cols * math.pi * 4)
+                fold = 1.0
                 cs, sn = math.cos(a), math.sin(a)
                 ring.append(V((s * w * fold * abs(sn) ** (2 / 2.3), -d * fold * math.copysign(abs(cs) ** (2 / 2.3), cs), z)))
             rings.append(ring)
-        o = loft("tail", rings, "Coat", tail_w, closed=False)
-        mod = o.modifiers.new("thick", "SOLIDIFY")
-        mod.thickness, mod.offset = 0.007, 0
-        bpy.context.view_layer.objects.active = o
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+        loft("tail", rings, "Coat", tail_w, closed=False)
 
 
 def legs():
@@ -453,12 +606,6 @@ def legs():
             ring = ellipse(V((s * x, y, z)), V((w, 0, 0)), V((0, d, 0)), 22)
             rings.append(ring)
         loft("leg", rings, "Trousers", leg_w)
-        # стрелка на брюках
-        crease = []
-        for z in (0.14, 0.30, 0.50, 0.56, 0.75, 0.88):
-            x, w, d, y = lerp_table(table, z)
-            crease.append((s * x, y - d - 0.0005, z))
-        tube("crease", crease, [0.0016], "Trousers", leg_w, 6)
         # туфля
         shoe = [(-0.192, 0.010, 0.022), (-0.178, 0.028, 0.036), (-0.145, 0.043, 0.047), (-0.10, 0.048, 0.057),
                 (-0.05, 0.045, 0.074), (0.0, 0.045, 0.100), (0.045, 0.043, 0.092), (0.068, 0.030, 0.070)]
@@ -1267,26 +1414,73 @@ def hat():
          HEAD, False, target=HAT)
 
 
+def collar_ring(z_front, z_back, r, n=40):
+    """Кольцо вокруг шеи: спереди ниже, сзади выше, как у стоячего воротничка."""
+    pts = []
+    for i in range(n):
+        a = 2 * math.pi * i / n  # 0 — спереди
+        z = z_front + (z_back - z_front) * (0.5 - 0.5 * math.cos(a))
+        pts.append(V((r * math.sin(a), 0.008 - r * math.cos(a), z)))
+    return pts
+
+
+def thicken(o, thickness, weights):
+    mod = o.modifiers.new("thick", "SOLIDIFY")
+    mod.thickness, mod.offset = thickness, 0
+    apply_modifier(o, mod)
+    reweight(o, weights)
+
+
 def neckwear():
-    w = torso_w
-    for s in (1, -1):  # уголки воротничка и концы платка
-        tube("collar_point", [(s * 0.052, -0.024, 1.646), (s * 0.034, -0.057, 1.638), (s * 0.014, -0.066, 1.608)],
-             [0.013, 0.012, 0.001], "Shirt", rigid("UpperChest"), 8, 0.22)
-        line_on_torso("cravat_wrap", [(s * 0.050, 1.575), (s * 0.028, 1.553), (s * 0.006, 1.535)], 0.016, 0.0145,
-                      "Cravat", flat=0.45)
-    rings = [ellipse(V((0, 0.008, z)), V((r, 0, 0)), V((0, r, 0)), 32) for z, r in
-             ((1.575, 0.062), (1.610, 0.0565), (1.652, 0.0560))]
-    loft("collar_stand", rings, "Shirt", rigid("UpperChest"), caps=False)
-    band = [ellipse(V((0, 0.008, z)), V((r, 0, 0)), V((0, r, 0)), 32) for z, r in ((1.585, 0.0640), (1.624, 0.0595))]
-    loft("cravat_band", band, "Cravat", rigid("UpperChest"), caps=False)
-    for x, z0, z1, off in ((0.0, 1.535, 1.405, 0.020), (-0.022, 1.532, 1.428, 0.016), (0.022, 1.532, 1.432, 0.016)):
-        pts = [torso_point(x * k, z0 + (z1 - z0) * t, off) for t, k in ((0, 0.2), (0.4, 1.0), (0.75, 1.2), (1, 0.4))]
-        tube("cravat_fold", pts, [0.016, 0.030, 0.025, 0.001], "Cravat", w, 12, 0.34)
-    ball("knot", torso_point(0, 1.545, 0.020), (0.036, 0.022, 0.027), "Cravat", w)
-    pin = torso_point(0, 1.500, 0.031)
+    w, neck = torso_w, rigid("UpperChest")
+    # стойка воротничка: сзади почти до затылка, спереди ниже подбородка
+    stand = [collar_ring(*v) for v in ((1.575, 1.575, 0.0620), (1.610, 1.622, 0.0578), (1.640, 1.664, 0.0563),
+                                       (1.646, 1.672, 0.0570))]
+    loft("collar_stand", stand, "Shirt", neck, caps=False)
+    top_front, top_back, top_r = 1.646, 1.672, 0.0570
+
+    def top(a, out):
+        z = top_front + (top_back - top_front) * (0.5 - 0.5 * math.cos(a))
+        r = top_r + out
+        return V((r * math.sin(a), 0.008 - r * math.cos(a), z))
+
+    for s in (1, -1):  # уголки воротничка: отогнуты от линии сгиба вниз и наружу
+        rows = []
+        for j in range(7):
+            v = j / 6
+            row = []
+            for i in range(9):
+                u = i / 8
+                fold = top(s * (0.12 + 0.62 * u), 0.0018)
+                edge = V((s * (0.011 + 0.026 * u), -0.0585 - 0.011 * u, 1.629 - 0.006 * u))
+                p = fold.lerp(edge, v ** 0.85)
+                p.y -= 0.0035 * math.sin(math.pi * v) * (1 - 0.5 * u)  # отгиб чуть пухлый
+                row.append(p)
+            rows.append(row)
+        thicken(loft("collar_wing", rows, "Shirt", neck, closed=False), 0.0014, neck)
+    # платок: лента вокруг стойки, мягко выпуклая
+    band = [collar_ring(*v) for v in ((1.584, 1.598, 0.0636), (1.601, 1.615, 0.0651), (1.618, 1.632, 0.0602))]
+    loft("cravat_band", band, "Cravat", neck, caps=False)
+    ball("knot", torso_point(0, 1.580, 0.011), (0.023, 0.015, 0.019), "Cravat", w, 20, 12)
+    # широкое полотно платка: от узла расширяется, пышное в середине, складки сходятся к узлу
+    width = [(0.0, 0.018), (0.22, 0.034), (0.55, 0.041), (0.85, 0.036), (1.0, 0.021)]
+    rows = []
+    for r in range(25):
+        t = r / 24
+        z = 1.566 - 0.154 * t
+        half = lerp_table(width, t)[0]
+        row = []
+        for c in range(17):
+            k = -1 + 2 * c / 16
+            x = half * k + 0.004 * math.sin(2.5 * t)
+            puff = 0.016 * math.sin(math.pi * min(t * 1.15, 1.0)) ** 0.7 * (1 - k * k) ** 0.5
+            pleat = 0.0032 * math.sin(k * 3.2 * math.pi + 1.3) * smooth(0.05, 0.35, t) * (1 - 0.4 * t)
+            row.append(torso_point(x, z, 0.012 + puff + pleat))
+        rows.append(row)
+    thicken(loft("cravat", rows, "Cravat", w, closed=False), 0.003, w)
+    pin = torso_point(0.002, 1.498, 0.0305)
     ball("pin", pin, (0.0085, 0.0055, 0.0095), "Gold", w, 12, 8)
     ball("pin_gem", pin + V((0, -0.005, 0)), (0.0038, 0.0025, 0.0045), "Velvet", w, 10, 6)
-
 
 # ---------- скелет ----------
 def skeleton():
@@ -1368,6 +1562,7 @@ def build(folder):
     tails()
     legs()
     arms()
+    clothes()
     coat()
     head()
     face_skin()
