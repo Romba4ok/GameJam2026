@@ -109,42 +109,16 @@ public static partial class SceneBuilder
         var panel = Node("Panel", floor, 0, n);
         panel.localRotation = Quaternion.identity;
         Solid(panel, new Vector3(0, 1.75f, 0), new Vector3(3f, 3.5f, 0.3f));
-        B(panel, new Vector3(0, 1.75f, 0), new Vector3(3f, 3.5f, 0.2f), darkwood, null, 0);
-        foreach (var s in new[] { -1, 1 })
-        {
-            B(panel, new Vector3(s * 0.75f, 1.75f, 0.11f), new Vector3(1.42f, 3.42f, 0.04f), wood);
-            foreach (var (y, h) in new[] { (0.62f, 0.7f), (1.68f, 1.05f), (2.86f, 0.9f) })
-            {
-                B(panel, new Vector3(s * 0.75f, y, 0.135f), new Vector3(1.02f, h, 0.03f), darkwood, null, 0.015f);
-                B(panel, new Vector3(s * 0.75f, y, 0.155f), new Vector3(0.82f, h - 0.2f, 0.025f), wood, null, 0.012f);
-            }
-            B(panel, new Vector3(s * 0.14f, 1.2f, 0.16f), new Vector3(0.09f, 0.28f, 0.025f), brass);
-            L(panel, new Vector3(s * 0.14f, 1.22f, 0.21f), brass, 12, P(0, -0.05f), P(0.045f, -0.025f), P(0.05f, 0.02f), P(0, 0.05f));
-            foreach (var y in new[] { 0.5f, 3f }) B(panel, new Vector3(s * 1.25f, y, 0.14f), new Vector3(0.45f, 0.07f, 0.025f), iron);
-            B(n, new Vector3(s * 1.62f, 1.8f, 0.08f), new Vector3(0.24f, 3.6f, 0.3f), darkwood, null, 0.03f);
-        }
-        B(n, new Vector3(0, 3.65f, 0.08f), new Vector3(3.6f, 0.22f, 0.32f), darkwood, null, 0.03f);
-        B(n, new Vector3(0, 3.8f, 0.1f), new Vector3(3.8f, 0.08f, 0.36f), wood, null, 0.025f);
-        B(n, new Vector3(0, 0.02f, 0.2f), new Vector3(3.1f, 0.04f, 0.3f), stone);
-        Rod(n, new Vector3(0, 3.52f, 0.36f), 0.018f, 0.55f, brass, Rot(112, 0, 0));
-        Lantern(n, new Vector3(0, 3.2f, 0.62f), "FFC27A", 0.9f);
-        Point(n, new Vector3(0, 3.05f, 0.7f), "FFC27A", 6.5f, 1.5f).gameObject.AddComponent<Flicker>().amount = 0.07f;
+        var lantern = Fx.Find(Furniture(n, "GrandDoor"), "Light_Warm");
+        Point(lantern, Vector3.zero, "FFC27A", 6.5f, 1.5f).gameObject.AddComponent<Flicker>().amount = 0.07f;
         return root;
     }
 
     // Приоткрытая декоративная дверь в нише: не интерактивна и без фонаря, чтобы не путать с проходом.
     static void AjarDoor(Vector3 foot, Vector3 inward, float open)
     {
-        var n = OnWall("Ajar door", foot, inward);
-        B(n, new Vector3(0, 1.2f, 0.01f), new Vector3(1.1f, 2.4f, 0.02f), soot, null, 0);
-        foreach (var s in new[] { -1, 1 }) B(n, new Vector3(s * 0.61f, 1.22f, 0.06f), new Vector3(0.13f, 2.44f, 0.12f), darkwood);
-        B(n, new Vector3(0, 2.5f, 0.06f), new Vector3(1.35f, 0.13f, 0.14f), darkwood);
-        var hinge = Node("Hinge", foot, 0, n);
-        hinge.localPosition = new Vector3(-0.54f, 0, 0.09f);
-        hinge.localRotation = Rot(0, -open, 0);
-        B(hinge, new Vector3(0.53f, 1.18f, 0), new Vector3(1.06f, 2.36f, 0.06f), wood);
-        foreach (var y in new[] { 0.65f, 1.72f }) B(hinge, new Vector3(0.53f, y, 0.035f), new Vector3(0.74f, 0.82f, 0.02f), darkwood);
-        L(hinge, new Vector3(0.93f, 1.12f, 0.07f), brass, 10, P(0, -0.03f), P(0.032f, 0), P(0, 0.03f));
+        var model = Furniture(OnWall("Ajar door", foot, inward), "AjarDoor");
+        Fx.Find(model, "AjarDoor_Hinge").localRotation = Rot(0, -open, 0);
     }
 
     // Преграда в проходе, исчезающая по сюжетному флагу.
@@ -152,15 +126,7 @@ public static partial class SceneBuilder
     {
         var root = Group(name, new Vector3(0, 0, z));
         var n = Node("Bars", new Vector3(0, 0, z), 0, root.transform);
-        for (var x = -1.25f; x <= 1.26f; x += 0.3125f)
-        {
-            L(n, new Vector3(x, 0, 0), iron, 8, P(0.045f, 0), P(0.045f, 3.2f), P(0.07f, 3.24f), P(0, 3.48f));
-        }
-        foreach (var y in new[] { 0.25f, 1.3f, 2.9f })
-        {
-            B(n, new Vector3(0, y, 0), new Vector3(2.95f, 0.1f, 0.14f), iron);
-            for (var x = -1.25f; x <= 1.26f; x += 0.625f) B(n, new Vector3(x, y, 0), new Vector3(0.11f, 0.13f, 0.17f), brass, Rot(0, 0, 45));
-        }
+        Furniture(n, "Gate");
         var blocker = root.AddComponent<BoxCollider>();
         blocker.center = Vector3.up * 1.75f;
         blocker.size = new Vector3(3f, 3.5f, 0.3f);
@@ -199,10 +165,8 @@ public static partial class SceneBuilder
         hat = hat,
     };
 
-    static Figure.Look Spectre => new Figure.Look { coat = ghost, trousers = ghost, leather = ghost, skin = ghost, hair = ghost, metal = ghost, hat = true };
-
-    // Стоящая фигура лицом в сторону yaw. Первый коллайдер — "Coat": по нему считается точка взаимодействия.
-    static GameObject Person(string name, Vector3 at, Figure.Look look, float yaw, bool solid = true, bool dress = false)
+    // Стоящий человек лицом в сторону yaw. Первый коллайдер — "Coat": по нему считается точка взаимодействия.
+    static GameObject Person(string name, Vector3 at, float yaw, Action<Transform> figure, bool solid = true)
     {
         var root = Group(name, at);
         if (solid)
@@ -213,22 +177,7 @@ public static partial class SceneBuilder
             hit.height = 1.6f;
         }
         var body = Node("Body", at, yaw, root.transform);
-        Figure.Torso(body, look);
-        Figure.Head(body, look);
-        if (dress) L(body, Vector3.zero, look.coat, 20, P(0.46f, 0.02f), P(0.43f, 0.08f), P(0.3f, 0.55f), P(0.25f, 0.9f), P(0.24f, 1.0f)).transform.localScale = new Vector3(1, 1, 0.82f);
-        foreach (var s in new[] { -1, 1 })
-        {
-            if (!dress)
-            {
-                var hip = Node("Hip", at, 0, body);
-                hip.localPosition = new Vector3(s * 0.12f, 0.8f, 0);
-                Figure.Leg(hip, look);
-            }
-            var shoulder = Node("Shoulder", at, 0, body);
-            shoulder.localPosition = new Vector3(s * 0.34f, 1.38f, 0);
-            shoulder.localRotation = Rot(s * 3, 0, s * 6);
-            Figure.Arm(shoulder, look);
-        }
+        figure(body);
         if (solid)
         {
             var breath = body.gameObject.AddComponent<Sway>();
@@ -239,16 +188,43 @@ public static partial class SceneBuilder
         return root;
     }
 
-    static GameObject Constable(string name, Vector3 at)
+    // Модель из Art/Characters/People: лицом в +Z, ноги на полу.
+    static Transform Human(Transform body, string name) => Model(body, "Characters/People/" + name, yaw: 0);
+
+    static GameObject Constable(string name, Vector3 at) => Person(name, at, -100, body =>
     {
-        var look = Dressed("2A3A66", "232C48", false);
-        var root = Person(name, at, look, -100);
-        var head = root.transform.Find("Body");
-        L(head, Vector3.zero, look.coat, 20, P(0, 1.79f), P(0.17f, 1.79f), P(0.15f, 1.9f), P(0.1f, 1.99f), P(0.03f, 2.03f), P(0, 2.03f));
-        L(head, Vector3.zero, brass, 8, P(0.022f, 2.02f), P(0.012f, 2.07f), P(0, 2.08f));
-        B(head, new Vector3(0, 1.86f, 0.15f), new Vector3(0.07f, 0.08f, 0.02f), brass);
-        B(head, new Vector3(-0.1f, 1.33f, 0.215f), new Vector3(0.07f, 0.09f, 0.015f), brass);
-        return root;
+        var lantern = Fx.Find(Human(body, "Constable"), "Light_Warm");
+        Point(lantern, Vector3.zero, "FFB366", 2.5f, 0.7f);
+    });
+
+    // Свидетель из петли и его мерцающие повторы; освобождённый — без них.
+    static GameObject Witness(string name, Vector3 at, float yaw, bool looped) => Person(name, at, yaw, body =>
+    {
+        var model = Human(body, "Witness");
+        foreach (var i in new[] { 1, 2 })
+        {
+            var copy = Fx.Find(model, "Afterimage_" + i);
+            if (looped) copy.gameObject.AddComponent<Shimmer>();
+            else copy.gameObject.SetActive(false);
+        }
+    });
+
+    // Призрак эха: фигура из простых деталей полупрозрачным материалом.
+    static void Spectral(Transform body)
+    {
+        var look = new Figure.Look { coat = ghost, trousers = ghost, leather = ghost, skin = ghost, hair = ghost, metal = ghost, hat = true };
+        Figure.Torso(body, look);
+        Figure.Head(body, look);
+        foreach (var s in new[] { -1, 1 })
+        {
+            var hip = Node("Hip", body.position, 0, body);
+            hip.localPosition = new Vector3(s * 0.12f, 0.8f, 0);
+            Figure.Leg(hip, look);
+            var shoulder = Node("Shoulder", body.position, 0, body);
+            shoulder.localPosition = new Vector3(s * 0.34f, 1.38f, 0);
+            shoulder.localRotation = Rot(s * 3, 0, s * 6);
+            Figure.Arm(shoulder, look);
+        }
     }
 
     static GameObject Echoes(string name, Vector3 at, string showWhen, string stamp)
@@ -257,7 +233,7 @@ public static partial class SceneBuilder
         var offsets = new[] { Vector3.zero, new Vector3(1.3f, 0, 0.6f) };
         for (var i = 0; i < offsets.Length; i++)
         {
-            var figure = Person("Ghost " + i, at + offsets[i], Spectre, i == 0 ? 65 : -115, false);
+            var figure = Person("Ghost " + i, at + offsets[i], i == 0 ? 65 : -115, Spectral, false);
             figure.transform.SetParent(root.transform, true);
             figure.transform.Find("Body").gameObject.AddComponent<Shimmer>();
         }
@@ -332,21 +308,11 @@ public static partial class SceneBuilder
 
     static Action<Transform> PocketWatch => item =>
     {
+        // Модель стоит в рост с открытой крышкой: кладём её циферблатом вверх, крышкой от игрока.
         var floor = -item.GetComponent<BoxCollider>().size.y / 2;
-        var watch = Node("Watch", item.position, 0, item);
-        watch.localPosition = new Vector3(0, floor + 0.004f, 0);
-        L(watch, Vector3.zero, brass, 24, P(0, 0), P(0.095f, 0), P(0.11f, 0.016f), P(0.108f, 0.03f), P(0.092f, 0.036f), P(0.088f, 0.028f));
-        Quad(watch, new Vector3(0, 0.031f, 0), 0.176f, 0.176f, Overlay("ClockDial", "clockface", new Color(0.92f, 0.88f, 0.8f), true), Rot(-90, 180, 0));
-        B(watch, new Vector3(0.004f, 0.035f, -0.028f), new Vector3(0.006f, 0.003f, 0.06f), soot, null, 0);
-        B(watch, new Vector3(0.018f, 0.037f, 0.004f), new Vector3(0.045f, 0.003f, 0.006f), soot, null, 0);
-        L(watch, new Vector3(0, 0.016f, 0.125f), brass, 10, P(0, -0.014f), P(0.016f, -0.01f), P(0.016f, 0.012f), P(0, 0.016f));
-        // Открытая крышка и цепочка.
-        L(watch, new Vector3(0, 0.1f, -0.15f), brass, 24, P(0, 0), P(0.104f, 0), P(0.092f, 0.016f), P(0, 0.02f)).transform.localRotation = Rot(-62, 0, 0);
-        for (var i = 0; i < 14; i++)
-        {
-            var a = i * 0.34f;
-            B(watch, new Vector3(Mathf.Sin(a) * 0.2f, 0.008f, 0.16f + (1 - Mathf.Cos(a)) * 0.06f - i * 0.019f), new Vector3(0.026f, 0.007f, 0.012f), brass, Rot(0, a * 70 + (i % 2) * 40, 0), 0.003f);
-        }
+        var watch = Model(item, "Props/MagicPocketWatch", Vector3.one * 1.25f);
+        watch.localRotation = Rot(-90, 0, 0);
+        watch.localPosition = new Vector3(0, floor + 0.03f, 0.13f);
     };
 
     static Action<Transform> RevolverOnCloth => item =>
@@ -485,29 +451,12 @@ public static partial class SceneBuilder
     static void Anchor(Vector3 floor, string flag = "")
     {
         var root = Group("Anchor", floor);
-        var stand = Node("Base", floor + Vector3.up * 0.15f, 0, root.transform);
-        Solid(stand, Vector3.zero, new Vector3(0.9f, 0.3f, 0.9f));
-        var n = Node("Frame", floor, 0, root.transform);
-        L(n, Vector3.zero, stone, 12, P(0, 0), P(0.52f, 0), P(0.5f, 0.1f), P(0.38f, 0.14f), P(0.34f, 0.28f), P(0.22f, 0.32f), P(0, 0.32f));
-        L(n, Vector3.zero, brass, 24, P(0.39f, 0.13f), P(0.4f, 0.17f), P(0.36f, 0.19f));
-        for (var i = 0; i < 3; i++)
-        {
-            var a = i * Mathf.PI * 2 / 3;
-            var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-            var tilt = Quaternion.AngleAxis(14, new Vector3(d.z, 0, -d.x));
-            Rod(n, d * 0.3f + Vector3.up * 0.62f, 0.022f, 0.66f, brass, tilt);
-            Rod(n, d * 0.29f + Vector3.up * 1.18f, 0.018f, 0.54f, brass, Quaternion.AngleAxis(-17, new Vector3(d.z, 0, -d.x)));
-        }
-        L(n, Vector3.zero, brass, 24, P(0.39f, 0.93f), P(0.41f, 0.955f), P(0.39f, 0.98f), P(0.37f, 0.955f), P(0.39f, 0.93f));
-        L(n, Vector3.zero, brass, 16, P(0.2f, 1.42f), P(0.22f, 1.45f), P(0.05f, 1.52f), P(0, 1.57f));
-        var crystal = Node("Crystal", floor + Vector3.up * 1.2f, 0, root.transform);
-        Solid(crystal, Vector3.zero, Vector3.one * 0.4f);
-        L(crystal, Vector3.zero, blue, 6, P(0, -0.24f), P(0.13f, 0), P(0, 0.24f));
-        crystal.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 60, 0);
-        var ring = Node("Ring", floor + Vector3.up * 1.2f, 0, root.transform);
-        for (var i = 0; i < 12; i++) B(ring, Rot(0, i * 30, 0) * new Vector3(0, 0, 0.27f), new Vector3(0.1f, 0.014f, 0.014f), brass, Rot(0, i * 30, 0), 0.002f);
-        ring.localRotation = Rot(18, 0, 10);
-        ring.gameObject.AddComponent<Spinner>().speed = new Vector3(0, -35, 0);
+        Solid(Node("Base", floor + Vector3.up * 0.15f, 0, root.transform), Vector3.zero, new Vector3(0.9f, 0.3f, 0.9f));
+        Solid(Node("Crystal", floor + Vector3.up * 1.1f, 0, root.transform), Vector3.zero, Vector3.one * 0.4f);
+        var model = Model(root.transform, "Props/TimeAnchor", yaw: 0);
+        Fx.Find(model, "TimeAnchor_Crystal").gameObject.AddComponent<Spinner>().speed = new Vector3(0, 60, 0);
+        var spins = new[] { new Vector3(25, 0, 0), new Vector3(0, -35, 12), new Vector3(12, 0, -45) };
+        for (var i = 0; i < 3; i++) Fx.Find(model, "TimeAnchor_Ring_" + (i + 1)).gameObject.AddComponent<Spinner>().speed = spins[i];
         var light = Point(root.transform, Vector3.up * 1.35f, "62C8F0", 6.5f, 1.6f);
         light.gameObject.AddComponent<Flicker>().speed = 2f;
         Particles("Anchor motes", floor + Vector3.up * 1.1f, new Vector3(0.7f, 1.2f, 0.7f), 22, 3f, 0.018f, 0.04f, new Vector3(0, 0.22f, 0), spark).transform.SetParent(root.transform, true);
@@ -520,43 +469,21 @@ public static partial class SceneBuilder
 
     // ---------- утварь, нужная только отдельным локациям ----------
 
-    static void CoatStand(Vector3 floor)
-    {
-        var n = Node("Coat stand", floor);
-        L(n, Vector3.zero, darkwood, 10, P(0, 0), P(0.24f, 0), P(0.2f, 0.04f), P(0.032f, 0.09f), P(0.028f, 1.7f), P(0.05f, 1.74f), P(0, 1.8f));
-        for (var i = 0; i < 4; i++) Rod(n, Rot(0, i * 90, 0) * new Vector3(0.09f, 1.66f, 0), 0.012f, 0.2f, brass, Rot(0, i * 90, 0) * Rot(0, 0, -62));
-        var coat = Surface("HungCoat", "fabric", "3C342C", 0.5f, 0.15f);
-        L(n, new Vector3(0.11f, 0, 0), coat, 12, P(0.2f, 0.62f), P(0.19f, 0.9f), P(0.15f, 1.38f), P(0.09f, 1.56f), P(0, 1.62f)).transform.localScale = new Vector3(0.65f, 1, 1);
-        L(n, new Vector3(-0.13f, 1.69f, 0.02f), soot, 16, P(0.15f, 0), P(0.15f, 0.012f), P(0.082f, 0.016f), P(0.078f, 0.12f), P(0, 0.125f)).transform.localRotation = Rot(0, 0, 24);
-    }
+    static void CoatStand(Vector3 floor) => Furniture(Node("Coat stand", floor), "CoatStand");
 
     static void Mirror(Vector3 centre, Vector3 inward, float w, float h, bool cracked)
     {
-        var n = OnWall("Mirror", centre, inward);
-        Quad(n, new Vector3(0, 0, 0.015f), w, h, Mat("MirrorGlass", "5A6E76", 0.96f, 1f));
-        Frame(n, w, h, 0.07f, 0.05f, darkwood);
-        if (cracked) Quad(n, new Vector3(0, 0, 0.022f), w, h, Overlay("MirrorCrack", "crack", new Color(0.85f, 0.9f, 0.95f, 0.9f), false));
+        var model = Furniture(OnWall("Mirror", centre, inward), "Mirror", new Vector3(w / 0.8f, h / 1.2f, 1f));
+        model.localPosition = new Vector3(0, 0, 0.04f); // перед кафелем лечебницы, иначе низ зеркала тонет в нём
+        Fx.Find(model, "Mirror_Crack").gameObject.SetActive(cracked);
     }
 
-    static void Screen(Vector3 floor, float yaw)
-    {
-        var n = Node("Screen", floor, yaw);
-        for (var i = -1; i <= 1; i++)
-        {
-            var leaf = Node("Leaf", n.TransformPoint(new Vector3(i * 0.56f, 0, Mathf.Abs(i) * 0.09f)), yaw - i * 18, n);
-            foreach (var s in new[] { -1, 1 }) Rod(leaf, new Vector3(s * 0.27f, 0.85f, 0), 0.016f, 1.7f, iron);
-            Rod(leaf, new Vector3(0, 1.66f, 0), 0.012f, 0.54f, iron, Rot(0, 0, 90));
-            Shapes.Make(leaf, "Cloth", Shapes.Folds(0.52f, 1.38f, 3, 0.03f), linen, new Vector3(0, 1.64f, 0));
-        }
-        Decal(floor + new Vector3(0, 0.9f, 0) + n.forward * 0.06f, n.forward, 0.5f, 0.7f, "stain");
-    }
+    static void Screen(Vector3 floor, float yaw) => Furniture(Node("Screen", floor, yaw), "Screen");
 
     static void Banner(Vector3 top, Vector3 inward, float w, float h)
     {
-        var n = OnWall("Banner", top, inward);
-        Rod(n, new Vector3(0, 0.03f, 0.08f), 0.03f, w + 0.3f, brass, Rot(0, 0, 90));
-        var cloth = Shapes.Make(n, "Cloth", Shapes.Folds(w, h, 3, 0.05f), velvet, new Vector3(0, 0, 0.09f));
-        var sway = cloth.AddComponent<Sway>();
+        var model = Furniture(OnWall("Banner", top, inward), "Banner", new Vector3(w / 0.9f, h / 2.6f, 1f));
+        var sway = Fx.Find(model, "Banner_Cloth").gameObject.AddComponent<Sway>();
         sway.axis = Vector3.right;
         sway.angle = 1.2f;
         sway.speed = 0.6f;

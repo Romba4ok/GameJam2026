@@ -1,3 +1,4 @@
+using UnityEditor;
 using UnityEngine;
 using Random = System.Random;
 
@@ -53,6 +54,20 @@ public static partial class SceneBuilder
         box.center = centre;
         box.size = size;
     }
+
+    // Модель из Assets/Art вместо деталей из кода. Предметы локаций смотрят в -Z, поэтому по умолчанию разворачиваем.
+    static Transform Model(Transform parent, string path, Vector3? scale = null, float yaw = 180)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/{path}.fbx");
+        var t = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, parent)).transform;
+        t.localPosition = Vector3.zero;
+        t.localRotation = Rot(0, yaw, 0);
+        t.localScale = Vector3.Scale(t.localScale, scale ?? Vector3.one);
+        return t;
+    }
+
+    // Мебель вместо временных фигур: размеры и точка опоры те же, лицевая сторона уже смотрит в +Z.
+    static Transform Furniture(Transform parent, string name, Vector3? scale = null) => Model(parent, "Props/Furniture/" + name, scale, 0);
 
     // ---------- свет и пламя ----------
 
@@ -139,10 +154,8 @@ public static partial class SceneBuilder
         var light = Point(root, Vector3.zero, hex, range, shadows ? intensity * 0.55f : intensity);
         if (post)
         {
-            var foot = new Vector3(0, -at.y, 0);
-            L(root, foot, iron, 12, P(0, 0), P(0.22f, 0), P(0.2f, 0.1f), P(0.11f, 0.22f), P(0.075f, 0.5f), P(0.05f, at.y - 0.28f), P(0.09f, at.y - 0.22f), P(0, at.y - 0.2f));
-            Rod(root, new Vector3(0, -0.55f, 0), 0.018f, 0.55f, iron, Rot(0, 0, 90));
-            Lantern(root, Vector3.zero, hex, 1.45f);
+            // Фонарь в модели горит на высоте 3.45.
+            Furniture(root, "StreetLamp", Vector3.one * (at.y / 3.45f)).localPosition = new Vector3(0, -at.y, 0);
             Solid(root, new Vector3(0, -at.y / 2 - 0.2f, 0), new Vector3(0.24f, at.y - 0.4f, 0.24f));
         }
         else if (Mathf.Abs(at.x) > hallHalf - 1.6f)
@@ -214,33 +227,10 @@ public static partial class SceneBuilder
 
     static Material[] BookColors => new[] { books1, books2, books3, books4, leather };
 
-    static void BookRow(Transform parent, float from, float to, float y, float z, float depth)
-    {
-        var colors = BookColors;
-        for (var x = from; x < to;)
-        {
-            var w = Step(0.04f, 0.076f, 3);
-            var h = Step(0.21f, 0.31f, 5);
-            if (dice.NextDouble() < 0.1) { x += Roll(0.06f, 0.16f); continue; }
-            var lean = dice.NextDouble() < 0.08 ? Roll(8, 16) : 0;
-            B(parent, new Vector3(x + w / 2, y + h / 2, z + Roll(-0.02f, 0.02f)), new Vector3(w * 0.92f, h, depth * Step(0.78f, 0.92f, 2)),
-                colors[dice.Next(colors.Length)], Rot(0, 0, -lean), 0);
-            x += w + (lean > 0 ? 0.05f : 0.002f);
-        }
-    }
-
     static void Bookshelf(Vector3 floor, float yaw, float width = 1.6f, float height = 2.4f, bool solid = true)
     {
         var n = Node("Bookshelf", floor, yaw);
-        B(n, new Vector3(0, height / 2, -0.26f), new Vector3(width, height, 0.05f), darkwood);
-        foreach (var s in new[] { -1, 1 }) B(n, new Vector3(s * (width / 2 - 0.035f), height / 2, 0), new Vector3(0.07f, height, 0.56f), darkwood);
-        B(n, new Vector3(0, height + 0.05f, 0.02f), new Vector3(width + 0.12f, 0.1f, 0.66f), wood);
-        B(n, new Vector3(0, 0.06f, 0.01f), new Vector3(width + 0.04f, 0.12f, 0.6f), darkwood);
-        for (var y = 0.12f; y < height - 0.35f; y += 0.47f)
-        {
-            B(n, new Vector3(0, y + 0.015f, 0), new Vector3(width - 0.1f, 0.035f, 0.52f), wood);
-            BookRow(n, -width / 2 + 0.09f, width / 2 - 0.12f, y + 0.035f, 0.02f, 0.34f);
-        }
+        Furniture(n, "Bookshelf", new Vector3(width / 1.6f, height / 2.4f, 1f));
         if (solid) Solid(n, new Vector3(0, height / 2, 0), new Vector3(width, height, 0.6f));
     }
 
@@ -293,17 +283,7 @@ public static partial class SceneBuilder
     static void Desk(Vector3 floor, float yaw)
     {
         var n = Node("Desk", floor, yaw);
-        B(n, new Vector3(0, 0.8f, 0), new Vector3(1.7f, 0.07f, 0.85f), darkwood, null, 0.022f);
-        B(n, new Vector3(0, 0.838f, 0.02f), new Vector3(1.35f, 0.006f, 0.6f), Surface("DeskLeather", "leather", "4A6252", 0.6f, 0.7f));
-        foreach (var x in new[] { -0.76f, 0.76f })
-        foreach (var z in new[] { -0.34f, 0.34f })
-            L(n, new Vector3(x, 0, z), wood, 10, P(0.03f, 0), P(0.045f, 0.08f), P(0.028f, 0.2f), P(0.05f, 0.62f), P(0.055f, 0.77f));
-        foreach (var x in new[] { -0.52f, 0.52f })
-        {
-            B(n, new Vector3(x, 0.68f, 0), new Vector3(0.5f, 0.17f, 0.76f), wood);
-            B(n, new Vector3(x, 0.68f, 0.39f), new Vector3(0.43f, 0.12f, 0.02f), darkwood);
-            B(n, new Vector3(x, 0.68f, 0.41f), new Vector3(0.1f, 0.022f, 0.022f), brass);
-        }
+        Furniture(n, "Desk");
         // Раскрытая книга, бумаги, чернильница и лампа.
         foreach (var s in new[] { -1, 1 })
         {
@@ -328,30 +308,13 @@ public static partial class SceneBuilder
             c.localPosition = new Vector3(0, 0.26f, 0);
             c.localRotation = Rot(-90, 0, 12);
         }
-        B(c, new Vector3(0, 0.47f, 0), new Vector3(0.48f, 0.06f, 0.46f), darkwood, null, 0.018f);
-        B(c, new Vector3(0, 0.515f, 0.01f), new Vector3(0.4f, 0.045f, 0.38f), velvet, null, 0.02f);
-        foreach (var x in new[] { -0.2f, 0.2f })
-        {
-            L(c, new Vector3(x, 0, 0.19f), wood, 8, P(0.018f, 0), P(0.03f, 0.45f));
-            L(c, new Vector3(x, 0, -0.2f), wood, 8, P(0.022f, 0), P(0.028f, 1.05f), P(0.038f, 1.08f), P(0, 1.1f));
-        }
-        B(c, new Vector3(0, 0.96f, -0.2f), new Vector3(0.42f, 0.13f, 0.035f), darkwood, null, 0.015f);
-        B(c, new Vector3(0, 0.72f, -0.2f), new Vector3(0.12f, 0.36f, 0.02f), wood);
+        Furniture(c, "Chair");
     }
 
     static void Cabinet(Vector3 floor, float yaw)
     {
         var n = Node("Cabinet", floor, yaw);
-        B(n, new Vector3(0, 0.5f, 0), new Vector3(1.1f, 0.9f, 0.5f), darkwood, null, 0.02f);
-        B(n, new Vector3(0, 0.975f, 0.01f), new Vector3(1.2f, 0.05f, 0.57f), wood, null, 0.018f);
-        for (var row = 0; row < 3; row++)
-        foreach (var x in new[] { -0.26f, 0.26f })
-        {
-            B(n, new Vector3(x, 0.24f + row * 0.27f, 0.257f), new Vector3(0.47f, 0.22f, 0.02f), wood);
-            B(n, new Vector3(x, 0.24f + row * 0.27f, 0.275f), new Vector3(0.09f, 0.025f, 0.025f), brass);
-        }
-        Bottle(n.TransformPoint(new Vector3(-0.35f, 1f, 0.02f)));
-        Bottle(n.TransformPoint(new Vector3(-0.22f, 1f, -0.08f)));
+        Furniture(n, "Cabinet");
         Candle(n.TransformPoint(new Vector3(0.3f, 1f, 0.02f)), 0.2f, true);
         BookStack(n.TransformPoint(new Vector3(0.02f, 1f, 0)), 2);
         Solid(n, new Vector3(0, 0.5f, 0), new Vector3(1.15f, 1f, 0.55f));
@@ -360,39 +323,18 @@ public static partial class SceneBuilder
     static void Crate(Vector3 floor, float size, float yaw, bool solid = true)
     {
         var n = Node("Crate", floor, yaw);
-        B(n, new Vector3(0, size / 2, 0), Vector3.one * size * 0.92f, boards);
-        foreach (var a in new[] { -1, 1 })
-        foreach (var b in new[] { -1, 1 })
-        {
-            B(n, new Vector3(a * size * 0.45f, size / 2, b * size * 0.45f), new Vector3(size * 0.11f, size, size * 0.11f), wood);
-            B(n, new Vector3(0, size / 2 + a * size * 0.45f, b * size * 0.45f), new Vector3(size, size * 0.11f, size * 0.11f), wood);
-            B(n, new Vector3(a * size * 0.45f, size / 2 + b * size * 0.45f, 0), new Vector3(size * 0.11f, size * 0.11f, size), wood);
-        }
-        B(n, new Vector3(0, size / 2, size * 0.47f), new Vector3(size * 1.15f, size * 0.09f, size * 0.03f), wood, Rot(0, 0, 45));
+        Furniture(n, "Crate", Vector3.one * size);
         if (solid) Solid(n, new Vector3(0, size / 2, 0), Vector3.one * size);
     }
 
     static void Barrel(Vector3 floor, bool solid = true)
     {
         var n = Node("Barrel", floor, Roll(0, 360));
-        L(n, Vector3.zero, wood, 16, P(0, 0), P(0.27f, 0), P(0.34f, 0.28f), P(0.35f, 0.48f), P(0.34f, 0.68f), P(0.27f, 0.96f), P(0.24f, 0.93f), P(0, 0.93f));
-        foreach (var y in new[] { 0.08f, 0.29f, 0.67f, 0.86f })
-        {
-            var r = y < 0.15f || y > 0.8f ? 0.292f : 0.346f;
-            L(n, Vector3.zero, iron, 16, P(r, y), P(r + 0.006f, y + 0.025f), P(r - 0.004f, y + 0.05f));
-        }
+        Furniture(n, "Barrel");
         if (solid) Solid(n, new Vector3(0, 0.48f, 0), new Vector3(0.65f, 0.96f, 0.65f));
     }
 
-    static void Suitcase(Vector3 at, float yaw)
-    {
-        var n = Node("Suitcase", at, yaw);
-        B(n, new Vector3(0, 0.15f, 0), new Vector3(0.7f, 0.3f, 0.44f), leather, null, 0.05f);
-        foreach (var x in new[] { -0.2f, 0.2f }) B(n, new Vector3(x, 0.15f, 0), new Vector3(0.06f, 0.312f, 0.452f), soot);
-        B(n, new Vector3(0, 0.33f, 0), new Vector3(0.18f, 0.035f, 0.035f), soot);
-        foreach (var x in new[] { -0.07f, 0.07f }) B(n, new Vector3(x, 0.3f, 0), new Vector3(0.025f, 0.05f, 0.025f), soot);
-        foreach (var x in new[] { -0.2f, 0.2f }) B(n, new Vector3(x, 0.22f, 0.228f), new Vector3(0.05f, 0.05f, 0.015f), brass);
-    }
+    static void Suitcase(Vector3 at, float yaw) => Furniture(Node("Suitcase", at, yaw), "Suitcase");
 
     static void Rug(Vector3 centre, float width, float length)
     {
@@ -431,26 +373,12 @@ public static partial class SceneBuilder
     static void WallClock(Vector3 centre, Vector3 inward, float radius, bool stopped = false, bool sound = false)
     {
         var n = OnWall("WallClock", centre, inward);
-        B(n, new Vector3(0, -radius * 0.75f, 0.06f), new Vector3(radius * 1.5f, radius * 3.5f, 0.12f), darkwood, null, 0.03f);
-        L(n, new Vector3(0, 0, 0.12f), brass, 24, P(radius * 1.12f, 0), P(radius * 1.12f, 0.03f), P(radius * 0.98f, 0.045f), P(radius * 0.96f, 0.01f)).transform.localRotation = Rot(90, 0, 0);
-        Quad(n, new Vector3(0, 0, 0.134f), radius * 2, radius * 2, Overlay("ClockDial", "clockface", new Color(0.92f, 0.88f, 0.8f), true));
-        for (var i = 0; i < 2; i++)
-        {
-            var hand = Node("Hand", centre, 0, n);
-            hand.localPosition = new Vector3(0, 0, 0.15f + i * 0.006f);
-            var length = radius * (i == 0 ? 0.78f : 0.52f);
-            var angle = Roll(0, 360);
-            hand.localRotation = Rot(0, 0, angle);
-            B(hand, new Vector3(0, length / 2 - 0.02f, 0), new Vector3(radius * 0.06f * (i + 1), length, 0.006f), soot, null, 0);
-            hand.gameObject.AddComponent<ClockHands>().period = stopped ? 0 : i == 0 ? 60 : 720;
-        }
-        var swing = Node("Pendulum", centre, 0, n);
-        swing.localPosition = new Vector3(0, -radius * 1.15f, 0.14f);
-        Rod(swing, new Vector3(0, -radius * 0.55f, 0), 0.008f, radius * 1.1f, brass);
-        L(swing, new Vector3(0, -radius * 1.2f, 0), brass, 16, P(0, -0.01f), P(radius * 0.25f, -0.008f), P(radius * 0.25f, 0.008f), P(0, 0.01f)).transform.localRotation = Rot(90, 0, 0);
+        var model = Model(n, "Locations/Workshop/Props/WallClock", Vector3.one * (radius * 2.8f));
+        Fx.Find(model, "Hand_Minute").gameObject.AddComponent<ClockHands>().period = stopped ? 0 : 60;
+        Fx.Find(model, "Hand_Hour").gameObject.AddComponent<ClockHands>().period = stopped ? 0 : 720;
         if (!stopped)
         {
-            var sway = swing.gameObject.AddComponent<Sway>();
+            var sway = Fx.Find(model, "Pendulum").gameObject.AddComponent<Sway>();
             sway.angle = 11;
             sway.speed = 3.14f;
         }
@@ -548,54 +476,23 @@ public static partial class SceneBuilder
     static void Bed(Vector3 floor, float yaw)
     {
         var n = Node("Bed", floor, yaw);
-        foreach (var x in new[] { -0.88f, 0.88f })
-        {
-            var top = x < 0 ? 1.15f : 0.85f;
-            foreach (var z in new[] { -0.42f, 0.42f }) L(n, new Vector3(x, 0, z), iron, 8, P(0.028f, 0), P(0.028f, top), P(0.045f, top + 0.04f), P(0, top + 0.07f));
-            Rod(n, new Vector3(x, top - 0.05f, 0), 0.018f, 0.84f, iron, Rot(90, 0, 0));
-            for (var i = -2; i <= 2; i++) Rod(n, new Vector3(x, (top + 0.35f) / 2, i * 0.14f), 0.01f, top - 0.4f, iron);
-        }
-        foreach (var z in new[] { -0.42f, 0.42f }) B(n, new Vector3(0, 0.36f, z), new Vector3(1.76f, 0.06f, 0.04f), iron);
-        B(n, new Vector3(0, 0.48f, 0), new Vector3(1.72f, 0.2f, 0.8f), linen, null, 0.07f);
-        B(n, new Vector3(-0.62f, 0.63f, 0), new Vector3(0.34f, 0.12f, 0.58f), linen, Rot(0, Roll(-8, 8), 0), 0.055f);
-        B(n, new Vector3(0.28f, 0.595f, 0.02f), new Vector3(1.05f, 0.05f, 0.88f), Surface("Blanket", "fabric", "5E6C60", 0.7f, 0.15f), Rot(0, Roll(-4, 4), 0), 0.02f);
-        Decal(floor + new Vector3(0, 0.5f, 0) + n.forward * 0.405f, n.forward, 0.5f, 0.2f, "stain");
+        Furniture(n, "Bed");
+        Decal(floor + new Vector3(0, 0.5f, 0) + n.forward * 0.432f, n.forward, 0.5f, 0.2f, "stain");
         Solid(n, new Vector3(0, 0.35f, 0), new Vector3(1.8f, 0.5f, 0.9f));
     }
 
     static void Workbench(Vector3 floor, float yaw)
     {
         var n = Node("Workbench", floor, yaw);
-        B(n, new Vector3(0, 0.88f, 0), new Vector3(1.9f, 0.1f, 0.7f), boards, null, 0.025f);
-        foreach (var x in new[] { -0.84f, 0.84f })
-        foreach (var z in new[] { -0.27f, 0.27f }) B(n, new Vector3(x, 0.42f, z), new Vector3(0.1f, 0.84f, 0.1f), darkwood);
-        B(n, new Vector3(0, 0.25f, 0), new Vector3(1.75f, 0.05f, 0.6f), darkwood);
-        B(n, new Vector3(0, 1.5f, -0.36f), new Vector3(1.9f, 0.05f, 0.24f), wood);
-        for (var i = 0; i < 6; i++)
-        {
-            var r = Roll(0.05f, 0.12f);
-            var gearNode = Node("Cog", n.TransformPoint(new Vector3(Roll(-0.75f, 0.75f), 0.945f, Roll(-0.2f, 0.2f))), Roll(0, 90), n);
-            for (var k = 0; k < 4; k++) B(gearNode, Vector3.zero, new Vector3(r * 2, 0.02f, r * 0.35f), brass, Rot(0, k * 45, 0), 0.004f);
-            L(gearNode, Vector3.zero, brass, 12, P(r * 0.5f, -0.012f), P(r * 0.78f, -0.012f), P(r * 0.78f, 0.012f), P(r * 0.5f, 0.012f));
-        }
-        for (var i = 0; i < 4; i++) Rod(n, new Vector3(-0.6f + i * 0.4f, 0.95f, Roll(-0.1f, 0.25f)), 0.012f, Roll(0.18f, 0.32f), i % 2 == 0 ? iron : brass, Rot(0, Roll(0, 180), 90));
-        for (var i = 0; i < 5; i++) Bottle(n.TransformPoint(new Vector3(-0.75f + i * 0.34f, 1.53f, -0.36f)));
-        Candle(n.TransformPoint(new Vector3(0.8f, 0.93f, -0.18f)), 0.16f, true);
-        Quad(n, new Vector3(-0.45f, 0.936f, 0.1f), 0.3f, 0.4f, paper, Rot(-90, 17, 0));
+        var flame = Fx.Find(Furniture(n, "Workbench"), "Light_Warm");
+        Point(flame, Vector3.zero, "FFAE5C", 4.5f, 1.1f).gameObject.AddComponent<Flicker>();
         Solid(n, new Vector3(0, 0.47f, 0), new Vector3(1.9f, 0.94f, 0.7f));
     }
 
-    static void Column(Vector3 floor, float height, Material mat, float radius = 0.65f)
+    static void Column(Vector3 floor, float height, float radius = 0.65f)
     {
         var n = Node("Column", floor);
-        B(n, new Vector3(0, 0.22f, 0), new Vector3(radius * 2.6f, 0.44f, radius * 2.6f), mat, null, 0.05f);
-        L(n, Vector3.zero, mat, 18, P(radius * 1.2f, 0.44f), P(radius * 1.2f, 0.62f), P(radius, 0.72f), P(radius * 0.86f, height - 0.8f), P(radius * 1.05f, height - 0.7f), P(radius * 1.25f, height - 0.35f));
-        B(n, new Vector3(0, height - 0.18f, 0), new Vector3(radius * 2.8f, 0.36f, radius * 2.8f), mat, null, 0.06f);
-        for (var i = 0; i < 8; i++)
-        {
-            var a = i * Mathf.PI / 4;
-            B(n, new Vector3(Mathf.Cos(a) * radius * 0.93f, height * 0.5f, Mathf.Sin(a) * radius * 0.93f), new Vector3(0.09f, height - 1.7f, 0.09f), mat, Rot(0, -i * 45, 0), 0.03f);
-        }
+        Furniture(n, "Column", new Vector3(radius / 0.65f, height / 8.2f, radius / 0.65f));
         var solid = n.gameObject.AddComponent<CapsuleCollider>();
         solid.radius = radius;
         solid.height = height;

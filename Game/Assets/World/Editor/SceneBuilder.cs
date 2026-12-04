@@ -213,6 +213,13 @@ public static partial class SceneBuilder
         Link(ref balance.ammoNormal, "Weapons/Vanderbilt/Ammo_Normal.fbx");
         Link(ref balance.ammoTemporal, "Weapons/Vanderbilt/Ammo_Temporal.prefab");
         Link(ref balance.ammoEcho, "Weapons/Vanderbilt/Ammo_Echo.prefab");
+        Link(ref balance.arturModel, "Characters/Artur/Artur.fbx");
+        Link(ref balance.bossModel, "Characters/Bosses/FirstArtur.fbx");
+        Link(ref balance.clockworkModel, "Characters/Enemies/Clockwork.fbx");
+        Link(ref balance.facelessModel, "Characters/Enemies/Faceless.fbx");
+        Link(ref balance.forgottenModel, "Characters/Enemies/Forgotten.fbx");
+        Link(ref balance.timeEaterModel, "Characters/Enemies/TimeEater.fbx");
+        Link(ref balance.anchorModel, "Props/TimeAnchor.fbx");
         EditorUtility.SetDirty(balance);
         AssetDatabase.SaveAssets();
         var path = $"{GameplayResources}/FxGhost.mat";
@@ -414,9 +421,7 @@ public static partial class SceneBuilder
         var confession = Constable("Констебль (признание)", new Vector3(4.2f, 0, 12));
         Use(confession, Kind.Inspect, "Констебль Эдвард Хейл", "Поговорить с констеблем", "«Ладно. Я стоял у самой мастерской. Видел такое, что не станешь докладывать. Тот человек… у него было ваше лицо. Возьмите ключ».");
         When(confession, "alibi_solved");
-        var eleanor = Person("Элеонора", new Vector3(-4.2f, 0, 16), Dressed("8A3440", "4A2A30", false), 100, dress: true);
-        var her = eleanor.transform.Find("Body");
-        L(her, Vector3.zero, velvet, 18, P(0, 1.8f), P(0.2f, 1.8f), P(0.21f, 1.815f), P(0.12f, 1.83f), P(0.11f, 1.9f), P(0, 1.915f));
+        var eleanor = Person("Элеонора", new Vector3(-4.2f, 0, 16), 100, body => Human(body, "Eleanor"));
         Use(eleanor, Kind.Inspect, "Элеонора", "Поговорить со свидетельницей", "«Я видела человека в длинном пальто. Он вошёл туда без четверти двенадцать. Кажется, он был похож на вас».", "testimony_eleanor", "eleanor_testimony");
         When(eleanor, "body_found");
 
@@ -736,12 +741,12 @@ public static partial class SceneBuilder
         Enemy("time_eater", "time_eater_1", new Vector3(2.5f, 0, 41), "witness_resolved");
 
         // Комната свидетеля.
-        var witness = Person("Свидетель", new Vector3(-3.5f, 0, 38), Dressed("8A8E8C", "50565A", false), 110);
+        var witness = Witness("Свидетель", new Vector3(-3.5f, 0, 38), 110, true);
         Use(witness, Kind.Witness, "Человек в петле", "Поговорить со свидетелем", "«Не открывайте… не открывайте… не открывайте…» Он повторяет последние секунды своей жизни.",
             requires: Need("lullaby_found"), locked: "Он не видит вас. Нужно воспоминание плотнее обычного: поищите в соседней палате.");
         When(witness, "", "witness_saved,witness_lost");
         When(Anomaly(new Vector3(-3.5f, 1.3f, 38), 0.8f, "5CAFCF"), "", "witness_saved,witness_lost");
-        var free = Person("Свободный свидетель", new Vector3(-3.5f, 0, 38), Dressed("7A3844", "3A2A2E", false), 100);
+        var free = Witness("Свободный свидетель", new Vector3(-3.5f, 0, 38), 100, false);
         Use(free, Kind.Inspect, "Свидетель", "Поговорить", "«Он хотел вернуть дочь. Сначала исчезали минуты. Потом целые дни. Потом люди. Он не остановился».");
         When(free, "witness_saved");
         var archive = Door("Дверь архива", new Vector3(0, 0, 43.8f));
@@ -832,7 +837,7 @@ public static partial class SceneBuilder
         foreach (var z in new[] { 7, 15, 23 })
             foreach (var x in new[] { -8, 8 })
             {
-                Column(new Vector3(x, 0, z), 8.2f, stone);
+                Column(new Vector3(x, 0, z), 8.2f);
                 Lamp(new Vector3(x * 0.75f, 4f, z), z == 15 ? "8966B5" : "FFC27A", 14, 2.4f, shadows: z == 23);
                 Banner(new Vector3(x - Mathf.Sign(x) * 0.78f, 6.6f, z), new Vector3(-Mathf.Sign(x), 0, 0), 0.9f, 2.6f);
                 for (var i = 0; i < 4; i++) Candle(new Vector3(x - Mathf.Sign(x) * (0.95f - i % 2 * 0.2f), 0, z - 0.75f + i * 0.45f), 0.16f + i % 3 * 0.1f, i == 1);

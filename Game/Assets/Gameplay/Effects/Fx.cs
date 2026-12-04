@@ -14,6 +14,14 @@ public static class Fx
         return c;
     }
 
+    // Часть модели по имени. Blender добавляет к повторяющимся именам хвост вида ".001".
+    public static Transform Find(Transform root, string name)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+            if (t.name == name || t.name.StartsWith(name + ".")) return t;
+        return null;
+    }
+
     // Материал по умолчанию в сборке URP отсутствует, поэтому задаём свой.
     public static Material Mat(Color color, bool glow = false)
     {
@@ -144,7 +152,9 @@ public static class Fx
             copy.transform.localScale = renderer.transform.lossyScale;
             copy.transform.SetParent(root.transform, true);
             copy.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
-            copy.AddComponent<MeshRenderer>().sharedMaterial = Ghost;
+            var parts = new Material[mesh.sharedMesh.subMeshCount]; // у моделей несколько материалов на сетку
+            for (var i = 0; i < parts.Length; i++) parts[i] = Ghost;
+            copy.AddComponent<MeshRenderer>().sharedMaterials = parts;
         }
         root.AddComponent<FxFade>().life = life;
     }

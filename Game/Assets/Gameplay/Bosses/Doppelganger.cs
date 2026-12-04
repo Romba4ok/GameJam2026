@@ -30,34 +30,18 @@ public class Doppelganger : Enemy
 
     protected override void Build()
     {
-        var gold = Fx.Mat(Fx.Present, true);
-        var dark = Fx.Look("Cloth", Fx.Hex("1C1013"));
-        var look = new Figure.Look
-        {
-            coat = Fx.Look("Cloth", Fx.Hex("8A323C")), trousers = dark, leather = Fx.Look("Leather", Fx.Hex("3C2420")),
-            skin = Fx.Mat(Fx.Hex("8A7A78")), hair = dark, metal = Fx.Look("Brass", Fx.Hex("E0B870")), hat = true,
-        };
-        var body = Fx.Pivot(visual, "Body", Vector3.zero);
-        body.localScale = Vector3.one * 1.12f;
-        Figure.Torso(body, look);
-        Figure.Head(body, look);
-        foreach (var side in new[] { -1, 1 })
-        {
-            Figure.Leg(Fx.Pivot(body, "Leg", new Vector3(side * 0.12f, 0.8f, 0)), look);
-            var arm = Fx.Pivot(body, "Arm", new Vector3(side * 0.34f, 1.38f, 0));
-            arm.localRotation = Quaternion.Euler(side > 0 ? -80 : -6, 0, side * 5);
-            Figure.Arm(arm, look);
-            if (side > 0) Shapes.Make(arm, "Pistol", Shapes.Box(new Vector3(0.07f, 0.34f, 0.09f), 0.02f), dark, new Vector3(0, -0.74f, 0.03f));
-        }
-        Shapes.Make(body, "Tail", Shapes.Folds(0.6f, 0.85f, 3, 0.05f), look.coat, new Vector3(0, 0.92f, -0.26f), Quaternion.Euler(16, 0, 5));
-        // Шестерни, вросшие в тело
-        for (var g = 0; g < 2; g++)
-        {
-            var gear = Fx.Pivot(visual, "Gear", new Vector3(g == 0 ? -0.38f : 0.1f, g == 0 ? 1.68f : 1.2f, g == 0 ? 0.08f : 0.27f));
-            for (var i = 0; i < 4; i++)
-                Fx.Part(gear, PrimitiveType.Cube, Vector3.zero, new Vector3(0.34f - g * 0.1f, 0.055f, 0.05f), gold).transform.localRotation = Quaternion.Euler(0, 0, i * 45);
-            gear.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, g == 0 ? 40 : -70);
-        }
+        var model = Model(GameplayConfig.Current.bossModel);
+        var gunArm = Fx.Find(model, "Arm_R");
+        gunArm.localRotation = Quaternion.Euler(-80, 0, 5);
+        Fx.Find(model, "Arm_L").localRotation = Quaternion.Euler(-6, 0, -5);
+        // Тот же револьвер, что у Артура, в той же кисти.
+        var gun = Instantiate(GameplayConfig.Current.revolverModel, gunArm, false).transform;
+        gun.localPosition = new Vector3(0, -0.6f, 0.02f);
+        gun.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+        gun.localScale *= 1.4f;
+        // Шестерни, вросшие в тело.
+        Fx.Find(model, "Gear_1").gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, 40);
+        Fx.Find(model, "Gear_2").gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, -70);
         var glow = new GameObject("Rift").AddComponent<Light>();
         glow.transform.SetParent(visual, false);
         glow.transform.localPosition = Vector3.up * 1.4f;
