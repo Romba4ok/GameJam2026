@@ -285,15 +285,16 @@ public partial class GameUI
         if (Veil > 0f) Pass(MenuArt(ShowsControls ? "controls_bg" : "settings_bg"), ShowsControls ? ControlLamps : BlurredLamps, false, Veil);
     }
 
-    // cog — малая шестерня инвентаря: центр, угол, включена ли.
-    void Pass(Texture2D texture, Vector4[] lamps, bool mechanics, float alpha, Vector4 cog = default)
+    // cog — малая шестерня (центр, угол, включена ли) за ободом циферблата dial (x, y, радиус); wet — отражения на брусчатке без механики меню.
+    void Pass(Texture2D texture, Vector4[] lamps, bool mechanics, float alpha, Vector4 cog = default, Vector3 dial = default, bool wet = false)
     {
         scene.SetVector("_Cog", cog);
+        scene.SetVector("_CogDial", dial.z > 0 ? dial : new Vector3(64.5f, 164.5f, 198f)); // по умолчанию циферблат инвентаря
         var image = Intro(0.5f, 1.5f);
         scene.SetVectorArray("_Lamps", lamps);
         scene.SetVector("_State", new Vector4(Time.unscaledTime % 3600f, Intro(0.7f, 1.8f), image, image));
         scene.SetVector("_Move", new Vector4(parallax.x, parallax.y, gearAngle, handAngle));
-        scene.SetVector("_Reveal", new Vector4(image, Intro(1.5f, 2.3f), mechanics ? 1 : 0, 0));
+        scene.SetVector("_Reveal", new Vector4(image, Intro(1.5f, 2.3f), mechanics ? 1 : 0, wet ? 1 : 0));
         scene.SetFloat("_Alpha", alpha);
         Graphics.DrawTexture(mechanics ? MenuLayout.Cover(Screen.width, Screen.height) : MenuLayout.Centred(Screen.width, Screen.height), texture, scene);
     }

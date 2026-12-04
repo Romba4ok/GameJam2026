@@ -472,6 +472,40 @@ public class Autopilot : MonoBehaviour
         Debug.Log($"AUTOTEST FPS {label}: среднее {frames / total:0}, худший кадр {worst * 1000:0} мс, {Screen.width}x{Screen.height}");
     }
 
+    // Журнал заданий на настоящих делах игрока: открытие, выбор, закрытие без побочных эффектов.
+    IEnumerator CaseBook()
+    {
+        var ui = M.UI;
+        var fragments = S.Inventory.Count("fragment");
+        var flags = S.Flags.Count;
+        var energy = P.Energy;
+        var current = S.Quests.Current();
+        ui.Open("quests");
+        yield return Wait(0.3f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "04d_quests_opening.png"));
+        yield return Wait(0.6f);
+        Check(ui.QuestsSettled && Time.timeScale == 0f && !P.ControlsEnabled && Cursor.visible, "журнал открыт: игра стоит, персонаж не слушает ввод, курсор виден");
+        Check(ui.QuestSelected == current.id, "по умолчанию выбрано текущее дело");
+        yield return Shot("04d_quests");
+        ui.QuestPick("q_murder");
+        yield return Wait(0.12f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "04e_quests_turning.png"));
+        yield return Shot("04e_quests_done");
+        Check(ui.QuestSelected == "q_murder" && S.Quests.Completed.Contains("q_murder"), "выполненное дело открывается из списка");
+        ui.QuestPick("q_thirteen");
+        Check(ui.QuestSelected == "q_murder", "ещё не начатое дело не открывается");
+        ui.QuestPick(current.id);
+        ui.QuestPick("q_letter");
+        ui.QuestPick(current.id);
+        Check(ui.QuestSelected == current.id, "быстрые переключения оставляют последнее выбранное");
+        ui.QuestsBack();
+        ui.QuestPick("q_letter");
+        Check(ui.Panel == "quests" && ui.QuestSelected == current.id, "пока журнал гаснет, нажатия не принимаются");
+        yield return Wait(0.5f);
+        Check(ui.Panel == "" && Time.timeScale == 1f && P.ControlsEnabled, "«Назад» возвращает в игру");
+        Check(S.Inventory.Count("fragment") == fragments && S.Flags.Count == flags && Mathf.Abs(P.Energy - energy) < 5f, "просмотр журнала не выдаёт наград и ничего не тратит");
+    }
+
     // Инвентарь на настоящих предметах игрока: вкладки, выбор, документ, лист воспоминания, страницы, закрытие.
     IEnumerator Notebook()
     {
@@ -615,6 +649,7 @@ public class Autopilot : MonoBehaviour
         Check(S.Conclude(new[] { "testimony_constable", "testimony_eleanor", "echo_alley" }).ok, "ложное алиби раскрыто");
         yield return Shot("04_board");
         yield return Notebook();
+        yield return CaseBook();
         M.UI.Open("journal");
         yield return Shot("04c_journal");
         M.UI.Close();
@@ -744,6 +779,14 @@ public class Autopilot : MonoBehaviour
         yield return Fight("doppelganger");
         Check(S.Has("boss_defeated"), "Первый Артур побеждён через якоря");
         yield return Walk(0, 25);
+        M.UI.Open("quests");
+        yield return Wait(0.4f);
+        yield return Shot("13c_quests_many");
+        M.UI.QuestPick("q_workshop");
+        yield return Shot("13d_quests_workshop");
+        Check(M.UI.QuestSelected == "q_workshop", "в длинном списке выполненных выбирается любое дело");
+        M.UI.QuestsBack();
+        yield return Wait(0.5f);
         yield return Use("Часовой механизм", keepOpen: true);
         Check(M.UI.Choices.Count == 4, "доступны четыре концовки");
         yield return Shot("14_choice");
@@ -755,6 +798,10 @@ public class Autopilot : MonoBehaviour
         yield return Ready();
         CloseDialogs();
         Check(M.LoadedLocation == "Office" && S.Has("looped") && S.Inventory.Items.Count == 0 && !P.HasAbility("unlock_stop"), "«Снова полночь» начинает чистый круг");
+        M.UI.Open("quests");
+        yield return Shot("16_quests_loop");
+        Check(M.UI.QuestSelected == QuestLog.Pick(S.Quests, ""), "после нового круга журнал показывает дела этого круга");
+        M.UI.Close();
 
         yield return Arenas();
 

@@ -28,12 +28,13 @@ Shader "Hidden/ThirteenthHour/MenuScene"
             #include "UnityCG.cginc"
 
             sampler2D _MainTex, _Noise, _Masks, _Gear, _CogTex;
-            float4 _Cog;         // шестерня инвентаря: x, y, поворот, включена
+            float4 _Cog;         // шестерня инвентаря и журнала: x, y, поворот, включена
+            float4 _CogDial;     // циферблат, за ободом которого она вращается: x, y, радиус
             float4 _FogColor, _RainColor, _LampColor;
             float4 _Lamps[10];   // x, y, радиус, сила
             float4 _State;       // время, зажигание фонарей, туман, дождь
             float4 _Move;        // параллакс x, y; поворот шестерни; угол минутной стрелки
-            float4 _Reveal;      // яркость кадра, проявление часов, механика (1 — главное меню)
+            float4 _Reveal;      // яркость кадра, проявление часов, механика (1 — главное меню), мокрая дорога
             float _Alpha;
 
             struct v2f { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -62,7 +63,7 @@ Shader "Hidden/ThirteenthHour/MenuScene"
                 float2 p = lerp(screen, size * 0.5 + (screen - size * 0.5) * 0.994 + _Move.xy, depth);
 
                 float4 masks = tex2D(_Masks, float2(p.x / size.x, 1 - p.y / size.y));
-                float road = masks.g * _Reveal.z;
+                float road = masks.g * max(_Reveal.z, _Reveal.w);
                 float2 look = p;
                 look.x += sin(p.y * 0.42 + t * 2.1) * 0.9 * road;
                 float3 colour = tex2D(_MainTex, float2(look.x / size.x, 1 - look.y / size.y)).rgb;
@@ -102,11 +103,11 @@ Shader "Hidden/ThirteenthHour/MenuScene"
                     }
                 }
 
-                // Инвентарь: малая шестерня вращается за большим циферблатом (центр 64.5, 164.5, радиус 198).
+                // Инвентарь и журнал: малая шестерня вращается за большим циферблатом.
                 if (_Cog.w > 0.5)
                 {
                     float2 q = p - _Cog.xy;
-                    float beyond = length(p - float2(64.5, 164.5)) - 198;
+                    float beyond = length(p - _CogDial.xy) - _CogDial.z;
                     if (dot(q, q) < 4900 && beyond > 0)
                     {
                         float s, c;

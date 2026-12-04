@@ -40,6 +40,7 @@ public partial class GameUI : MonoBehaviour
         selected.Clear();
         if (panel == "menu") MenuOpened();
         else if (panel == "inventory") InventoryOpened();
+        else if (panel == "quests") QuestsOpened();
         else OptionsOpened(panel);
     }
 
@@ -175,6 +176,11 @@ public partial class GameUI : MonoBehaviour
             UpdateInventory(); // сама закрывается по Esc и Tab, поэтому то же нажатие не откроет паузу
             return;
         }
+        if (Panel == "quests")
+        {
+            UpdateQuests(); // так же: Esc и K закрывают только журнал
+            return;
+        }
         if (Controls.Down("pause"))
         {
             if (Panel == "") Open("pause");
@@ -215,7 +221,7 @@ public partial class GameUI : MonoBehaviour
         GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
         width = Screen.width / scale;
         Overlays();
-        if (M.Playing && Panel != "death" && Panel != "ending" && Panel != "inventory") Hud();
+        if (M.Playing && Panel != "death" && Panel != "ending" && Panel != "inventory" && Panel != "quests") Hud();
         var scaled = GUI.matrix;
         DrawMenuLayer();
         GUI.matrix = scaled;
@@ -226,7 +232,7 @@ public partial class GameUI : MonoBehaviour
             case "modal": Modal(); break;
             case "inventory": DrawInventory(); break;
             case "journal": Journal(); break;
-            case "quests": QuestPanel(); break;
+            case "quests": DrawQuests(); break;
             case "board": Board(); break;
             case "upgrades": UpgradePanel(); break;
             case "clock": ClockPanel(); break;
@@ -235,7 +241,7 @@ public partial class GameUI : MonoBehaviour
             case "debug": DebugPanel(); break;
         }
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
-        if (Panel != "board" && Panel != "inventory" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && !InMainMenu) DrawNotices();
+        if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "upgrades" && Panel != "debug" && !InMainMenu) DrawNotices();
         DrawCurtain();
     }
 
@@ -300,19 +306,6 @@ public partial class GameUI : MonoBehaviour
 
     static string FateName(string fate) =>
         fate == "absorb" ? "поглощено" : fate == "restore" ? "восстановлено" : fate == "sacrifice" ? "пожертвовано" : "сохранено";
-
-    void QuestPanel()
-    {
-        Window("Дела", Leather, 760, 560, () =>
-        {
-            scroll = GUILayout.BeginScrollView(scroll);
-            var current = S.Quests.Current();
-            if (current != null) GUILayout.Label($"<b>▶ {current.name}</b>\n{current.description}\nЦель: {S.Quests.Objective(S.Flags)}\nНаграда: {current.reward} фрагм.\n", label);
-            foreach (var q in Quests.All.Where(q => S.Quests.Completed.Contains(q.id))) GUILayout.Label("✔ " + q.name, label);
-            GUILayout.EndScrollView();
-            if (Button("Закрыть (K)")) Close();
-        });
-    }
 
     void Board()
     {

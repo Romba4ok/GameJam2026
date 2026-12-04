@@ -2,12 +2,12 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 
-// Картинки меню и инвентаря не сжимаются и не округляются до степени двойки: они должны совпадать с референсом.
+// Картинки меню, инвентаря и журнала не сжимаются и не округляются до степени двойки: они должны совпадать с референсом.
 class MenuImport : AssetPostprocessor
 {
     void OnPreprocessTexture()
     {
-        if (!assetPath.StartsWith("Assets/UI/MainMenu/") && !assetPath.StartsWith("Assets/UI/Inventory/")) return;
+        if (!assetPath.StartsWith("Assets/UI/MainMenu/") && !assetPath.StartsWith("Assets/UI/Inventory/") && !assetPath.StartsWith("Assets/UI/Quests/")) return;
         var importer = (TextureImporter)assetImporter;
         var name = Path.GetFileNameWithoutExtension(assetPath);
         var data = name == "noise" || name == "masks";

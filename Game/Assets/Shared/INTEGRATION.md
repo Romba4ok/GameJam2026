@@ -50,6 +50,12 @@
 
 Материалы и профили пересоздаются при каждой пересборке сцен: ручные правки в `World/Materials/` пропадут, меняйте `SceneBuilder.Look.cs`.
 
+## Журнал заданий
+- Экран: `UI/Quests/GameUI.Quests.cs` (IMGUI), разметка и выборка: `QuestLog.cs` в пикселях макета `image/quests.new.png`. Данные берутся из `Quests.All`, `S.Quests` и сюжетных флагов; своего хранилища и сохранения нет.
+- Новое дело добавляется только в `Story/Quests/Quests.cs`. Награда фрагментами показывается сама; особую награду (способность и т. п.) добавь и в `GameState.SetFlag`, и в `QuestLog.Rewards`, иначе упадёт тест.
+- О выполнении дела сообщает событие `GameState.QuestClosed` (звук и золотой блик галочки).
+- Картинки: положи новый макет и запусти `python -E tools/menu/prepare_quests.py`; под панелью и листом он подставляет фон главного меню.
+
 ## Главное меню
 - Разметка в пикселях макета 1672x941: `UI/MainMenu/MenuLayout.cs`. Экран меню: `GameUI.Menu.cs`; настройки и диалоги: `GameUI.Options.cs`; управление: `GameUI.Controls.cs`.
 - Картинки не правятся руками: положи новые `image/menu.png`, `image/settings.png` и `image/controls.png` и запусти `python -E tools/menu/prepare.py`. Координаты в скрипте привязаны к текущим макетам.
