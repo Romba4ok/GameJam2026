@@ -21,6 +21,7 @@ public class Atmosphere : MonoBehaviour
 
     void Awake()
     {
+        gameObject.AddComponent<Lamps>();
         Layer("Base", 0).weight = 1;
         slow = Layer("Slow", 1);
         stop = Layer("Stop", 2);

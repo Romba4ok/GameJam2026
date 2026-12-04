@@ -117,7 +117,9 @@ public static partial class SceneBuilder
 
     static void Sky(string background, string ambient, float fog, float sun = 0.35f)
     {
-        var base_ = Hex(ambient);
+        // Общей подсветки мало: видно то, куда достают лампы, свечи и луна.
+        var base_ = Hex(ambient) * 0.8f;
+        base_.a = 1;
         RenderSettings.skybox = null;
         RenderSettings.ambientMode = AmbientMode.Trilight;
         RenderSettings.ambientSkyColor = base_ * 1.15f;
@@ -125,7 +127,7 @@ public static partial class SceneBuilder
         RenderSettings.ambientGroundColor = base_ * 0.62f;
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
         RenderSettings.customReflectionTexture = Reflection();
-        RenderSettings.reflectionIntensity = 0.75f;
+        RenderSettings.reflectionIntensity = 0.5f;
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
         RenderSettings.fogColor = Hex(background);
@@ -136,7 +138,7 @@ public static partial class SceneBuilder
         var light = go.AddComponent<Light>();
         light.type = LightType.Directional;
         light.color = Hex("8FA6C8");
-        light.intensity = sun;
+        light.intensity = sun * 1.3f;
         light.shadows = LightShadows.Soft;
     }
 
@@ -154,6 +156,7 @@ public static partial class SceneBuilder
         fill();
         if (name == "Clockmaker" || name == "Asylum" || name == "Cathedral") Navigation(name);
         Debug.Log($"Наложения граней, {name}: сдвинуто деталей {Defight.Scene()}");
+        Sources();
         Optimise();
         EditorSceneManager.SaveScene(scene, $"{Scenes}/{name}.unity");
     }
@@ -298,6 +301,7 @@ public static partial class SceneBuilder
         Glow(new Vector3(3.4f, 2.8f, 7), "8FB0E0", 6, 1.5f);
         Glow(new Vector3(-3.6f, 2.8f, 6.6f), "FFA95C", 4.5f, 1.2f);
         Fog(new Vector3(0, 0.4f, 4), new Vector3(8, 0.4f, 6), 4);
+        Beam(new Vector3(3.9f, 3.5f, 9.2f), new Vector3(1.2f, 0, 5f), 1.7f, 3f, "7E9CD0", 0.45f);
         var room = Group("Room tone", new Vector3(0, 2, 6)).AddComponent<Emitter>();
         room.kind = "wind";
         room.volume = 0.22f;
@@ -582,6 +586,7 @@ public static partial class SceneBuilder
         Rain(new Vector3(0, 13f, 82f), new Vector3(15f, 0.5f, 8f), 600); // за большим окном
         foreach (var (x, y, z) in new[] { (-4f, 4f, 56f), (4f, 4f, 62f), (-3f, 5f, 69f) }) Glow(new Vector3(x, y, z), "FFB45E", 13, 2.1f, z == 62);
         Glow(new Vector3(0, 6, 73), "9FC0F0", 16, 2.6f);
+        foreach (var x in new[] { -3f, 3f }) Beam(new Vector3(x, 8.5f, 79f), new Vector3(x * 0.4f, 0, 63f), 2.5f, 5f, "7E9CD0", 0.38f);
         Cross(0, 6, brick, 4.5f);
         Spawn(new Vector3(0, 0.05f, 2));
         foreach (var z in new[] { 5, 12, 21, 31, 38, 47 })
@@ -739,6 +744,7 @@ public static partial class SceneBuilder
         Spawn(new Vector3(0, 0.05f, 2));
         foreach (var z in new[] { 4, 10, 21, 27, 36 }) Glow(new Vector3(z % 2 == 0 ? -3 : 3, 3.4f, z), "9FD8C8", 11, 1.9f, z == 10 || z == 36);
         Glow(new Vector3(0, 9, 22), "B8D0F0", 18, 1.6f);
+        foreach (var z in new[] { 8f, 23f, 37f }) Beam(new Vector3(1.6f, 9f, z), new Vector3(-1.2f, 0, z + 1.5f), 1.4f, 3.6f, "9CC4D8", 0.26f);
         Drip(new Vector3(-2.2f, 3.9f, 7.5f));
         Drip(new Vector3(2f, 3.9f, 24.5f));
         Fog(new Vector3(0, -1.6f, 15), new Vector3(13, 1.5f, 5), 10);
@@ -942,6 +948,8 @@ public static partial class SceneBuilder
                 Glow(new Vector3(x, 2.6f, z), z > 19 && z < 20 ? "B49AE0" : "FFC27A", 12, 2.2f);
         Glow(new Vector3(0, 7, 15), "9C86C8", 18, 1.8f, true);
         Glow(new Vector3(0, 11, 44), "FFE6B8", 22, 3f);
+        foreach (var z in new[] { 9f, 17f, 27f })
+            foreach (var s in new[] { -1f, 1f }) Beam(new Vector3(s * 10.4f, 7.5f, z), new Vector3(s * 3.6f, 0, z - 2.5f), 1.4f, 3.4f, "8E9CE0", 0.32f);
         Plate(new Vector3(-10.8f, 1.6f, 14), new Vector3(0.2f, 2.8f, 8f));
         Plate(new Vector3(10.8f, 1.6f, 14), new Vector3(0.2f, 2.8f, 8f));
         Anomaly(new Vector3(0, 6.5f, 15), 3.2f, "8966B5", true);
@@ -1026,6 +1034,7 @@ public static partial class SceneBuilder
         var exit = Door("Выход", new Vector3(0, 0, 0.2f), "exit");
         Use(exit, Kind.Door, "Выход с арены", "Выйти в меню", target: "Office");
         Navigation(name);
+        Sources();
         Optimise();
         EditorSceneManager.SaveScene(scene, $"{Arenas}/{name}.unity");
     }

@@ -18,6 +18,7 @@ public class Autopilot : MonoBehaviour
     bool newCuts; // "-newcuts": пролог, приходы Элеоноры, поднос и концовки
     string only = ""; // "-only a,b": из них только названные сцены
     bool viewProbe; // "-views": снимки локаций и Часового после новых моделей
+    bool lightProbe; // "-lights": свет и тени: частота кадров и обзорные снимки каждой локации
     bool paperProbe; // "-papers": стол, бумаги, журнал, прохожие и движение Первого Артура
     bool windowProbe; // "-windows": окна и разговоры по макетам, стекло у двери, надпись над эхо, выстрел
     float deadline;
@@ -47,6 +48,7 @@ public class Autopilot : MonoBehaviour
         pilot.paperProbe = args.Contains("-papers");
         pilot.windowProbe = args.Contains("-windows");
         pilot.viewProbe = args.Contains("-views");
+        pilot.lightProbe = args.Contains("-lights");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
     }
@@ -865,6 +867,46 @@ public class Autopilot : MonoBehaviour
         S.Inventory.Add("fragment", again * 30 / 100); // дальше по сценарию нужны фрагменты на улучшение
     }
 
+    IEnumerator LightProbe()
+    {
+        yield return Wait(1f);
+        M.NewGame();
+        yield return Wait(1f);
+        M.UI.SkipCutscene();
+        yield return Wait(0.5f);
+        IEnumerator Place(string place, params (Vector3 from, Vector3 to)[] views)
+        {
+            foreach (var (seen, _) in GameUI.Cutscenes) S.SetFlag("cut_" + seen); // кат-сцены не мешают замеру
+            M.UI.DebugGo(place);
+            yield return Ready();
+            yield return Wait(0.5f);
+            M.UI.SkipCutscene();
+            CloseDialogs();
+            foreach (var foe in FindObjectsByType<Enemy>(FindObjectsSortMode.None)) foe.enabled = false;
+            yield return Wait(1.5f);
+            yield return Measure("lights_" + place);
+            for (var i = 0; i < views.Length; i++)
+            {
+                P.View.enabled = false;
+                P.View.transform.SetPositionAndRotation(views[i].from, Quaternion.LookRotation(views[i].to - views[i].from));
+                yield return Wait(1.2f);
+                ScreenCapture.CaptureScreenshot(Path.Combine(shots, $"light_{place}_{i}.png"));
+                yield return Wait(0.4f);
+                P.View.enabled = true;
+            }
+        }
+        yield return Place("prologue", View(0, 2.5f, 0.4f, 0, 1.2f, 5), View(-3.8f, 2.8f, 6.8f, 1.6f, 1f, 1.5f), View(2.2f, 2.2f, 1, -3.5f, 1.5f, 7.5f));
+        yield return Place("street", View(0, 3.2f, -3.5f, 0, 2.4f, 20), View(4.5f, 2.2f, 5, -5, 1f, 12), View(-3, 2f, 18, 4, 2.6f, 36));
+        yield return Place("workshop", View(0, 2.9f, 0.8f, 0, 1.4f, 12), View(2, 2.6f, 45, -4, 1f, 50), View(1.5f, 2.6f, 53, -3, 1.4f, 61));
+        yield return Place("asylum", View(0, 2.8f, 0.8f, 0, 1f, 14), View(-3, 2.5f, 20, 4.5f, 0.8f, 27), View(2, 2.4f, 33.5f, -3.5f, 1.2f, 40));
+        yield return Place("archive", View(0, 2.9f, 0.8f, 0, 1.2f, 14), View(3, 2.6f, 17.5f, -3, 1f, 8));
+        yield return Place("cathedral", View(0, 4.5f, 1.2f, 0, 3.5f, 31), View(-9, 3.5f, 20, 4, 2f, 31));
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+
     // Показывает все кат-сцены в своих локациях и снимает каждый кадр под конец его движения.
     IEnumerator ViewProbe()
     {
@@ -1431,6 +1473,11 @@ public class Autopilot : MonoBehaviour
         if (volumeProbe != null)
         {
             yield return VolumeProbe();
+            yield break;
+        }
+        if (lightProbe)
+        {
+            yield return LightProbe();
             yield break;
         }
         if (viewProbe)

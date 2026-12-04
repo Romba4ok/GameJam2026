@@ -241,20 +241,21 @@ public static partial class SceneBuilder
         AssetDatabase.Refresh();
         Profile("Base", p =>
         {
+            // Холодные тени против тёплого света ламп; кривая без заваливания теней в черноту.
             Effect<Tonemapping>(p).mode.Override(TonemappingMode.Neutral);
             var bloom = Effect<Bloom>(p);
-            bloom.intensity.Override(0.85f);
-            bloom.threshold.Override(0.95f);
-            bloom.scatter.Override(0.6f);
+            bloom.intensity.Override(1.15f);
+            bloom.threshold.Override(0.9f);
+            bloom.scatter.Override(0.68f);
             var grade = Effect<ColorAdjustments>(p);
-            grade.postExposure.Override(0.3f);
-            grade.contrast.Override(14f);
-            grade.saturation.Override(-6f);
+            grade.postExposure.Override(0.55f);
+            grade.contrast.Override(15f);
+            grade.saturation.Override(4f);
             var split = Effect<ShadowsMidtonesHighlights>(p);
-            split.shadows.Override(new Vector4(0.92f, 0.98f, 1.1f, 0.02f));
-            split.highlights.Override(new Vector4(1.07f, 1f, 0.9f, 0f));
+            split.shadows.Override(new Vector4(0.9f, 0.98f, 1.14f, 0.05f));
+            split.highlights.Override(new Vector4(1.08f, 1f, 0.88f, 0f));
             var vignette = Effect<Vignette>(p);
-            vignette.intensity.Override(0.27f);
+            vignette.intensity.Override(0.33f);
             vignette.smoothness.Override(0.55f);
             var grain = Effect<FilmGrain>(p);
             grain.type.Override(FilmGrainLookup.Thin1);
