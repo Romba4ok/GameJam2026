@@ -1,0 +1,28 @@
+# Герой, босс, Пожиратель времени и предметы
+
+Скрипт `characters.py`, превью `previews/characters_*.png`. Образцов от дизайна ещё нет: сделано по `docs/design/*/prompt.md` и по временным моделям в коде. В игру пока не подключены.
+
+| Модель | Файл | Треугольников | Код, который она заменяет |
+|---|---|---|---|
+| Артур Блэквуд | `Characters/Artur/Artur.fbx` | ~2.8 тыс. | `PlayerModel.cs`, `Figure.cs` |
+| Первый Артур, босс | `Characters/Bosses/FirstArtur.fbx` | ~5.2 тыс. | `Doppelganger.cs` |
+| Пожиратель времени | `Characters/Enemies/TimeEater.fbx` | ~2.8 тыс. | `TimeEater.cs` |
+| Магические карманные часы | `Props/MagicPocketWatch.fbx` | ~2.5 тыс. | 13 отметок, голубое свечение |
+| Дверь с часовым замком | `Props/ClockDoor.fbx` | ~2 тыс. | |
+| Временной якорь | `Props/TimeAnchor.fbx` | ~1.5 тыс. | `BossAnchor.cs` |
+
+## Для внедрения
+- 1 = 1 метр, лицом в +Z, начало координат на полу.
+- Артур и босс: `Leg_L/R` (±0.12, 0.8, 0), `Arm_L/R` (±0.34, 1.38, 0), как в `Figure.cs`. Рост Артура 2.05 м с цилиндром. Босс в файле крупнее в 1.07 раза (2.2 м).
+  - У Артура пустышка `RevolverSlot` у правой руки: туда револьвер `Vanderbilt_M1879`. Часы на поясе светятся (`CH_MagicBlue`), рядом `Light_Magic`.
+  - У босса `Gear_1`, `Gear_2` крутить вокруг локальной Z (40 и −70 °/с, как в коде), фиолетовые трещины `BS_Rift`.
+- Пожиратель времени: `Arm_L/R`, остальное в `Body`. Пасть `TE_Maw` светится.
+- Часы: в 3 раза крупнее настоящих, для крупного плана и инвентаря. `Hand_Hour`, `Hand_Minute` крутить вокруг локальной Z; `Lid` открыта, закрыть поворотом на 180° вокруг локальной X.
+- Дверь: `ClockDoor_Leaf` открывается вокруг Y (петли слева при взгляде спереди), стрелка замка `ClockDoor_LockHand` крутится вокруг Z. Проём 1.34 × 2.56 м.
+- Якорь: `TimeAnchor_Crystal` и `TimeAnchor_Ring_1…3` с точкой вращения в центре кристалла (Y 1.1): кольца крутить, кристалл покачивать.
+- Текстур, UV, скелета и коллайдеров нет. Свечение и прозрачность (`AN_Crystal`) настроить в URP.
+
+## Пересборка
+```powershell
+& "C:\Program Files (x86)\Steam\steamapps\common\Blender\blender.exe" -b --factory-startup --python tools/blender/characters.py -- Game/Assets/Art tools/blender/previews
+```
