@@ -3,7 +3,57 @@ guid: 80d4ccf1bb488a6448ff6b461eae4b5a
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Box
+    second: {fileID: 2100000, guid: 52cad7b0a14f8b442b680dbfa0c1e5aa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Folder0
+    second: {fileID: 2100000, guid: 0daf15e023ea8334a91c1527c19e34d4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Folder1
+    second: {fileID: 2100000, guid: 4059664353e529a44b34d2757bf3451c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Folder2
+    second: {fileID: 2100000, guid: 19a8c5ec90777fd48b809b103d069138, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Folder3
+    second: {fileID: 2100000, guid: 4b2f0eed791087140a39bad2def7766a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Folder4
+    second: {fileID: 2100000, guid: fcb5b2bc3d49a50488b76712ff594157, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Ribbon
+    second: {fileID: 2100000, guid: b38e11d826ef77d4d932672362cc64ca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Mahogany
+    second: {fileID: 2100000, guid: 088c60c63dd65ba42a91333ede835444, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Paper
+    second: {fileID: 2100000, guid: 4d60df0645169d7499eb2043805d8d80, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_WoodDark
+    second: {fileID: 2100000, guid: 54f2a32d26b2cf142b89bca7726ad79c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -3,7 +3,37 @@ guid: 5a2b7e45db2702f42b6c8405336b9041
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Rift
+    second: {fileID: 2100000, guid: cd73d4cb296de5847b8c8380e3783742, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Dial
+    second: {fileID: 2100000, guid: 28b62b0257e39d648bec69f33f7ae267, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Ink
+    second: {fileID: 2100000, guid: 7efc738671c372a4dbcbbe0ba674e546, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Iron
+    second: {fileID: 2100000, guid: 33d559e18794d804fa03fa83154aa521, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_WoodDark
+    second: {fileID: 2100000, guid: 54f2a32d26b2cf142b89bca7726ad79c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

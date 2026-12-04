@@ -3,7 +3,47 @@ guid: 6ddba177fe0c341439932355d2438593
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Hair
+    second: {fileID: 2100000, guid: 6215d96966c1e7e4f8521999e6403aa6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_Afterimage
+    second: {fileID: 2100000, guid: ccd281add0af1374f9c7855442b69bcf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_Gown
+    second: {fileID: 2100000, guid: 5e2506bc775fdee4087ab419b9a516ae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_GownDark
+    second: {fileID: 2100000, guid: 0a2f236be87f1484c9d67f849962c2d7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_HairGrey
+    second: {fileID: 2100000, guid: 50d5de5e42c45ed4283a76794cffd4fe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_SkinPale
+    second: {fileID: 2100000, guid: fe30521fccf2ca647bf2162f3b7493f9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_Strap
+    second: {fileID: 2100000, guid: a2a228ca432044940a82f24052888772, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Paper
+    second: {fileID: 2100000, guid: 4d60df0645169d7499eb2043805d8d80, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

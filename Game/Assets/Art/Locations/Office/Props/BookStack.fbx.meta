@@ -3,7 +3,27 @@ guid: 968ebce27420ec744a5328a052ef9d93
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OF_Book0
+    second: {fileID: 2100000, guid: 1466e7d4e3688344aa594c2c7025893f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OF_Book1
+    second: {fileID: 2100000, guid: 743fc2f9597f955438377bc02057de89, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OF_Book3
+    second: {fileID: 2100000, guid: 569d59a4daab59f4eb5688be172b1667, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Paper
+    second: {fileID: 2100000, guid: 4d60df0645169d7499eb2043805d8d80, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

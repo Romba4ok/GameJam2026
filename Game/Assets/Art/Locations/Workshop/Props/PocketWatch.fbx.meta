@@ -3,7 +3,22 @@ guid: 9d5cc33e132ca9a49924efa56254e32e
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Dial
+    second: {fileID: 2100000, guid: 28b62b0257e39d648bec69f33f7ae267, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Ink
+    second: {fileID: 2100000, guid: 7efc738671c372a4dbcbbe0ba674e546, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

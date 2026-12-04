@@ -3,7 +3,22 @@ guid: 48829675a51a8f04b8d0561c4bee6e81
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Rift
+    second: {fileID: 2100000, guid: cd73d4cb296de5847b8c8380e3783742, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Paper
+    second: {fileID: 2100000, guid: 4d60df0645169d7499eb2043805d8d80, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

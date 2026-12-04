@@ -3,7 +3,17 @@ guid: 1f4bca03236c14c42b8f77a14e9779cb
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Bronze
+    second: {fileID: 2100000, guid: 305acddf10979ee4d8b9ea2ab1734f4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Iron
+    second: {fileID: 2100000, guid: 33d559e18794d804fa03fa83154aa521, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

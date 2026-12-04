@@ -3,7 +3,27 @@ guid: 6f2e19d20490d8247a86ad65d2ed76b2
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OF_Globe
+    second: {fileID: 2100000, guid: e9d2472f90df2634086758a7c4c7faa7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Wood
+    second: {fileID: 2100000, guid: c03bd387c3d9a4249855202150d56359, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_WoodDark
+    second: {fileID: 2100000, guid: 54f2a32d26b2cf142b89bca7726ad79c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

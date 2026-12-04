@@ -3,7 +3,27 @@ guid: 7496a3eb9904fda4dad92b5598e947f5
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FN_Linen
+    second: {fileID: 2100000, guid: 7615f58d55e67a54eae847d75dca9f71, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FN_LinenStain
+    second: {fileID: 2100000, guid: 837c7be1e12bcac4cb2d5cb3815360ab, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Iron
+    second: {fileID: 2100000, guid: 33d559e18794d804fa03fa83154aa521, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

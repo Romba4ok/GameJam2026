@@ -3,7 +3,52 @@ guid: 437e199f8bc557b42a80fa88b365bf07
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Coat
+    second: {fileID: 2100000, guid: b8b4c75628a83e340be43503ec8264d1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Gold
+    second: {fileID: 2100000, guid: b219e5eef25c36c4189c474e5d94ef73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Hair
+    second: {fileID: 2100000, guid: 6215d96966c1e7e4f8521999e6403aa6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Leather
+    second: {fileID: 2100000, guid: f6de0e093ee05c541b0f6e60674503c9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_MagicBlue
+    second: {fileID: 2100000, guid: 5bc097a8e311eaf49a89d349dbefe028, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Shirt
+    second: {fileID: 2100000, guid: e474f0a945cd0d944858403576e28b59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Skin
+    second: {fileID: 2100000, guid: 64d9dd2c963d7e8498aee8a5930b9a5e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Trousers
+    second: {fileID: 2100000, guid: b4539dc5ccd87234dafd9214ffb8a41c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Vest
+    second: {fileID: 2100000, guid: affb1ab45d4fbbf4f944d1a2069e11f0, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

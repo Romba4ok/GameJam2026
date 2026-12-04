@@ -3,7 +3,32 @@ guid: e16d229d8f2453e4288442de7ab82aa8
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AS_Enamel
+    second: {fileID: 2100000, guid: daca2d918dcdaf34591512b01931302a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AS_Stain
+    second: {fileID: 2100000, guid: 8b91a42ac41bcb34d87c47361869a99d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_BottleAmber
+    second: {fileID: 2100000, guid: 85ddd3369dc071e4985961e785746a4e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Iron
+    second: {fileID: 2100000, guid: 33d559e18794d804fa03fa83154aa521, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

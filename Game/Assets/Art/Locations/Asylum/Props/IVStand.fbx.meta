@@ -3,7 +3,22 @@ guid: 17347112952e2c14eb6626d5eb3440fc
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AS_Enamel
+    second: {fileID: 2100000, guid: daca2d918dcdaf34591512b01931302a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Glass
+    second: {fileID: 2100000, guid: 02a9b3e8c77f72b4f9c132a8bd97df97, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Iron
+    second: {fileID: 2100000, guid: 33d559e18794d804fa03fa83154aa521, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

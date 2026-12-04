@@ -3,7 +3,32 @@ guid: a9396d340500ff94b9d53927333d5ffd
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Face
+    second: {fileID: 2100000, guid: 3490da859416e1f469cae071562282cf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_Portrait
+    second: {fileID: 2100000, guid: 97196efe9631c894195cf8a4e707ae62, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AR_PortraitCoat
+    second: {fileID: 2100000, guid: 322352f9680846842b094f35c1ad3289, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Brass
+    second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Mahogany
+    second: {fileID: 2100000, guid: 088c60c63dd65ba42a91333ede835444, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -3,7 +3,62 @@ guid: 52df228bd1c683748a3d3f8a5bf30a05
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Gold
+    second: {fileID: 2100000, guid: b219e5eef25c36c4189c474e5d94ef73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: CH_Hair
+    second: {fileID: 2100000, guid: 6215d96966c1e7e4f8521999e6403aa6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_Cape
+    second: {fileID: 2100000, guid: 108793c6c916bcd418847ea9c8bd7b82, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_Dress
+    second: {fileID: 2100000, guid: 8df93a6efbdd336408f2eba44ca2af85, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_DressDark
+    second: {fileID: 2100000, guid: d3f38e59ce952ee4ca51cc9296513a5f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_Feather
+    second: {fileID: 2100000, guid: 6bd6a1896b1a8b5488b70bc8242b2280, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_HairBrown
+    second: {fileID: 2100000, guid: e07ade062021f96419ae0931cfd4db6a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_Lace
+    second: {fileID: 2100000, guid: a9c66ffa211d2624b940032546a64db2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: NP_SkinPale
+    second: {fileID: 2100000, guid: fe30521fccf2ca647bf2162f3b7493f9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Glass
+    second: {fileID: 2100000, guid: 02a9b3e8c77f72b4f9c132a8bd97df97, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_WoodDark
+    second: {fileID: 2100000, guid: 54f2a32d26b2cf142b89bca7726ad79c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

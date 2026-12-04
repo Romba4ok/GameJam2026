@@ -3,7 +3,37 @@ guid: d13da75b6cdedcb4f97ca45cd0c7e2e2
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_GhostEye
+    second: {fileID: 2100000, guid: 96231f58fee4a274f9fdbe5bf607553f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_Mist
+    second: {fileID: 2100000, guid: 05a3f7be422a0414e812510d9319c80e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_MistDark
+    second: {fileID: 2100000, guid: 71e0c3866489e2b40857d87feab281d0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: EN_Photo
+    second: {fileID: 2100000, guid: a44319ae2f6c2c84a80caf358a89a509, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_IronOld
+    second: {fileID: 2100000, guid: b040c7b7337ae0940a68d35c6b8e682e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Paper
+    second: {fileID: 2100000, guid: 4d60df0645169d7499eb2043805d8d80, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

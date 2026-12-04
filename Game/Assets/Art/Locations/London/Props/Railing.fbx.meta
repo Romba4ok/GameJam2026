@@ -3,7 +3,12 @@ guid: 3f108e54d3e4b2e4c9665b71244db383
 ModelImporter:
   serializedVersion: 22200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LN_BlackPaint
+    second: {fileID: 2100000, guid: be946a87504f6a44bb3b1eeb2d8cd2af, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

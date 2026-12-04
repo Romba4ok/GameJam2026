@@ -1,0 +1,1888 @@
+{
+ "materials": [
+  {
+   "metal": 0.0,
+   "rough": 0.1,
+   "glow": "5CAFCF",
+   "strength": 4.0,
+   "alpha": 0.75,
+   "name": "AN_Crystal",
+   "color": "5CAFCF",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Box",
+   "color": "5E4A34",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Certificate",
+   "color": "C8B690",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Face",
+   "color": "8A7666",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.75,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Folder0",
+   "color": "8A7A5A",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.75,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Folder1",
+   "color": "6E5A3E",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.75,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Folder2",
+   "color": "5A4A3A",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.75,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Folder3",
+   "color": "7A6A4E",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.75,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Folder4",
+   "color": "4A3A2E",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "B9A0E8",
+   "strength": 3.0,
+   "alpha": 1.0,
+   "name": "AR_LampGlass",
+   "color": "B9A0E8",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "5CAFCF",
+   "strength": 5.0,
+   "alpha": 0.6,
+   "name": "AR_MemoryLight",
+   "color": "5CAFCF",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Portrait",
+   "color": "3A3430",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_PortraitCoat",
+   "color": "16161A",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Ribbon",
+   "color": "8A1E22",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "8A5AD8",
+   "strength": 2.5,
+   "alpha": 1.0,
+   "name": "AR_Rift",
+   "color": "7A4FC0",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "3C9FCF",
+   "strength": 2.5,
+   "alpha": 1.0,
+   "name": "AR_RiftBlue",
+   "color": "5CAFCF",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Rug",
+   "color": "3A1A2A",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_RugPattern",
+   "color": "7A5A30",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Seal",
+   "color": "752E35",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Trim",
+   "color": "17121F",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AR_Wall",
+   "color": "2A2236",
+   "source": "archive_lines.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "FFB066",
+   "strength": 4.0,
+   "alpha": 1.0,
+   "name": "AS_DoorWindow",
+   "color": "FFB066",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.3,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_Enamel",
+   "color": "8C8E8A",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.18,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_FloorTile",
+   "color": "3A3F44",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.22,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_FloorTile2",
+   "color": "2C3034",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_Plaster",
+   "color": "6E6A62",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_PlasterDark",
+   "color": "3A3934",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_Sheet",
+   "color": "A8A498",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_Stain",
+   "color": "4A0E10",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_WallTile",
+   "color": "4C6A5E",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.35,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "AS_WallTile2",
+   "color": "3E584E",
+   "source": "asylum_ward.py"
+  },
+  {
+   "metal": 0.3,
+   "rough": 0.2,
+   "glow": [
+    0.55,
+    0.1,
+    1.0
+   ],
+   "strength": 0.8,
+   "alpha": 1.0,
+   "name": "Ammo_Echo",
+   "color": [
+    0.3,
+    0.08,
+    0.55
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": [
+    0.6,
+    0.15,
+    1.0
+   ],
+   "strength": 4.0,
+   "alpha": 1.0,
+   "name": "Ammo_EchoMark",
+   "color": [
+    0.4,
+    0.1,
+    0.7
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.9,
+   "rough": 0.4,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Ammo_Lead",
+   "color": [
+    0.09,
+    0.09,
+    0.1
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.3,
+   "rough": 0.2,
+   "glow": [
+    0.15,
+    0.65,
+    1.0
+   ],
+   "strength": 0.8,
+   "alpha": 1.0,
+   "name": "Ammo_Temporal",
+   "color": [
+    0.2,
+    0.55,
+    0.75
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": [
+    0.2,
+    0.75,
+    1.0
+   ],
+   "strength": 4.0,
+   "alpha": 1.0,
+   "name": "Ammo_TemporalMark",
+   "color": [
+    0.2,
+    0.6,
+    0.8
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_Coat",
+   "color": "5A1F27",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_Dark",
+   "color": "1C1013",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "8966B5",
+   "strength": 8.0,
+   "alpha": 1.0,
+   "name": "BS_Rift",
+   "color": "8966B5",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "BS_Skin",
+   "color": "8A7A78",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Carpet",
+   "color": "5A1420",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "E8C890",
+   "strength": 1.8,
+   "alpha": 1.0,
+   "name": "CH_ClockFace",
+   "color": "E8D8B0",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Coat",
+   "color": "2B2A2C",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_CoatNavy",
+   "color": "172330",
+   "source": "characters.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Gold",
+   "color": "B89758",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.6,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_GoldThread",
+   "color": "9A7A3A",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Hair",
+   "color": "191412",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.55,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Leather",
+   "color": "3A2A22",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "5CAFCF",
+   "strength": 8.0,
+   "alpha": 1.0,
+   "name": "CH_MagicBlue",
+   "color": "5CAFCF",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.2,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Marble",
+   "color": "4A4844",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "E0B060",
+   "strength": 5.0,
+   "alpha": 1.0,
+   "name": "CH_Sand",
+   "color": "E0B060",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Shirt",
+   "color": "D7C5A1",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Skin",
+   "color": "C29C84",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.25,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Slab",
+   "color": "3A3A3E",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Slab2",
+   "color": "2E2E33",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "3A5A8A",
+   "strength": 1.5,
+   "alpha": 0.45,
+   "name": "CH_Stained",
+   "color": "3A5A8A",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Statue",
+   "color": "3E3E44",
+   "source": "underground_cathedral.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Trousers",
+   "color": "1E1C1D",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "CH_Vest",
+   "color": "752E35",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "DR_Trim",
+   "color": "241510",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "DR_Wood",
+   "color": "3B2418",
+   "source": "characters.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.35,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_Brass",
+   "color": "A8864A",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_BrassDark",
+   "color": "6B5434",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "5CAFCF",
+   "strength": 10.0,
+   "alpha": 1.0,
+   "name": "EN_Core",
+   "color": "5CAFCF",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_FacelessShadow",
+   "color": "5A5F66",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.2,
+   "rough": 0.45,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_FacelessSkin",
+   "color": "8C9199",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "B9A0E8",
+   "strength": 8.0,
+   "alpha": 1.0,
+   "name": "EN_GhostEye",
+   "color": "B9A0E8",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.9,
+   "rough": 0.45,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_Iron",
+   "color": "4A4F56",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": "8966B5",
+   "strength": 0.8,
+   "alpha": 0.35,
+   "name": "EN_Mist",
+   "color": "6F7A9E",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_MistDark",
+   "color": "0E0B16",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": "D7C5A1",
+   "strength": 0.4,
+   "alpha": 1.0,
+   "name": "EN_Photo",
+   "color": "8A8274",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "EN_Rag",
+   "color": "34383F",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "5CAFCF",
+   "strength": 6.0,
+   "alpha": 1.0,
+   "name": "EN_TimeCrack",
+   "color": "5CAFCF",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "FFB45E",
+   "strength": 8.0,
+   "alpha": 1.0,
+   "name": "EN_Visor",
+   "color": "FFB45E",
+   "source": "enemies.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Banner",
+   "color": "5A1E27",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Book0",
+   "color": "5A1E1E",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Book1",
+   "color": "1E3A2A",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Book2",
+   "color": "2A2A4A",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Book3",
+   "color": "5A4A2A",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Book4",
+   "color": "3A2418",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_DeskLeather",
+   "color": "4A6252",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_HungCoat",
+   "color": "3C342C",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Linen",
+   "color": "C8C0B0",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_LinenStain",
+   "color": "9A9080",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.05,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Mirror",
+   "color": "5A6E76",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Soot",
+   "color": "1A1716",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "FN_Velvet",
+   "color": "4A1A24",
+   "source": "furniture.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Awning",
+   "color": "6A2A2C",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Awning2",
+   "color": "3E1C1F",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Banner",
+   "color": "5A1E26",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.2,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_BlackPaint",
+   "color": "141518",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Brick",
+   "color": "3A2A24",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.22,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Cobble",
+   "color": "26272B",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Cobble2",
+   "color": "302D2B",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.75,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Facade",
+   "color": "2E3036",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Facade2",
+   "color": "26282D",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Ivy",
+   "color": "142010",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "E8EEF5",
+   "strength": 10.0,
+   "alpha": 1.0,
+   "name": "LN_Moon",
+   "color": "E8EEF5",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "263650",
+   "strength": 1.6,
+   "alpha": 1.0,
+   "name": "LN_SkyGlow",
+   "color": "1E2A3A",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.35,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_Slab",
+   "color": "35332F",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.1,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "LN_WindowDark",
+   "color": "1A2230",
+   "source": "london_street.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "5CAFCF",
+   "strength": 1.5,
+   "alpha": 0.25,
+   "name": "NP_Afterimage",
+   "color": "5CAFCF",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.35,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Boots",
+   "color": "121214",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Cape",
+   "color": "1E1A1C",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.35,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Dress",
+   "color": "752E35",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_DressDark",
+   "color": "4A1E24",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Feather",
+   "color": "2A2430",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Gown",
+   "color": "68747D",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_GownDark",
+   "color": "4A5258",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_HairBrown",
+   "color": "4A2E1E",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_HairGrey",
+   "color": "6E6A66",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Lace",
+   "color": "D7C5A1",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_PoliceBlue",
+   "color": "172330",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_PoliceDark",
+   "color": "0E151E",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Silver",
+   "color": "B8BCC2",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_SkinPale",
+   "color": "B8A69A",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "NP_Strap",
+   "color": "8A7A5A",
+   "source": "npcs.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Book0",
+   "color": "5A1E1E",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Book1",
+   "color": "1E3A2A",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Book2",
+   "color": "2A2A4A",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Book3",
+   "color": "5A4A2A",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Book4",
+   "color": "3A2418",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Book5",
+   "color": "2A1A14",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.45,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_ChairLeather",
+   "color": "2A1A14",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.2,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_China",
+   "color": "D8D4CC",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Coat",
+   "color": "1A1A1E",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Cork",
+   "color": "6A5038",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Curtain",
+   "color": "2E1A2A",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Globe",
+   "color": "5A5238",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "E8EEF5",
+   "strength": 10.0,
+   "alpha": 1.0,
+   "name": "OF_Moon",
+   "color": "E8EEF5",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Photo",
+   "color": "4A4844",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Pin",
+   "color": "A0202A",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_RedString",
+   "color": "8A1E22",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Rug",
+   "color": "4A1A1E",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_RugPattern",
+   "color": "7A5A30",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "2E4262",
+   "strength": 3.0,
+   "alpha": 1.0,
+   "name": "OF_SkyGlow",
+   "color": "1E2A3A",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.05,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Tea",
+   "color": "3A1E0E",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "OF_Wallpaper",
+   "color": "231A1E",
+   "source": "detective_office.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "TE_Bone",
+   "color": "C9BBA2",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "FFD27A",
+   "strength": 10.0,
+   "alpha": 1.0,
+   "name": "TE_Eye",
+   "color": "FFD27A",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.7,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "TE_Hide",
+   "color": "6E3F7E",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.8,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "TE_HideDark",
+   "color": "3A2244",
+   "source": "characters.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "B58CF0",
+   "strength": 6.0,
+   "alpha": 1.0,
+   "name": "TE_Maw",
+   "color": "8966B5",
+   "source": "characters.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.28,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Vanderbilt_Brass",
+   "color": [
+    0.55,
+    0.34,
+    0.09
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Vanderbilt_Checkering",
+   "color": [
+    0.095,
+    0.04,
+    0.019
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.8,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Vanderbilt_DarkSteel",
+   "color": [
+    0.012,
+    0.012,
+    0.014
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.34,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Vanderbilt_Gold",
+   "color": [
+    0.62,
+    0.4,
+    0.13
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.9,
+   "rough": 0.32,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Vanderbilt_Steel",
+   "color": [
+    0.045,
+    0.05,
+    0.062
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.42,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Vanderbilt_Wood",
+   "color": [
+    0.06,
+    0.022,
+    0.01
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.34,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "Vanderbilt_WornSteel",
+   "color": [
+    0.24,
+    0.21,
+    0.17
+   ],
+   "source": "vanderbilt_revolver.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.1,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.6,
+   "name": "WS_Bottle",
+   "color": "35503C",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.1,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.6,
+   "name": "WS_BottleAmber",
+   "color": "6A3E1C",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.3,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Brass",
+   "color": "B89758",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 1.0,
+   "rough": 0.45,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Bronze",
+   "color": "6B5434",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Building",
+   "color": "121A24",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Cloth",
+   "color": "7E786C",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.95,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_ClothDark",
+   "color": "4A4640",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Dial",
+   "color": "E2D6BC",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "FFB45E",
+   "strength": 25.0,
+   "alpha": 1.0,
+   "name": "WS_Flame",
+   "color": "FFB45E",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.05,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 0.18,
+   "name": "WS_Glass",
+   "color": "C8D8E0",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.1,
+   "glow": "1C2C40",
+   "strength": 0.4,
+   "alpha": 0.22,
+   "name": "WS_GlassNight",
+   "color": "2A3E58",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Ink",
+   "color": "16161A",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.85,
+   "rough": 0.55,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Iron",
+   "color": "2A2D31",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.5,
+   "rough": 0.75,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_IronOld",
+   "color": "3A2E28",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.1,
+   "glow": "FFC27A",
+   "strength": 2.5,
+   "alpha": 0.5,
+   "name": "WS_LampGlass",
+   "color": "FFC27A",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Leather",
+   "color": "3A2418",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "5CAFCF",
+   "strength": 6.0,
+   "alpha": 1.0,
+   "name": "WS_Magic",
+   "color": "5CAFCF",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.35,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Mahogany",
+   "color": "4B2418",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Paper",
+   "color": "D7C5A1",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.45,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Plank",
+   "color": "3A291C",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_PlankDark",
+   "color": "2A1D15",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.3,
+   "rough": 0.08,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Puddle",
+   "color": "1C222A",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "9FB8D0",
+   "strength": 0.8,
+   "alpha": 0.35,
+   "name": "WS_Rain",
+   "color": "9FB8D0",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "2A3A50",
+   "strength": 1.2,
+   "alpha": 1.0,
+   "name": "WS_SkyGlow",
+   "color": "1E2A3A",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.85,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Stone",
+   "color": "2A292B",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_StoneDark",
+   "color": "1C1C20",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "F2E6C0",
+   "strength": 4.0,
+   "alpha": 1.0,
+   "name": "WS_TowerFace",
+   "color": "F2E6C0",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.9,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Velvet",
+   "color": "752E35",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Wax",
+   "color": "E8DCC0",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.5,
+   "glow": "FFB066",
+   "strength": 6.0,
+   "alpha": 1.0,
+   "name": "WS_WindowLit",
+   "color": "FFB066",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.6,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_Wood",
+   "color": "4A3322",
+   "source": "location_kit.py"
+  },
+  {
+   "metal": 0.0,
+   "rough": 0.4,
+   "glow": null,
+   "strength": 0.0,
+   "alpha": 1.0,
+   "name": "WS_WoodDark",
+   "color": "2C1B12",
+   "source": "location_kit.py"
+  }
+ ]
+}
