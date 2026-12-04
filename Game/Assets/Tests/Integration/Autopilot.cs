@@ -151,7 +151,7 @@ public class Autopilot : MonoBehaviour
         if (office && goal.z > 7f) lineZ = goal.z - 1.4f;
         if (!direct)
         {
-            if (office && At.x > 1.8f && goal.x < 1.8f && At.z > 2.2f && At.z < 4.8f) yield return Walk(At.x, 1.9f); // стол не перейти напрямик
+            if (office && At.x > 1.8f && goal.x < 1.8f && At.z > 2.2f && At.z < 5.4f) yield return Walk(At.x, At.z < 3.8f ? 1.9f : 5.5f); // стол и кресло не перейти напрямик
             yield return Walk(lane, At.z);
             yield return Walk(lane, lineZ);
             if (desk) yield return Walk(goal.x, lineZ);
