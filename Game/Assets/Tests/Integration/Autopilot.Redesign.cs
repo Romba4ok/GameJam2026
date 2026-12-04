@@ -215,6 +215,75 @@ public partial class Autopilot
             yield return Cost("cathedral", new Vector3(0, 0.05f, 2f), 0);
         }
 
+        // Крупные планы механизмов этапа 3: щель ядра в первый кадр окна, привод с фиксатором, колокола.
+        if (Wanted("mechanisms"))
+        {
+            yield return Go("workshop");
+            var guard = FindFirstObjectByType<Clockwork>();
+            if (guard == null) Fail("в мастерской нет Часового");
+            else
+            {
+                Vector3 feet = guard.transform.position, from = feet + guard.transform.forward * 2.3f + Vector3.up * 1.5f, to = feet + Vector3.up * 1.2f;
+                for (var i = 0; i < 400 && guard.CoreOpen; i++) guard.Tick(0.02f, null);
+                yield return Free("core_closed", from, to);
+                for (var i = 0; i < 400 && !guard.CoreOpen; i++) guard.Tick(0.02f, null);
+                Check(guard.CoreOpen && guard.Gap >= 0.45f, "первый кадр окна: ядро открыто на " + guard.Gap.ToString("0.00"));
+                yield return Free("core_first", from, to);
+                guard.Tick(0.4f, null);
+                yield return Free("core_open", from, to);
+            }
+            Vector3 eye = new(0.3f, 1.9f, 47.2f), mid = new(-2.6f, 0.9f, 48.7f);
+            var lift = LoopMechanism.Find("lift");
+            lift.ForceLock(1);
+            yield return Wait(2f);
+            yield return Free("drive_before", eye, mid); // платформа на середине, защёлка ещё отведена
+            S.SetFlag("workshop_platform_fixed");
+            yield return Free("drive_fixed", eye, mid);
+            yield return Free("blades_close", new Vector3(2.6f, 2.2f, 15.2f), new Vector3(0, 0.5f, 18.2f));
+
+            yield return Go("asylum");
+            var pendulum = FindFirstObjectByType<Pendulum>();
+            P.View.enabled = false;
+            P.View.Lens.fieldOfView = 55;
+            P.View.transform.SetPositionAndRotation(new Vector3(0, 2.4f, 5.2f), Quaternion.LookRotation(new Vector3(0, 0.6f, 3.4f)));
+            foreach (var (name, side, echo) in new[] { ("bell_left", -1, false), ("bell_right", 1, false), ("bell_echo", 1, true) })
+            {
+                yield return Wait(2.2f);
+                pendulum.Swing(side, echo);
+                yield return Wait(0.3f);
+                yield return Save(name, echo ? "эхо: колокол неподвижен" : "настоящий удар");
+            }
+            P.View.enabled = true;
+
+            // Ученик до и после спасения, печь и мост до перемотки, посреди неё и после.
+            Vector3 bedEye = new(-3.2f, 2.1f, 37.2f), bed = new(-5.1f, 0.9f, 38f);
+            yield return Free("pupil_loop", bedEye, bed);
+            S.SetFlag("apprentice_saved");
+            S.SetFlag("cell_door_held");
+            yield return Wait(1f);
+            yield return Free("pupil_saved", bedEye, bed);
+            yield return Free("chair", new Vector3(0.4f, 1.3f, 36.6f), new Vector3(-1.3f, 0.5f, 35.4f));
+            Vector3 stoveEye = new(-3.5f, 1.9f, 34.2f), stove = new(-5.2f, 0.8f, 35.2f);
+            yield return Free("stove_ash", stoveEye, stove);
+            S.SetFlag("stove_restored");
+            FindObjectsByType<TemporalObject>(FindObjectsInactive.Include, FindObjectsSortMode.None).First(o => o.objectId == "asylum_stove").Apply(true);
+            yield return Wait(0.3f);
+            yield return Free("stove_open", stoveEye, stove);
+            var span = FindObjectsByType<TemporalObject>(FindObjectsSortMode.None).First(o => o.objectId == "asylum_bridge");
+            P.View.enabled = false;
+            P.View.Lens.fieldOfView = 60;
+            P.View.transform.SetPositionAndRotation(new Vector3(2.9f, 2.7f, 12.1f), Quaternion.LookRotation(new Vector3(-3.2f, -2.8f, 3.6f)));
+            yield return Wait(0.5f);
+            yield return Save("bridge_broken", "мост разрушен");
+            Check(span.RestorePast(), "мост перематывается");
+            yield return Wait(0.45f);
+            yield return Save("bridge_growing", "перемотка: 0,45 с");
+            yield return Wait(1.2f);
+            Check(span.restored.GetComponentsInChildren<Renderer>().All(r => r.enabled), "после перемотки виден весь мост");
+            yield return Save("bridge_whole", "мост цел");
+            P.View.enabled = true;
+        }
+
         if (Wanted("records")) yield return Records(Go, Open);
 
         Atmosphere.LowQuality = kept;
