@@ -56,6 +56,28 @@ def collect(path):
     return found
 
 
+# Текстура поверхности по словам в имени материала (первое совпадение) и размер одной плитки текстуры в метрах.
+# Светящимся и прозрачным текстура не нужна; кожа, волосы, бумага, книги и мелкие детали остаются гладкими.
+TEXTURES = [
+    ("Leather", ("Leather", "Hide", "Boots", "Strap"), 0.6),
+    ("Wood", ("Wood", "Plank", "Mahogany", "Trim", "Box", "Cork"), 1.2),
+    ("Metal", ("Iron", "Brass", "Bronze", "Gold", "Silver", "Enamel", "BlackPaint"), 0.8),
+    ("Stone", ("Stone", "Slab", "Marble", "Statue", "Cobble", "Brick", "Bone"), 2.0),
+    ("Fabric", ("Cloth", "Velvet", "Carpet", "Rug", "Curtain", "Coat", "Dress", "Gown", "Cape", "Trousers", "Vest",
+                "Linen", "Sheet", "Banner", "Awning", "Police", "Rag", "Shirt", "Lace"), 0.5),
+    ("Plaster", ("Plaster", "Wall", "Facade", "Building", "Tile", "Soot", "Stain"), 3.0),
+]
+
+
+def texture(m):
+    if m.get("glow") or m["alpha"] < 1:
+        return None, 0
+    for kind, words, tile in TEXTURES:
+        if any(w in m["name"] for w in words):
+            return kind, tile
+    return None, 0
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     out = sys.argv[1]
@@ -70,6 +92,8 @@ def main():
             m["source"] = fn
             mats.setdefault(m["name"], m)
     data = sorted(mats.values(), key=lambda m: m["name"])
+    for m in data:
+        m["texture"], m["tile"] = texture(m)
     json.dump({"materials": data}, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     print("MATERIALS", len(data))
 
