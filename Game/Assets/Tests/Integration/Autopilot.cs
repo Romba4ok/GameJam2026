@@ -161,7 +161,7 @@ public class Autopilot : MonoBehaviour
         if (!direct)
         {
             // Стол и кресло не перейти напрямик: обход сзади, дальше от кресла, чтобы бот не упирался в него лоб в лоб.
-            if (office && At.x > 1.8f && goal.x < 1.8f && At.z > 1.4f && At.z < 5.4f) yield return Walk(At.x, 6f);
+            if (office && At.x > 1.8f && goal.x < 1.8f && At.z > 1.4f && At.z < 5.4f) yield return Walk(Mathf.Min(At.x, 3.5f), 6f); // правее стоит вешалка
             yield return Walk(lane, At.z);
             yield return Walk(lane, lineZ);
             if (desk) yield return Walk(goal.x, lineZ);
