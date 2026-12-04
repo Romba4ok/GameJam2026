@@ -11,7 +11,7 @@ public static partial class SceneBuilder
     const string Cuts = "Assets/World/Meshes";
 
     // Без коллайдера: задник, воздух, плоская мелочь на полу и то, что висит выше головы или движется.
-    static readonly Regex Ghostly = new Regex("^(Rain|Skyline|SkyGlow|Puddles|Papers|Newspapers|Vault|VaultGlass|GlassVault|Skylight|TimeRing|TimeRift|HangingGear|Lantern|Candle$|CandleSconce|Ivy|Banner|PillarBanner|DeathCertificate|Portrait|PocketWatch|OilLamp|Inkwell|Magnifier|TeaCup|Tools|ClothDrape|GreatWindow_|GreatClock_|Hand_|LancetWindows|ArchWindows|Armillary|WardClock)");
+    static readonly Regex Ghostly = new Regex("^(Rain|FogWall|Skyline|SkyGlow|Puddles|Papers|Newspapers|Vault|VaultGlass|GlassVault|Skylight|TimeRing|TimeRift|HangingGear|Lantern|Candle$|CandleSconce|Ivy|Banner|PillarBanner|DeathCertificate|Portrait|PocketWatch|OilLamp|Inkwell|Magnifier|TeaCup|Tools|ClothDrape|GreatWindow_|GreatClock_|Hand_|LancetWindows|ArchWindows|Armillary|WardClock)");
 
     static string Plainly(Transform t) => Regex.Replace(t.name, @"(__away)?(\.\d+)?$", "");
 
@@ -37,6 +37,7 @@ public static partial class SceneBuilder
         }
         foreach (var filter in root.GetComponentsInChildren<MeshFilter>(false))
         {
+            if (Plainly(filter.transform).StartsWith("FogWall")) filter.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var top = filter.transform;
             while (top.parent && top.parent != root) top = top.parent;
             if (top == root || !Ghostly.IsMatch(Plainly(top))) filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;

@@ -5,8 +5,9 @@ public class Clockwork : Enemy
 {
     public const float Closed = 3.2f, Open = 1.8f;
     float cycle;
-    GameObject core, shutter;
+    GameObject shutter;
     Transform gear;
+    Light glow;
 
     public bool CoreOpen => cycle % (Closed + Open) >= Closed;
     protected override bool Vulnerable => CoreOpen;
@@ -31,15 +32,19 @@ public class Clockwork : Enemy
     {
         var model = Model(GameplayConfig.Current.clockworkModel);
         gear = Fx.Find(model, "Gear");
-        core = Fx.Find(model, "Core").gameObject;
         shutter = Fx.Find(model, "Shutter").gameObject;
+        glow = new GameObject("Core light").AddComponent<Light>();
+        glow.transform.SetParent(Fx.Find(model, "Light_Magic"), false);
+        glow.color = Fx.Past;
+        glow.range = 3f;
         Reveal();
     }
 
     void Reveal()
     {
-        core.SetActive(CoreOpen);
+        // Ядро горит всегда и видно сквозь крест в заслонке; открытое светит заметно ярче.
         shutter.SetActive(!CoreOpen);
+        glow.intensity = CoreOpen ? 2.5f : 0.6f;
     }
 
     protected override void Advance(float own)

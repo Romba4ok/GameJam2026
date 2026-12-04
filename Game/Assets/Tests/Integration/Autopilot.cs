@@ -15,6 +15,7 @@ public class Autopilot : MonoBehaviour
     string volumeProbe; // "write" или "read": проверка сохранения громкости между запусками
     int checks;
     bool cutProbe; // "-cutscenes": только кат-сцены, каждый кадр снимком
+    bool viewProbe; // "-views": снимки локаций и Часового после новых моделей
     bool paperProbe; // "-papers": стол, бумаги, журнал, прохожие и движение Первого Артура
     float deadline;
     string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
@@ -38,6 +39,7 @@ public class Autopilot : MonoBehaviour
         pilot.shots = args[at + 1];
         pilot.cutProbe = args.Contains("-cutscenes");
         pilot.paperProbe = args.Contains("-papers");
+        pilot.viewProbe = args.Contains("-views");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
     }
@@ -852,6 +854,67 @@ public class Autopilot : MonoBehaviour
     }
 
     // Показывает все кат-сцены в своих локациях и снимает каждый кадр под конец его движения.
+    IEnumerator ViewProbe()
+    {
+        IEnumerator Go(string place)
+        {
+            M.UI.DebugGo(place);
+            yield return Ready();
+            yield return Wait(0.5f);
+            M.UI.SkipCutscene();
+            yield return Wait(0.3f);
+            CloseDialogs();
+            yield return Wait(0.3f);
+        }
+        IEnumerator Snap(string name, Vector3 from, Vector3 look)
+        {
+            P.View.enabled = false;
+            P.View.transform.SetPositionAndRotation(from, Quaternion.LookRotation(look - from));
+            yield return Wait(0.8f);
+            ScreenCapture.CaptureScreenshot(Path.Combine(shots, name + ".png"));
+            yield return Wait(0.4f);
+            P.View.enabled = true;
+        }
+        yield return Wait(1f);
+        M.NewGame();
+        yield return Wait(1f);
+        CloseDialogs();
+        yield return Go("street");
+        yield return Wait(1f);
+        ScreenCapture.CaptureScreenshot(Path.Combine(shots, "london_spawn.png"));
+        yield return Wait(0.4f);
+        yield return Snap("london_back", new Vector3(0, 2.6f, 1f), new Vector3(0, 1.2f, -20f));
+        yield return Snap("london_end", new Vector3(0, 4f, 22f), new Vector3(0, 2.5f, 45f));
+        yield return Snap("london_puddles", new Vector3(1.5f, 2.2f, 4f), new Vector3(-0.5f, 0f, 9f));
+        yield return Walk(0, 24f);
+        Check(At.z > 23f, "по улице можно идти от входа к воротам");
+        yield return Walk(0, -3.5f);
+        Check(At.z < -2.5f && At.z > -5.3f && At.y > -0.5f, "у начала улицы стоит граница, пол на месте");
+
+        yield return Go("workshop");
+        var guard = Foe("clockwork_1") as Clockwork;
+        Check(guard != null, "Часовой стоит в мастерской");
+        if (guard != null)
+        {
+            var at = guard.transform.position;
+            P.SpawnAt(new Vector3(0, 0.05f, 2f), Quaternion.identity, false);
+            for (var t = Time.realtimeSinceStartup + 8f; guard.CoreOpen && Time.realtimeSinceStartup < t;) yield return null;
+            yield return Snap("clockwork_closed", at + guard.transform.forward * 3.4f + Vector3.up * 1.7f, at + Vector3.up * 1.2f);
+            for (var t = Time.realtimeSinceStartup + 8f; !guard.CoreOpen && Time.realtimeSinceStartup < t;) yield return null;
+            yield return Snap("clockwork_open", at + guard.transform.forward * 3.4f + Vector3.up * 1.7f, at + Vector3.up * 1.2f);
+            yield return Snap("clockwork_back", at - guard.transform.forward * 3.2f + guard.transform.right + Vector3.up * 2f, at + Vector3.up * 1.2f);
+        }
+        yield return Snap("workshop", new Vector3(0, 3f, 2f), new Vector3(0, 0.8f, 14f));
+        yield return Go("asylum");
+        yield return Snap("asylum", new Vector3(0, 3f, 2f), new Vector3(0, 0.8f, 16f));
+        yield return Go("boss");
+        yield return Snap("cathedral", new Vector3(0, 4f, 2f), new Vector3(0, 2f, 22f));
+        Debug.Log($"AUTOTEST DONE: {checks} проверок пройдено");
+        deadline = 0;
+        SaveSystem.Erase();
+        Application.Quit(0);
+    }
+
     IEnumerator PaperProbe()
     {
         IEnumerator Snap(string name)
@@ -1011,6 +1074,11 @@ public class Autopilot : MonoBehaviour
         if (volumeProbe != null)
         {
             yield return VolumeProbe();
+            yield break;
+        }
+        if (viewProbe)
+        {
+            yield return ViewProbe();
             yield break;
         }
         if (paperProbe)
