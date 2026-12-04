@@ -191,7 +191,7 @@ public static partial class SceneBuilder
             if (t.GetComponent<Spinner>() || t.GetComponent<Sway>() || t.GetComponent<ClockHands>() || t.GetComponent<Anomaly>() || t.GetComponent<Shimmer>()
                 || t.name.StartsWith("Cutscene") || t.GetComponent<Patrol>() || t.GetComponent<global::Glint>() || t.GetComponent<Flicker>() || t.GetComponent<Scroll>() || t.GetComponent<Trap>() || t.GetComponent<TimeMechanism>() || t.GetComponent<DoorSwing>() || t.GetComponent<GateLift>() || t.GetComponent<FlagRaise>() || t.GetComponent<Lively>()
                 || t.name == "Object" || t.GetComponent<AmmoBox>() || t.GetComponent<ChainPull>() || t.GetComponent<global::Moths>() || t.GetComponent<Blown>()
-                || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>()) // деталь, склеенная в общий батч, на экране не шевелится
+                || t.GetComponent<LoopMechanism>() || t.GetComponent<Pendulum>() || t.name == "Bell") // деталь, склеенная в общий батч, на экране не шевелится
                 return true;
         return false;
     }
@@ -659,14 +659,16 @@ public static partial class SceneBuilder
         for (var b = 0; b < 3; b++)
         {
             var blade = Group("Лезвие", new Vector3(0, 1f, 16.8f + b * 1.5f));
-            L(blade.transform, Vector3.zero, iron, 24, P(0, -0.05f), P(0.52f, -0.02f), P(0.58f, 0), P(0.52f, 0.02f), P(0, 0.05f)).transform.localRotation = Rot(90, 0, 0);
+            var steel = Surface("GearIron", "metal", "A29C94", 0.9f, 0.52f, 1f, 0.42f);
+            L(blade.transform, Vector3.zero, steel, 24, P(0, -0.05f), P(0.52f, -0.02f), P(0.58f, 0), P(0.52f, 0.02f), P(0, 0.05f)).transform.localRotation = Rot(90, 0, 0);
+            L(blade.transform, Vector3.zero, brass, 14, P(0, -0.1f), P(0.13f, -0.08f), P(0.13f, 0.08f), P(0, 0.1f)).transform.localRotation = Rot(90, 0, 0);
+            BladeMounts(blade.transform, 16.8f + b * 1.5f);
             var teeth = Node("Teeth", blade.transform.position, 0, blade.transform);
             for (var k = 0; k < 10; k++) B(teeth, Rot(0, 0, k * 36) * new Vector3(0, 0.55f, 0), new Vector3(0.13f, 0.13f, 0.025f), iron, Rot(0, 0, k * 36 + 45), 0);
             teeth.gameObject.AddComponent<Spinner>().speed = new Vector3(0, 0, 220);
             var trap = blade.AddComponent<Trap>();
             trap.travel = new Vector3(4.6f, 0, 0);
             trap.speed = 2.6f + b * 0.6f;
-            Decor("Slot", new Vector3(0, 0.01f, 16.8f + b * 1.5f), new Vector3(10.4f, 0.02f, 0.12f), iron);
         }
         var bladesLine = Group("Лезвия пройдены", new Vector3(0, 0, 20.8f)).AddComponent<FlagLine>();
         bladesLine.z = 20.8f;
@@ -719,6 +721,7 @@ public static partial class SceneBuilder
         var drive = Thing("Привод противовеса", new Vector3(-0.6f, 0, 46.2f), new Vector3(0.6f, 0.5f, 0.4f), ClockCase, 1.0f);
         Use(drive, Kind.Mechanism, "Привод противовеса", "Запустить привод: поднять платформу", target: "park:lift",
             locked: "Часы пока не умеют перематывать отдельный механизм. Прочтите записку у привода.");
+        DriveWorks(new Vector3(-3.6f, 0, 48.6f), new Vector3(-0.6f, 0, 46.2f), 4.5f);
         var latch = Zone("Средний фиксатор", new Vector3(-1.6f, 0, 48.6f), new Vector3(0.8f, 1.6f, 0.8f), "D9B66A");
         Use(latch, Kind.Mechanism, "Средний фиксатор", "Закрепить платформу", "Защёлка входит в паз. Платформа встала вровень с уступом: путь к журналу открыт.",
             flag: "workshop_platform_fixed", target: "lock:lift",
@@ -793,7 +796,8 @@ public static partial class SceneBuilder
         var swing = Node("Swing", pivot.position, 0, pivot);
         Rod(swing, new Vector3(0, -1.1f, 0), 0.02f, 2.2f, brass);
         L(swing, new Vector3(0, -2.3f, 0), brass, 20, P(0, -0.2f), P(0.22f, -0.05f), P(0.22f, 0.05f), P(0, 0.2f)).transform.localRotation = Rot(90, 0, 0);
-        swing.gameObject.AddComponent<Pendulum>();
+        BellFrame(swing.gameObject.AddComponent<Pendulum>(), pivot.position);
+        WingFacades();
         var bells = Zone("Звонки", new Vector3(0, 0, 7.6f), new Vector3(1.4f, 1.6f, 0.8f), "E3C27E");
         Use(bells, Kind.Puzzle, "Маятник и звонки", "Прислушаться к звонкам",
             "Звонков было три. Но на втором и третьем маятник качнулся одинаково: один из звуков — эхо. Наблюдение записано в журнал (J).", target: "bells");
@@ -840,17 +844,16 @@ public static partial class SceneBuilder
         Anchor(new Vector3(4.8f, 0, 32.4f));
 
         // ---------- Камера 13: ученик в минутной петле ----------
-        foreach (var z in new[] { 32.4f, 39.6f }) Box("Cell bars", new Vector3(-4.3f, 1.5f, z), new Vector3(5.4f, 3f, 0.08f), iron);
+        foreach (var z in new[] { 32.4f, 39.6f }) Grille("Cell bars", new Vector3(-4.3f, 1.5f, z), new Vector3(5.4f, 3f, 0.08f));
         // Фронт камеры сплошной: внутрь только через дверь, а дверь ходит вместе с петлёй.
-        Box("Cell front", new Vector3(-1.6f, 1.5f, 33.2f), new Vector3(0.08f, 3f, 1.6f), iron);
-        Box("Cell front", new Vector3(-1.6f, 1.5f, 37.6f), new Vector3(0.08f, 3f, 4f), iron);
+        Grille("Cell front", new Vector3(-1.6f, 1.5f, 33.2f), new Vector3(0.08f, 3f, 1.6f));
+        Grille("Cell front", new Vector3(-1.6f, 1.5f, 37.6f), new Vector3(0.08f, 3f, 4f));
         var call = Zone("Окликнуть ученика", new Vector3(-0.9f, 0, 38.4f), new Vector3(0.8f, 1.8f, 0.8f), "9FD8C8");
         Use(call, Kind.Talk, "Ученик часовщика", "Окликнуть ученика через решётку", target: "apprentice");
         var cellRoot = Group("Дверь камеры", new Vector3(-1.4f, 0, 34.8f));
         var slab = Node("Slab", cellRoot.transform.position, 0, cellRoot.transform);
         Solid(slab, new Vector3(0, 1.3f, 0), new Vector3(0.15f, 2.6f, 1.6f));
-        B(slab, new Vector3(0, 1.3f, 0), new Vector3(0.12f, 2.6f, 1.6f), iron);
-        B(slab, new Vector3(0, 1.8f, 0), new Vector3(0.14f, 0.3f, 0.5f), soot);
+        CellDoor(slab);
         var cell = Loop(cellRoot, "cell_door", slab, new[] { Vector3.zero, new Vector3(0, 0, 1.7f) }, new[] { 2.6f, 0.9f }, new[] { 0.35f, 0.35f }, 1);
         cell.tolerance = 0.15f;
         var hold = Zone("Подпереть дверь", new Vector3(-0.6f, 0, 36.8f), new Vector3(0.8f, 1.8f, 0.8f), "D9B66A");
@@ -880,6 +883,8 @@ public static partial class SceneBuilder
         Box("Stove body", new Vector3(-5.2f, 0.6f, 35.2f), new Vector3(0.9f, 1.2f, 0.9f), soot, stove.transform);
         var ash = Decor("Пепел", new Vector3(-5.2f, 1.22f, 35.2f), new Vector3(0.5f, 0.04f, 0.5f), Mat("Ash", "3A3633", 0.1f), stove.transform);
         var sheet = Decor("Листок с ключом", new Vector3(-5.2f, 1.25f, 35.2f), new Vector3(0.3f, 0.02f, 0.4f), Mat("Sheet", "E8E0CC", 0.2f), stove.transform);
+        StoveWorks(stove.transform, new Vector3(-5.2f, 0, 35.2f));
+        ArchiveKey(sheet.transform, new Vector3(-5.17f, 1.275f, 35.25f));
         var oven = stove.AddComponent<TemporalObject>();
         oven.objectId = "asylum_stove";
         oven.restored = sheet;

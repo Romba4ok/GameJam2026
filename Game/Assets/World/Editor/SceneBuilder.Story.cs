@@ -302,21 +302,21 @@ public static partial class SceneBuilder
     }
 
     // Настенный фонарь на торцевой стене: латунная пластина, кронштейн и стеклянный колпак.
-    static void Sconce(Vector3 wall, Vector3 outward, float range, float intensity)
+    static void Sconce(Vector3 wall, Vector3 outward, float range, float intensity, string hex = "FFB45E")
     {
         var root = Node("Sconce", wall);
         var face = Quaternion.LookRotation(outward);
         B(root, Vector3.zero, new Vector3(0.22f, 0.46f, 0.07f), brass, face);
         Rod(root, outward * 0.2f + Vector3.up * 0.14f, 0.022f, 0.4f, brass, face * Rot(90, 0, 0));
-        Lantern(root, outward * 0.4f + Vector3.down * 0.04f, "FFB45E", 1.15f);
-        Point(root, outward * 0.55f, "FFB45E", range, intensity).gameObject.AddComponent<Flicker>().amount = 0.05f;
+        Lantern(root, outward * 0.4f + Vector3.down * 0.04f, hex, 1.15f);
+        Point(root, outward * 0.55f, hex, range, intensity).gameObject.AddComponent<Flicker>().amount = 0.05f;
     }
 
     // Стул, которым подпёрта дверь камеры: без коллизий, чтобы не загораживать проход.
     static void PropChair(Vector3 floor)
     {
         var root = Group("Стул у двери камеры", floor);
-        var holder = Node("Chair", floor, 0, root.transform);
+        var holder = Node("Chair", floor + Vector3.up * 0.039f, 0, root.transform); // наклонённый стул стоит на двух ножках, а не тонет в полу
         foreach (var s in new[] { -1, 1 })
         {
             B(holder, new Vector3(s * 0.2f, 0.24f, -0.16f), new Vector3(0.05f, 0.48f, 0.05f), darkwood);

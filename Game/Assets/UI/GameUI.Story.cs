@@ -197,7 +197,7 @@ public partial class GameUI
         foreach (var (side, volume, text) in rings)
         {
             Sounds.Bell(volume);
-            if (pendulum) pendulum.Swing(side);
+            if (pendulum) pendulum.Swing(side, volume < 1f);
             Notify(text);
             EchoFlash();
             yield return new WaitForSecondsRealtime(2.2f);
