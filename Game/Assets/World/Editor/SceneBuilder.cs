@@ -664,11 +664,18 @@ public static partial class SceneBuilder
         Decor("Danger line", new Vector3(0, 0.012f, 16f), new Vector3(12, 0.024f, 0.2f), wine);
         Cross(24, 6, brick, 4.5f);
         // Ступица выше головы: сквозь просвет проходят, а не продираются.
-        var wheel = Wheel("gear_wheel", new Vector3(0, 2.9f, 23.5f), 3.3f, 1.3f, iron);
+        var wheelIron = Surface("GearIron", "metal", "A29C94", 0.9f, 0.52f, 1f, 0.42f);
+        var wheel = Wheel("gear_wheel", new Vector3(0, 2.9f, 23.5f), 3.3f, 1.3f, wheelIron);
         wheel.gameObject.AddComponent<FlagRaise>().flag = "gear_passed";
-        Crossing(wheel.gameObject, wheel, new Vector3(0, 0.05f, 21.6f), 23f, 24.6f, 2, false, "gear_passed",
+        var gate = Crossing(wheel.gameObject, wheel, new Vector3(0, 0.05f, 21.6f), 23f, 24.6f, 2, false, "gear_passed",
             "Спицы шестерни отбрасывают вас. Замедлите её (C), дождитесь просвета внизу и остановите время (Q).");
-        Text("ПРОСВЕТ ВНИЗУ — ОСТАНОВИ ВРЕМЯ", new Vector3(0, 3.9f, 22.4f), "D9B66A").transform.localScale = Vector3.one * 0.5f;
+        WheelMounts(wheel, 23.8f, 4.5f, wheelIron);
+        Threshold(gate, 23.03f, 23.7f);
+        Group("Камера под ступицей", new Vector3(0, 0, 23.5f)).AddComponent<CameraDuck>();
+        foreach (var s in new[] { -1, 1 }) Sconce(new Vector3(s * 4.75f, 2.55f, 23.77f), Vector3.back, 7.5f, 1.35f);
+        Glow(new Vector3(0, 4.05f, 21.7f), "FFC892", 6.5f, 1.15f); // мягкий отсвет на лицевой стороне колеса
+        Glow(new Vector3(0, 2.4f, 27.2f), "5FA8D8", 7f, 1.5f);     // холодный свет за проёмом: туда идти
+        GapPlaque(new Vector3(4.75f, 1.45f, 23.77f), Vector3.back);
         Cross(28, 6, brick, 4.5f);
 
         // Комната 3: Часовой слышит шаги и охраняет привод.

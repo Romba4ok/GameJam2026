@@ -132,7 +132,8 @@ public partial class GameUI
     {
         if (Event.current.type != EventType.Repaint || !Hero || M.Busy) return;
         DrawGear();
-        if (GuideAt == null) return;
+        // У шестерни мастерской один сигнал: циферблат и порог, метка цели не лезет в проём.
+        if (GuideAt == null || GearAdvice != "" && M.LoadedLocation == "Clockmaker") return;
         var view = Hero.View.Lens;
         var target = GuideAt.Value + Vector3.up * 0.55f;
         var away = Vector3.Distance(Hero.transform.position, GuideAt.Value);
@@ -197,21 +198,22 @@ public partial class GameUI
             : now ? "СЕЙЧАС — нажмите Q!" : "Ждите, пока просвет окажется внизу" + (Hero.HasAbility("unlock_slow") ? " (C замедляет)" : "");
         var good = new Color(0.55f, 1f, 0.55f);
         var gold = new Color(1f, 0.82f, 0.4f);
-        var box = new Rect(width / 2 - 230, 96, 460, 190);
+        // Слева под здоровьем: середина кадра остаётся проёму и колесу.
+        var box = new Rect(24, 148, 318, 108);
         Fill(box, new Color(0.03f, 0.03f, 0.04f, 0.72f));
-        var centre = new Vector2(width / 2, 172);
-        const float radius = 54f;
+        var centre = new Vector2(box.x + 54, box.center.y);
+        const float radius = 36f;
         for (var i = 0; i < 36; i++)
         {
             var a = i * 10f * Mathf.Deg2Rad;
             var target = Mathf.Abs(Mathf.DeltaAngle(i * 10f, 180f)) <= 25f; // нижняя дуга — сюда нужен просвет
             var at = centre + new Vector2(-Mathf.Sin(a), -Mathf.Cos(a)) * radius;
-            Fill(new Rect(at.x - (target ? 5 : 2), at.y - (target ? 5 : 2), target ? 10 : 4, target ? 10 : 4), target ? now ? good : gold : new Color(0.6f, 0.6f, 0.62f, 0.8f));
+            Fill(new Rect(at.x - (target ? 4 : 1.5f), at.y - (target ? 4 : 1.5f), target ? 8 : 3, target ? 8 : 3), target ? now ? good : gold : new Color(0.6f, 0.6f, 0.62f, 0.8f));
         }
         var gap = gear.Pose * 90f * Mathf.Deg2Rad;
         var mark = centre + new Vector2(-Mathf.Sin(gap), -Mathf.Cos(gap)) * radius;
-        Picture(HudArt("ornament_diamond"), new Rect(mark.x - 16, mark.y - 16, 32, 32), 1f, now ? 2f : 1.4f);
-        Typeset(new Rect(box.x, centre.y - 12, box.width, 24), "просвет", 16, new Color(0.8f, 0.8f, 0.82f), 1f);
-        Typeset(new Rect(box.x + 8, 240, box.width - 16, 36), GearAdvice, 22, now ? good : gold, 1f, true);
+        Picture(HudArt("ornament_diamond"), new Rect(mark.x - 12, mark.y - 12, 24, 24), 1f, now ? 2f : 1.4f);
+        Typeset(new Rect(centre.x - 30, centre.y - 10, 60, 20), "просвет", 12, new Color(0.8f, 0.8f, 0.82f), 1f);
+        Typeset(new Rect(box.x + 106, box.y + 8, box.width - 116, box.height - 16), GearAdvice, 18, now ? good : gold, 1f, true, TextAnchor.MiddleLeft, true);
     }
 }

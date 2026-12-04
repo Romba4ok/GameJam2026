@@ -171,23 +171,145 @@ public static partial class SceneBuilder
         return Loop(root, id, bars, new[] { Vector3.zero, new Vector3(0, 3.3f, 0) }, new[] { 2.8f, 1.7f }, new[] { 0.35f, 0.4f }, 1);
     }
 
-    // Вертикальная шестерня-колесо со спицами; в одном месте спиц нет — это просвет.
+    // Вертикальная шестерня-колесо со спицами; в одном месте нет ни спиц, ни обода — это просвет.
+    // Всё колесо собрано на ступице и вращается вокруг неё; оси и размер прохода от оформления не зависят.
     static LoopMechanism Wheel(string id, Vector3 centre, float radius, float speed, Material mat)
     {
         var root = Group("Шестерня", centre);
         var hub = Node("Hub", centre, 0, root.transform);
-        L(hub, Vector3.zero, brass, 24, P(0.4f, -0.2f), P(0.45f, 0), P(0.4f, 0.2f)).transform.localRotation = Rot(90, 0, 0);
-        for (var a = 0; a < 360; a += 20)
+        Disc(hub, Vector3.zero, brass, 32, P(0.5f, -0.17f), P(0.54f, -0.13f), P(0.54f, 0.13f), P(0.5f, 0.17f));
+        Disc(hub, new Vector3(0, 0, -0.19f), mat, 32, P(0.41f, -0.03f), P(0.41f, 0.02f));
+        Disc(hub, new Vector3(0, 0, -0.25f), brass, 20, P(0.17f, -0.05f), P(0.2f, 0.01f), P(0.2f, 0.04f));
+        for (var i = 0; i < 8; i++) Bolt(hub, Rot(0, 0, i * 45 + 22.5f) * new Vector3(0, 0.31f, -0.23f), 0.055f);
+        for (var a = 60; a <= 300; a += 20)
         {
-            if (a <= 50 || a >= 310) continue; // просвет у верхней спицы: внизу, когда колесо повёрнуто на 180°
             var spoke = Node("Spoke", centre, 0, hub);
             spoke.localRotation = Rot(0, 0, a);
-            B(spoke, new Vector3(0, radius / 2, 0), new Vector3(0.22f, radius, 0.3f), mat);
-            B(spoke, new Vector3(0, radius, 0), new Vector3(0.6f, 0.35f, 0.4f), brass);
+            B(spoke, new Vector3(0, (radius + 0.42f) / 2, 0), new Vector3(0.2f, radius - 0.52f, 0.2f), mat, null, 0.045f);
+            B(spoke, new Vector3(0, (radius + 0.42f) / 2, -0.11f), new Vector3(0.055f, radius - 0.75f, 0.03f), brass, null, 0.01f); // кант ловит свет ламп
+            B(spoke, new Vector3(0, 0.62f, 0), new Vector3(0.32f, 0.2f, 0.3f), brass, null, 0.05f);
+            B(spoke, new Vector3(0, radius, 0), new Vector3(0.46f, 0.36f, 0.36f), brass, null, 0.06f);
+            Bolt(spoke, new Vector3(0, radius, -0.2f), 0.07f);
+            if (a == 300) continue;
+            // Дуга обода до следующей спицы: хорда чуть выше её середины.
+            var arc = Node("Rim", centre, 0, hub);
+            arc.localRotation = Rot(0, 0, a + 10);
+            var chord = 2f * radius * Mathf.Sin(10f * Mathf.Deg2Rad) + 0.03f;
+            B(arc, new Vector3(0, radius - 0.04f, 0.02f), new Vector3(chord, 0.22f, 0.22f), mat, null, 0.04f);
+            B(arc, new Vector3(0, radius + 0.1f, 0.02f), new Vector3(chord + 0.04f, 0.06f, 0.26f), brass, null, 0.015f);
+        }
+        // Края просвета: тяжёлые башмаки с двумя болтами, по ним видно, где дуга кончается.
+        foreach (var (a, into) in new[] { (60, -1f), (300, 1f) })
+        {
+            var shoe = Node("Shoe", centre, 0, hub);
+            shoe.localRotation = Rot(0, 0, a);
+            B(shoe, new Vector3(into * 0.26f, radius, 0), new Vector3(0.2f, 0.56f, 0.46f), brass, null, 0.06f);
+            foreach (var y in new[] { -0.15f, 0.15f }) Bolt(shoe, new Vector3(into * 0.26f, radius + y, -0.25f), 0.05f);
         }
         var angles = new[] { 0f, 90f, 180f, 270f, 360f };
         var zero = new[] { Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero, Vector3.zero };
         return Loop(root, id, hub, zero, new[] { 0f, 0f, 0f, 0f, 0f }, new[] { speed, speed, speed, speed, 0f }, 2, false, angles);
+    }
+
+    // Тело вращения с осью вдоль взгляда (колесо смотрит в -Z).
+    static GameObject Disc(Transform parent, Vector3 at, Material mat, int sides, params Vector2[] profile)
+    {
+        var all = new Vector2[profile.Length + 2];
+        all[0] = P(0, profile[0].y);
+        profile.CopyTo(all, 1);
+        all[all.Length - 1] = P(0, profile[profile.Length - 1].y);
+        var go = L(parent, Vector3.zero, mat, sides, all);
+        go.transform.localPosition = at;
+        go.transform.localRotation = Rot(90, 0, 0);
+        return go;
+    }
+
+    // Шестигранная головка болта на лицевой грани (локальные координаты родителя).
+    static void Bolt(Transform parent, Vector3 at, float size) => Disc(parent, at, iron, 6, P(size, -0.03f), P(size, 0.02f), P(size * 0.6f, 0.035f));
+
+    // Крепления колеса мастерской: каретка за ступицей на двух направляющих у косяков. После прохода уезжает вместе с колесом.
+    static void WheelMounts(LoopMechanism wheel, float wall, float ceiling, Material mat)
+    {
+        var at = wheel.transform.position;
+        var carriage = Node("Carriage", at, 0, wheel.transform);
+        const float side = 3.85f;
+        Disc(carriage, new Vector3(0, 0, 0.27f), mat, 24, P(0.28f, -0.12f), P(0.28f, 0.12f)); // подшипник и ось
+        B(carriage, new Vector3(0, 0, wall - at.z - 0.09f), new Vector3(side * 2f, 0.2f, 0.12f), mat, null, 0.03f);
+        foreach (var s in new[] { -1, 1 })
+        {
+            var shoe = new Vector3(s * side, 0, wall - at.z - 0.2f);
+            B(carriage, shoe, new Vector3(0.42f, 0.7f, 0.16f), brass, null, 0.04f);
+            foreach (var y in new[] { -0.24f, 0.24f }) Bolt(carriage, shoe + new Vector3(0, y, -0.1f), 0.065f);
+            var rail = Group("Направляющая колеса", new Vector3(s * side, 0, wall - 0.07f)).transform;
+            B(rail, new Vector3(s * side, ceiling / 2, wall - 0.05f), new Vector3(0.22f, ceiling, 0.1f), mat, null, 0.02f);
+            foreach (var y in new[] { 0.14f, 1.5f, 2.15f, ceiling - 0.14f })
+            {
+                B(rail, new Vector3(s * side, y, wall - 0.08f), new Vector3(0.38f, 0.16f, 0.12f), brass, null, 0.025f);
+                Bolt(rail, new Vector3(s * (side + 0.13f), y, wall - 0.15f), 0.035f);
+            }
+        }
+        // Щели в полу и потолке: спицы уходят в приямок, а не сквозь доски.
+        foreach (var (y, height) in new[] { (0.006f, 0.012f), (ceiling - 0.2f, 0.05f) })
+        {
+            var slot = Group("Щель колеса", new Vector3(0, y, at.z));
+            Decor("Pit", new Vector3(0, y, at.z), new Vector3(7.3f, height, 0.54f), coal, slot.transform);
+            foreach (var edge in new[] { -0.31f, 0.31f }) Decor("Lip", new Vector3(0, y + 0.004f, at.z + edge), new Vector3(7.4f, height + 0.012f, 0.08f), mat, slot.transform);
+        }
+    }
+
+    // Порог прохода показывает то же, что решает MechanismGate: сплошная голубая черта и косяки — можно идти,
+    // рваная тусклая черта — отбросит. Различается формой, а не только цветом.
+    static void Threshold(MechanismGate gate, float z, float jamb, float half = 1.5f)
+    {
+        var root = Group("Порог прохода", new Vector3(0, 0, z));
+        var open = Group("Open", root.transform.position).transform;
+        var shut = Group("Shut", root.transform.position).transform;
+        open.SetParent(root.transform, true);
+        shut.SetParent(root.transform, true);
+        var dim = Mat("ShutLine", "8A4430", 0.3f, 0f, 0.7f);
+        var lit = Mat("OpenLine", "22B4F0", 0.5f, 0f, 1.5f); // насыщеннее обычного голубого: под эффектом остановки не выцветает в белый
+        Decor("Line", new Vector3(0, 0.022f, z), new Vector3(half * 2f, 0.016f, 0.07f), lit, open);
+        foreach (var s in new[] { -1, 1 })
+        {
+            Decor("Jamb light", new Vector3(s * (half - 0.04f), 0.62f, jamb), new Vector3(0.045f, 1.22f, 0.045f), lit, open);
+            Decor("Corner", new Vector3(s * (half - 0.04f), 0.022f, (z + jamb) / 2), new Vector3(0.05f, 0.016f, Mathf.Abs(jamb - z)), lit, open);
+        }
+        Point(open, new Vector3(0, 0.35f, 0.2f), "62C8F0", 3.2f, 1.1f);
+        for (var x = -half + 0.2f; x <= half - 0.19f; x += 0.52f)
+        {
+            Decor("Dash", new Vector3(x, 0.022f, z), new Vector3(0.2f, 0.016f, 0.06f), dim, shut);
+            Decor("Cross dash", new Vector3(x + 0.26f, 0.022f, z), new Vector3(0.045f, 0.016f, 0.26f), dim, shut);
+        }
+        open.gameObject.SetActive(false);
+        var signal = root.AddComponent<GateSignal>();
+        signal.gate = gate;
+        signal.open = open.gameObject;
+        signal.shut = shut.gameObject;
+    }
+
+    // Латунная табличка без букв: колесо с разрывом внизу и стрелка в него. Что делать, говорят цель и циферблат.
+    static void GapPlaque(Vector3 wall, Vector3 outward)
+    {
+        var root = Node("Plaque", wall, Mathf.Atan2(-outward.x, -outward.z) * Mathf.Rad2Deg);
+        B(root, Vector3.zero, new Vector3(0.72f, 0.72f, 0.04f), darkwood, null, 0.02f);
+        B(root, new Vector3(0, 0, -0.025f), new Vector3(0.62f, 0.62f, 0.02f), soot);
+        for (var a = -130; a <= 130; a += 26)
+            B(root, Rot(0, 0, a) * new Vector3(0, 0.22f, -0.045f), new Vector3(0.11f, 0.04f, 0.02f), brass, Rot(0, 0, a), 0.006f);
+        for (var a = -120; a <= 120; a += 60)
+            B(root, Rot(0, 0, a) * new Vector3(0, 0.1f, -0.045f), new Vector3(0.024f, 0.2f, 0.018f), brass, Rot(0, 0, a), 0.005f);
+        B(root, new Vector3(0, -0.13f, -0.045f), new Vector3(0.035f, 0.14f, 0.02f), brass);
+        foreach (var s in new[] { -1, 1 }) B(root, new Vector3(s * 0.037f, -0.18f, -0.045f), new Vector3(0.03f, 0.11f, 0.02f), brass, Rot(0, 0, s * 42), 0.005f);
+    }
+
+    // Настенный фонарь на торцевой стене: латунная пластина, кронштейн и стеклянный колпак.
+    static void Sconce(Vector3 wall, Vector3 outward, float range, float intensity)
+    {
+        var root = Node("Sconce", wall);
+        var face = Quaternion.LookRotation(outward);
+        B(root, wall, new Vector3(0.22f, 0.46f, 0.07f), brass, face);
+        Rod(root, wall + outward * 0.2f + Vector3.up * 0.14f, 0.022f, 0.4f, brass, face * Rot(90, 0, 0));
+        Lantern(root, outward * 0.4f + Vector3.down * 0.04f, "FFB45E", 1.15f);
+        Point(root, outward * 0.55f, "FFB45E", range, intensity).gameObject.AddComponent<Flicker>().amount = 0.05f;
     }
 
     // Стул, которым подпёрта дверь камеры: без коллизий, чтобы не загораживать проход.

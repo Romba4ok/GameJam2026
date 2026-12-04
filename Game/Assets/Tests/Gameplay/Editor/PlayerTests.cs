@@ -5,7 +5,7 @@ using static TestRunner;
 
 public static class PlayerTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.hero", Hero), ("animation.step", Steps) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("player.upgrades", Upgrades), ("player.life", Life), ("player.models", Models), ("player.dash", Dash), ("animation.people", People), ("animation.hero", Hero), ("animation.step", Steps), ("mechanism.threshold", Threshold) };
 
     // Человек шагает по тому, как сдвинулся корень; остановленное время замораживает позу.
     static void People()
@@ -114,6 +114,50 @@ public static class PlayerTests
         q.SpawnAt(new Vector3(8, 0.05f, 8), Quaternion.identity, false);
         q.Model.Animate(false, false, false, q.Gun, TestWorld.Dt);
         Check(Vector3.Distance(left.position, q.transform.position) < 0.6f, "после переноса стопы сразу под героем");
+    }
+
+    // Черта на пороге горит ровно тогда, когда зона прохода пропускает.
+    static void Threshold()
+    {
+        TestWorld.Create();
+        var root = new GameObject("gear");
+        var wheel = root.AddComponent<LoopMechanism>();
+        var zero = new Vector3[5];
+        wheel.positions = zero;
+        wheel.holds = new float[5];
+        wheel.moves = new[] { 1f, 1f, 1f, 1f, 0f };
+        wheel.angles = new[] { 0f, 90f, 180f, 270f, 360f };
+        wheel.pingPong = false;
+        wheel.lockable = 2;
+        wheel.tolerance = 0.28f;
+        wheel.Init();
+        var gate = root.AddComponent<MechanismGate>();
+        gate.mechanism = wheel;
+        gate.openPose = 2;
+        gate.needLock = false;
+        var signal = root.AddComponent<GateSignal>();
+        signal.gate = gate;
+        signal.open = new GameObject("open");
+        signal.shut = new GameObject("shut");
+        bool Lit()
+        {
+            signal.Show();
+            Check(signal.open.activeSelf != signal.shut.activeSelf, "на пороге ровно один сигнал");
+            return signal.open.activeSelf;
+        }
+        wheel.Tick(0.6f);
+        TimeController.Stop(5f);
+        Check(!Lit(), "стоп мимо просвета: порог закрыт, положение " + wheel.Pose.ToString("0.00"));
+        TimeController.Clear();
+        wheel.Tick(1.4f);
+        Check(wheel.Near(2) && !Lit(), "просвет внизу на ходу: порог ещё закрыт");
+        TimeController.Stop(5f);
+        Check(Lit(), "стоп у просвета: порог открыт");
+        TimeController.Clear();
+        Check(!Lit(), "время пошло: порог снова закрыт");
+        var duck = new GameObject("duck").AddComponent<CameraDuck>();
+        Check(duck.Limit(new Vector3(0, 2.8f, 0)).y < 2.11f && Mathf.Approximately(duck.Limit(new Vector3(0, 2.8f, 5f)).y, 2.8f)
+            && Mathf.Approximately(duck.Limit(new Vector3(0, 1.5f, 0)).y, 1.5f), "камера приседает под ступицей и только там");
     }
 
     static void Upgrades()

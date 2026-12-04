@@ -266,6 +266,11 @@ public partial class Autopilot
 
     IEnumerator Records(Func<string, IEnumerator> go, Action open)
     {
+        // С новой игры: ракурсы выше могли пройти шестерню, а записи нужна непройденная.
+        M.NewGame();
+        yield return Wait(1f);
+        M.UI.SkipCutscene();
+        CloseDialogs();
         // Первый зал мастерской: пустой, ровный пол, никто не ходит перед камерой.
         yield return go("workshop");
         open();
