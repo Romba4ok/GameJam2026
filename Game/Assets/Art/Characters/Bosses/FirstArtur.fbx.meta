@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: BS_Boots
+    second: {fileID: 2100000, guid: cb7ee1199ffe3144e9a69cf813b0cbce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_Brass
+    second: {fileID: 2100000, guid: 8e96666aab9a30c43bc2337581ccd4a5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: BS_Coat
     second: {fileID: 2100000, guid: 939ed0b7f8e60a94f88ef4dd8b62714a, type: 2}
   - first:
@@ -17,6 +27,31 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: BS_EyeGlow
+    second: {fileID: 2100000, guid: 36cc248ae40bb9a47bef42836ab20d22, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_GloveLeather
+    second: {fileID: 2100000, guid: c8ac759f14ce2a942899c01d4e10d1ee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_HatFelt
+    second: {fileID: 2100000, guid: d6d52b1d9267ea9438f57212b048da5f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_LeatherCoat
+    second: {fileID: 2100000, guid: 36472ad9801b5714588370f0f9dc039f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_PaleSkin
+    second: {fileID: 2100000, guid: 9e53a92b7d034cb45919f65c25b6bbf6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: BS_Rift
     second: {fileID: 2100000, guid: 5fb1cce100bb4584ca60bac0d5eae682, type: 2}
   - first:
@@ -24,6 +59,16 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: BS_Skin
     second: {fileID: 2100000, guid: 739e10eae95ccd245baad1e84d14e79d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_Strap
+    second: {fileID: 2100000, guid: 6720bb9e3ba17d24c8854d69f833a6d9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: BS_Trousers
+    second: {fileID: 2100000, guid: ec401739c6c7b554c8b92717ebd75f5a, type: 2}
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
@@ -54,6 +99,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: WS_Brass
     second: {fileID: 2100000, guid: cded07a17d7ad894a9026642d6526023, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WS_Dial
+    second: {fileID: 2100000, guid: 28b62b0257e39d648bec69f33f7ae267, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

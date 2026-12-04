@@ -158,7 +158,33 @@ def page():
 
 KINDS = {"Water": water, "Wood": wood, "Stone": stone, "Plaster": plaster, "Metal": metal, "Fabric": fabric, "Leather": leather}
 # Новые виды идут после тумана: так шум старых текстур не меняется.
-LATE = {"Porcelain": porcelain, "TornCloth": rag, "Page": page}
+def worn_leather():
+    """Потёртая кожа пальто Первого Артура: пятна, зерно, поперечные складки и светлые затёртые места."""
+    grain = noise(0.004)
+    mottle = noise(0.12)
+    folds = -np.exp(-(noise(0.25, aniso=(1.0, 0.22), power=4.0) / 0.5) ** 2)  # тёмные заломы поперёк
+    creases = -np.abs(noise(0.01))
+    scuff = np.clip(noise(0.06) - 1.1, 0, None)
+    shade = 0.88 + 0.05 * mottle + 0.015 * grain + 0.07 * folds + 0.015 * creases + 0.14 * scuff
+    return shade, grain * 0.3 + folds * 2 + creases * 0.4, 0.12
+
+
+def aged_brass():
+    """Старая латунь: штрихи, тёмная патина в углублениях, светлые натёртые места."""
+    brush = noise(0.001, aniso=(1.0, 0.02))
+    patina = np.clip(noise(0.06) - 0.5, 0, None)
+    pits = (noise(0.006) > 2.4).astype(float)
+    shade = 0.93 + 0.03 * brush - 0.08 * patina - 0.08 * pits + 0.03 * noise(0.2)
+    return shade, brush * 0.5 - patina * 0.5 - pits, 0.06
+
+
+def felt():
+    fuzz = noise(0.0015)
+    shade = 0.9 + 0.04 * fuzz + 0.05 * noise(0.1)
+    return shade, fuzz, 0.15
+
+
+LATE = {"Porcelain": porcelain, "TornCloth": rag, "Page": page, "WornLeather": worn_leather, "AgedBrass": aged_brass, "Felt": felt}
 
 
 def fog_wall(out):

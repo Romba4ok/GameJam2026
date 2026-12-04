@@ -59,6 +59,9 @@ def collect(path):
 # Текстура поверхности по словам в имени материала (первое совпадение) и размер одной плитки текстуры в метрах.
 # Светящимся и прозрачным текстура не нужна; кожа, волосы, бумага, книги и мелкие детали остаются гладкими.
 TEXTURES = [
+    ("WornLeather", ("BS_LeatherCoat", "BS_GloveLeather", "BS_Boots", "BS_Strap"), 0.9),
+    ("AgedBrass", ("BS_Brass",), 0.3),
+    ("Felt", ("BS_HatFelt",), 0.3),
     ("Porcelain", ("FacelessSkin", "Porcelain"), 0.45),
     ("TornCloth", ("FacelessRag",), 0.4),
     ("Water", ("Puddle",), 1.5),
@@ -105,4 +108,5 @@ def main():
     print("MATERIALS", len(data))
 
 
-main()
+if __name__ == "__main__":
+    main()
