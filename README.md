@@ -23,6 +23,7 @@ Unity 6000.0.62f1, C#, Windows. Музыка, звуки и сюжет свои;
 
 ## Скачать (Windows)
 
+- **Игра на джеме:** [The Thirteenth Hour на Dungeon Game Jam](https://itch.io/jam/dungeon-game-jam-su-2026/rate/5523498) ([страница на itch.io](https://romba4ok.itch.io/the-thirteenth-hour))
 - **Игра:** [TheThirteenthHour.zip](https://github.com/Romba4ok/GameJam2026/releases/download/v1.0/TheThirteenthHour.zip) ([страница релиза](https://github.com/Romba4ok/GameJam2026/releases/tag/v1.0))
 - Тестовые сборки с меню тестировщика (F10): [все выпуски](https://github.com/Romba4ok/GameJam2026/releases)
 
