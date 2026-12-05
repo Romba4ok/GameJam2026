@@ -18,6 +18,8 @@ public class Atmosphere : MonoBehaviour
     ParticleSystem.Particle[] buffer = new ParticleSystem.Particle[512];
     float nextTrail;
     bool wasRewinding;
+    float scale = 1f, spent; // разрешение 3D в долях экрана и окно замера
+    int frames;
 
     void Awake()
     {
@@ -43,10 +45,9 @@ public class Atmosphere : MonoBehaviour
 
     void Update()
     {
-        // На слабой видеокарте больше всего стоит число точек; надписи и окна остаются в полном разрешении.
         // В редакторе не трогаем: правка настроек конвейера осела бы в файле.
         if (!Application.isEditor && GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
-            pipeline.renderScale = LowQuality ? 0.7f : 1f;
+            pipeline.renderScale = Resolution();
         var dt = Time.unscaledDeltaTime;
         stop.weight = Mathf.MoveTowards(stop.weight, TimeController.Stopped ? 1 : 0, dt * 5f);
         slow.weight = Mathf.MoveTowards(slow.weight, TimeController.Slowed && !TimeController.Stopped ? 1 : 0, dt * 2.5f);
@@ -68,6 +69,37 @@ public class Atmosphere : MonoBehaviour
         }
         Reverse();
         Trails();
+    }
+
+    // На слабой видеокарте больше всего стоит число точек: кадров мало — 3D считаем в меньшем разрешении,
+    // хватает с запасом — возвращаем. Надписи и окна всегда в полном.
+    float Resolution()
+    {
+        if (LowQuality) return 0.7f;
+        var dt = Time.unscaledDeltaTime;
+        // Меню, загрузка, свёрнутое окно и разовые зависания о скорости игры не говорят.
+        if (!Main.I || Main.I.UI.InMainMenu || Main.I.Busy || !Application.isFocused || dt > 0.5f) spent = frames = 0;
+        else
+        {
+            spent += dt;
+            frames++;
+        }
+        if (spent < 2f) return scale;
+        var next = NextScale(scale, frames / spent, Screen.height);
+        if (next != scale) Debug.Log($"Разрешение 3D: {next:0.00} от экрана (было {frames / spent:0} к/с)");
+        scale = next;
+        spent = frames = 0;
+        return scale;
+    }
+
+    // Шаг на 0,1. Ниже 600 строк и 0,6 экрана не опускаемся; вверх — только если и после шага останется запас,
+    // иначе картинка «дышала» бы туда-сюда.
+    public static float NextScale(float scale, float fps, int height)
+    {
+        var floor = Mathf.Clamp(600f / height, 0.6f, 1f);
+        if (fps < 28f) return Mathf.Max(floor, scale - 0.1f);
+        var up = Mathf.Min(1f, scale + 0.1f);
+        return fps * scale * scale / (up * up) > 33f ? up : scale;
     }
 
     // Пыль и обломки во время перемотки летят обратно.

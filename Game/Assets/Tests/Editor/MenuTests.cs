@@ -6,7 +6,7 @@ using static TestRunner;
 
 public static class MenuTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite), ("inventory-ui", InventorySuite), ("quest-ui", QuestSuite), ("hud-ui", HudTests.Suite) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("menu", MenuSuite), ("graphics", GraphicsSuite), ("inventory-ui", InventorySuite), ("quest-ui", QuestSuite), ("hud-ui", HudTests.Suite) };
 
     static void InventorySuite()
     {
@@ -105,6 +105,32 @@ public static class MenuTests
         var last = Quests.All[Quests.All.Length - 1];
         Check(s.Quests.Current() == null && QuestLog.Listed(s.Quests).Count == Quests.All.Length && QuestLog.Pick(s.Quests, "") == last.id && closed == Quests.All.Length,
             "все дела закрыты: активных нет, выбрано последнее выполненное");
+    }
+
+    // Разрешение 3D подстраивается под скорость и не скачет туда-сюда.
+    static void GraphicsSuite()
+    {
+        float Settle(float start, Func<float, float> fps, int height, out int changes)
+        {
+            var scale = start;
+            changes = 0;
+            for (var i = 0; i < 40; i++)
+            {
+                var next = Atmosphere.NextScale(scale, fps(scale), height);
+                if (i >= 20 && next != scale) changes++;
+                scale = next;
+            }
+            return scale;
+        }
+        var strong = Settle(1f, s => 120f, 1080, out _);
+        Check(strong == 1f, "на сильной видеокарте разрешение полное");
+        var weak = Settle(1f, s => 7f / (s * s), 1080, out var jumps);
+        Check(Mathf.Abs(weak - 0.6f) < 0.01f && jumps == 0, "на слабой опускается до 0,6 и стоит: " + weak);
+        var middle = Settle(1f, s => 25f / Mathf.Pow(s, 1.6f), 1080, out jumps);
+        Check(middle > 0.65f && middle < 0.95f && jumps == 0, "на средней находит один уровень: " + middle);
+        Check(Mathf.Abs(Settle(0.6f, s => 60f, 1080, out _) - 1f) < 0.01f, "с запасом кадров возвращается к полному");
+        var small = Settle(1f, s => 7f, 720, out _);
+        Check(Mathf.Abs(small - 600f / 720f) < 0.01f, "в окне 720p ниже 600 строк не опускается: " + small);
     }
 
     static void MenuSuite()
