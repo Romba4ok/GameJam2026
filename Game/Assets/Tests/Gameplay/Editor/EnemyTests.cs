@@ -94,10 +94,14 @@ public static class EnemyTests
     {
         GameObject Load(string path) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Art/{path}.fbx");
         var folders = new[] { "Assets/Art/Characters/Artur", "Assets/Art/Characters/Bosses", "Assets/Art/Characters/Enemies", "Assets/Art/Characters/People", "Assets/Art/Locations", "Assets/Art/Props" };
-        var bare = AssetDatabase.FindAssets("t:Model", folders).Select(AssetDatabase.GUIDToAssetPath)
+        // Модель героя «Артур (II)» лежит у художника без материалов: они назначаются в префабе (SceneBuilder.Hero).
+        var bare = AssetDatabase.FindAssets("t:Model", folders).Select(AssetDatabase.GUIDToAssetPath).Where(path => !path.Contains("/SecondArtur/"))
             .Where(path => AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<Renderer>(true)
                 .Any(r => r.sharedMaterials.Any(m => !m || !AssetDatabase.GetAssetPath(m).StartsWith("Assets/Art/Materials/")))).ToArray();
         Check(bare.Length == 0, "модели используют материалы URP из Art/Materials: " + string.Join(", ", bare));
+        var own = GameplayConfig.Current.heroModel.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).ToArray();
+        Check(own.Length > 0 && own.All(m => m && AssetDatabase.GetAssetPath(m).EndsWith(".mat") && m.shader.name.StartsWith("Universal Render Pipeline")),
+            "у героя все материалы свои, URP");
         bool Has(string model, string part) => Fx.Find(Load(model).transform, part);
         Check(Has("Characters/People/Constable", "Light_Warm") && Has("Characters/People/Eleanor", "Arm_R")
               && Has("Characters/People/Witness", "Afterimage_1") && Has("Characters/People/Witness", "Afterimage_2"), "люди: фонарь констебля и повторы свидетеля");

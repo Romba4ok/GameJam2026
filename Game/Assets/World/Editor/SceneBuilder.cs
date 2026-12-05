@@ -221,7 +221,7 @@ public static partial class SceneBuilder
         Link(ref balance.ammoNormal, "Weapons/Vanderbilt/Ammo_Normal.fbx");
         Link(ref balance.ammoTemporal, "Weapons/Vanderbilt/Ammo_Temporal.prefab");
         Link(ref balance.ammoEcho, "Weapons/Vanderbilt/Ammo_Echo.prefab");
-        Link(ref balance.heroModel, "Characters/Reginald/Reginald.prefab");
+        balance.heroModel = HeroPrefab();
         Link(ref balance.bossModel, "Characters/Bosses/FirstArtur.fbx");
         Link(ref balance.clockworkModel, "Characters/Enemies/Clockwork.fbx");
         Link(ref balance.facelessModel, "Characters/Enemies/Faceless.fbx");

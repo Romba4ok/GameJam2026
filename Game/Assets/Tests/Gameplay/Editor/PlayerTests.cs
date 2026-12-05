@@ -338,7 +338,9 @@ public static class PlayerTests
         p.Model.Animate(true, false, false, p.Gun, 1f);
         var head = Fx.Find(p.transform, "Head").position.y;
         Check(p.Model.Muzzle.position.y < head - 0.15f, "выстрел идёт из пистолета у груди, а не от головы: дуло " + p.Model.Muzzle.position.y + ", голова " + head);
-        Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.32f,
+        // Не перевёрнут: дуло выше кисти, а верх револьвера смотрит вверх. Порог высоты общий для обеих моделей героя.
+        Check(p.Model.Muzzle.name == "Muzzle" && p.Model.Muzzle.position.z > 0.75f && p.Model.Muzzle.position.y > 1.28f
+            && p.Model.Muzzle.position.y > Fx.Find(p.transform, "RightHand").position.y && p.Model.Muzzle.up.y > 0.9f,
             "в поднятой руке дуло смотрит вперёд, револьвер не перевёрнут: " + p.Model.Muzzle.position);
         Check(Loaded() == 6, "в барабане видно 6 патронов");
         var cane = p.GetComponentsInChildren<Transform>(true).First(t => t.name == "Cane");

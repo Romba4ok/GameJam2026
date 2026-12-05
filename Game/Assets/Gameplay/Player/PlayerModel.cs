@@ -1,7 +1,7 @@
 using System.Linq;
 using UnityEngine;
 
-// Главный герой: модель Reginald Vanderbilt из Assets/Art. Своих анимаций у неё нет, поэтому кости
+// Главный герой: модель «Артур (II)» из Assets/Art (префаб собирает SceneBuilder.Hero). Её клипы не подключены, кости
 // гуманоидного скелета поворачиваются кодом в осях модели относительно позы T.
 public class PlayerModel : MonoBehaviour
 {

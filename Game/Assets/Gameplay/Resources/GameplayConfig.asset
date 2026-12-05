@@ -55,7 +55,7 @@ MonoBehaviour:
   ammoNormal: {fileID: 919132149155446097, guid: 02b9d9ae3c10b5648af176855b007686, type: 3}
   ammoTemporal: {fileID: 230115474952117756, guid: f5c27bc7edd741b4ca474a2b40fa3203, type: 3}
   ammoEcho: {fileID: 718538019224208257, guid: c100a14bae214584fa1276b18ad72b9c, type: 3}
-  heroModel: {fileID: 828308656741861297, guid: 63326d2d883a1644fbd8b7dbe6ed6735, type: 3}
+  heroModel: {fileID: 5493847436847956319, guid: 6836754eb0bcd374b8b1ae9d365642cc, type: 3}
   bossModel: {fileID: 919132149155446097, guid: 33aa13fbf2b4b3847b20dcd53fffada2, type: 3}
   clockworkModel: {fileID: 919132149155446097, guid: c84f3353fbf440d42859e48384dd28e8, type: 3}
   facelessModel: {fileID: 919132149155446097, guid: 34e4a6a67a2b5cc468a0f819edb23235, type: 3}
