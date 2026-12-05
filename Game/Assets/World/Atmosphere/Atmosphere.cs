@@ -12,6 +12,8 @@ public class Atmosphere : MonoBehaviour
         set => PlayerPrefs.SetInt("gfx_low", value ? 1 : 0);
     }
 
+    public static bool Baseline; // замеры "-fps -before": картинка считается как в сборке 25
+
     Volume stop, slow, rewind, echo;
     readonly List<ParticleSystem> reversing = new List<ParticleSystem>();
     readonly Dictionary<Enemy, Vector3> trails = new Dictionary<Enemy, Vector3>();
@@ -64,6 +66,7 @@ public class Atmosphere : MonoBehaviour
             player.View.Lens.cullingMask = hidden ? 0 : ~0;
             data.renderPostProcessing = !LowQuality && !hidden;
             data.renderShadows = !LowQuality && !hidden;
+            data.SetRenderer(LowQuality && !Baseline ? 1 : 0); // у простой графики рендерер без затенения в углах (SSAO)
             // Там, где нет крыши, видно небо: красим его в цвет тумана локации.
             player.View.Lens.backgroundColor = RenderSettings.fogColor;
         }
@@ -76,6 +79,7 @@ public class Atmosphere : MonoBehaviour
     float Resolution()
     {
         if (LowQuality) return 0.7f;
+        if (Baseline) return 1f;
         var dt = Time.unscaledDeltaTime;
         // Меню, загрузка, свёрнутое окно и разовые зависания о скорости игры не говорят.
         if (!Main.I || Main.I.UI.InMainMenu || Main.I.Busy || !Application.isFocused || dt > 0.5f) spent = frames = 0;
