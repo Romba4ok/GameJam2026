@@ -6,7 +6,7 @@ using static TestRunner;
 
 public static class EnemyTests
 {
-    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.stuck", Stuck), ("enemies.models", Models), ("world.models", World), ("animation.enemies", Motion) };
+    public static (string, Action)[] Suites => new (string, Action)[] { ("enemies.ai", Brain), ("enemies.kinds", Kinds), ("enemies.stuck", Stuck), ("enemies.gap", Gap), ("enemies.models", Models), ("world.models", World), ("animation.enemies", Motion) };
 
     // Первый Артур, касающийся стены, уходит от неё, а не дрожит на месте.
     static void Stuck()
@@ -28,6 +28,22 @@ public static class EnemyTests
             heading = x;
         });
         Check(Vector3.Distance(boss.transform.position, start) > 1f && turns <= 3, $"у стены уходит в сторону без дрожи: разворотов {turns}");
+    }
+
+    // Через провал враг не идёт, пока на нём нет моста.
+    static void Gap()
+    {
+        var p = TestWorld.Create();
+        TestWorld.Box(new Vector3(0, 9.5f, 0), new Vector3(8, 1, 8));  // берег героя: z до 4
+        TestWorld.Box(new Vector3(0, 9.5f, 12), new Vector3(8, 1, 8)); // берег врага: z от 8
+        p.SpawnAt(new Vector3(0, 10.05f, 2), Quaternion.identity, true);
+        var ghost = TestWorld.Enemy<Forgotten>("forgotten", new Vector3(0, 10, 10));
+        TestWorld.Run(p, 4f, dt => ghost.Tick(dt, p));
+        var edge = ghost.transform.position.z;
+        Check(edge > 7.8f && edge < 8.6f, "без моста враг останавливается у края: z " + edge.ToString("0.00"));
+        TestWorld.Box(new Vector3(0, 9.5f, 6), new Vector3(3, 1, 4.2f));
+        TestWorld.Run(p, 3f, dt => ghost.Tick(dt, p));
+        Check(ghost.transform.position.z < 6f, "по мосту враг идёт к герою: z " + ghost.transform.position.z.ToString("0.00"));
     }
 
     // Модели из Assets/Art: стоят на полу, смотрят вперёд (+Z) и сохранили части для анимации.

@@ -204,6 +204,8 @@ public abstract class Enemy : MonoBehaviour, IDamageable
     protected bool Blocked(Vector3 direction, float distance)
     {
         var from = transform.position + Vector3.up * 0.9f;
+        // Над провалом (мост ещё не перемотан) не ходит никто, даже призрак.
+        if (!Physics.Raycast(from + direction * distance, Vector3.down, 2f, ~0, QueryTriggerInteraction.Ignore)) return true;
         foreach (var hit in Physics.SphereCastAll(from, radius * 0.8f, direction, distance, ~0, QueryTriggerInteraction.Ignore))
         {
             if (hit.transform.IsChildOf(transform)) continue;

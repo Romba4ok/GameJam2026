@@ -330,6 +330,15 @@ public partial class Autopilot : MonoBehaviour
         P.Gun.Take(100); // патроны в игре конечны, а проверяем мы механику
     }
 
+    // Что заслоняет врага от пули; null — путь чист.
+    static string Cover(Enemy enemy)
+    {
+        var chest = At + Vector3.up * 1.4f;
+        var way = enemy.Centre - chest;
+        return Ballistics.First(chest, way.normalized, way.magnitude + 1f, P.transform, out var hit) && hit.collider.GetComponentInParent<Enemy>() != enemy
+            ? $"{hit.collider.transform.root.name}/{hit.collider.name} в {hit.point}" : null;
+    }
+
     // Стреляет настоящим револьвером; перед Часовым и якорями пользуется остановкой времени.
     IEnumerator Fight(string id)
     {
@@ -342,16 +351,15 @@ public partial class Autopilot : MonoBehaviour
             if (Time.realtimeSinceStartup > until)
             {
                 // Что стоит на пути пули: без этого промахи не разобрать по логу.
-                var chest = At + Vector3.up * 1.4f;
-                var way = enemy.Centre - chest;
-                var met = Ballistics.First(chest, way.normalized, way.magnitude + 1f, P.transform, out var hit) ? $"{hit.collider.transform.root.name}/{hit.collider.name} в {hit.point}" : "ничего";
-                Fail($"враг не побеждён: {id}, здоровье {enemy.Health:0}, выстрелов {shots}; враг {enemy.transform.position}, {enemy.Current}, на линии: {met}");
+                Fail($"враг не побеждён: {id}, здоровье {enemy.Health:0}, выстрелов {shots}; враг {enemy.transform.position}, {enemy.Current}, на линии: {Cover(enemy) ?? "ничего"}");
                 yield break;
             }
             CloseDialogs();
             Sustain();
             Vector3? aim = enemy.Centre;
-            if (enemy is Clockwork guard)
+            // За преградой не стреляем и время не держим: замерший за плитой враг сам оттуда не выйдет.
+            if (Cover(enemy) != null) aim = null;
+            else if (enemy is Clockwork guard)
             {
                 if (!guard.CoreOpen) aim = null;
                 else if (!TimeController.Stopped) P.TryStopTime();
@@ -1978,10 +1986,11 @@ public partial class Autopilot : MonoBehaviour
         Check(At.z < 18f && At.y > -1f, "через провал не пройти, падение возвращает к входу");
         Sustain();
         yield return Use("Локальная перемотка");
+        // Забытый ждёт за провалом и идёт навстречу по вернувшемуся мосту: тогда пора стрелять, а не упираться в него.
+        yield return Walk(0, 20, () => Foe("forgotten_1") is Enemy near && Vector3.Distance(At, near.transform.position) < 2f);
+        yield return Fight("forgotten_1");
         yield return Walk(0, 20);
         Check(At.y > -0.5f && S.Has("bridge_restored"), "мост перемотан и держит игрока");
-        yield return Walk(0, 21, () => Foe("forgotten_1") is Enemy near && Vector3.Distance(At, near.transform.position) < 2f);
-        yield return Fight("forgotten_1");
         yield return Use("Редкое воспоминание");
         yield return Use("История болезни");
         Check(S.Inventory.Count("memory_lullaby") == 1, "редкое воспоминание найдено");
