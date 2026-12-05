@@ -14,6 +14,8 @@
 Модель персонажа Reginald Vanderbilt и трости (`Game/Assets/Art/Characters/Reginald/`) построена скриптом `tools/blender/reginald_character.py` в Blender с помощью Claude (ИИ) по концепт-листу «Reginald Vanderbilt».
 Модель главного героя «Артур (II)» (в ветке художника — финальный босс) и его анимации (`Game/Assets/Art/Characters/Bosses/SecondArtur/`) построены скриптами `tools/blender/arthur_character.py`, `arthur_boss_anim.py` и `arthur_export_unity.py` в Blender с помощью Claude (ИИ) по эскизу «Артур (II)»; лицо по фотографии, предоставленной участником команды.
 
+Музыка меню, кабинета и Лондона (`Game/Assets/World/Atmosphere/Resources/Music/`) — собственная композиция, написанная и синтезированная скриптом `tools/music/make_music.py` с помощью Claude (ИИ); чужих записей и сэмплов нет. Разрешает ли джем такую музыку, нужно подтвердить.
+
 Вывески над дверями (`World/Placeholder/Textures/sign_*.png`) рисует `tools/visuals/gen_signs.py`, написанный с помощью Claude (ИИ), по образцу, присланному Romba4ok.
 Окна и разговоры (`Papers/ui_*.png`: рамка, кнопки, портреты Элеоноры, констебля и Первого Артура, предметы, экран концовки) вырезаны скриптом `tools/menu/prepare_windows.py` из макетов, присланных Romba4ok (чем они сгенерированы и разрешены ли джемом, нужно подтвердить). Отпечаток ладони `palm.png` рисует `tools/visuals/gen_palm.py`, написанный с помощью Claude (ИИ).
 

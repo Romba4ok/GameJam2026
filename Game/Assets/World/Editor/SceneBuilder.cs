@@ -234,6 +234,7 @@ public static partial class SceneBuilder
         balance.facelessIdle = Clip("Characters/Enemies/Faceless.fbx", "Sway");
         balance.facelessWalk = Clip("Characters/Enemies/Faceless.fbx", "Walk");
         balance.facelessAttack = Clip("Characters/Enemies/Faceless.fbx", "Attack");
+        balance.eleanorWalk = HeroineWalk();
         balance.eaterIdle = Clip("Characters/Enemies/Animations/TimeEater_Idle.anim");
         balance.eaterWalk = Clip("Characters/Enemies/Animations/TimeEater_Walk.anim");
         balance.eaterAttack = Clip("Characters/Enemies/Animations/TimeEater_Attack.anim");

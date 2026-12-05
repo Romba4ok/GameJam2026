@@ -34,6 +34,14 @@ public class Lively : MonoBehaviour
     Gait kneed; // у кого есть колени и стопы, тот ставит ногу на пол так же, как Артур
     bool ready;
 
+    public const float WalkCycle = 1.04f; // метров за два шага клипа: 32 кадра при 24 к/с и 0,78 м/с
+    AnimationClip clip;       // настоящая ходьба (пока только у Элеоноры)
+    Transform figure;
+    Transform[] bones;
+    Vector3[] homes, posed;
+    Quaternion[] rests, turns;
+    float walked;
+
     void Init()
     {
         if (ready) return;
@@ -53,6 +61,18 @@ public class Lively : MonoBehaviour
         reticule = Make("Eleanor_Reticule");
         echoes = new[] { Make("Afterimage_1"), Make("Afterimage_1_Arm_R"), Make("Afterimage_2"), Make("Afterimage_2_Arm_R") };
         if (kneeLeft.t && Fx.Find(transform, "LeftFoot")) kneed = new Gait(transform.parent, transform, 0.62f);
+        var walker = reticule.t ? GetComponentInChildren<Animator>(true) : null; // ридикюль есть только у Элеоноры
+        clip = walker && GameplayConfig.Current ? GameplayConfig.Current.eleanorWalk : null;
+        if (clip)
+        {
+            figure = walker.transform;
+            bones = figure.GetComponentsInChildren<Transform>(true);
+            homes = bones.Select(b => b.localPosition).ToArray();
+            rests = bones.Select(b => b.localRotation).ToArray();
+            posed = new Vector3[bones.Length];
+            turns = new Quaternion[bones.Length];
+            kneed = null;
+        }
         var hip = legLeft.t ? legLeft.t.position.y - transform.parent.position.y : 0;
         legLong = hip > 0.3f ? hip : 0.8f;
         rest = transform.localPosition;
@@ -66,7 +86,8 @@ public class Lively : MonoBehaviour
     {
         Init();
         last = transform.parent.position;
-        gait = Offer = 0;
+        gait = Offer = walked = 0;
+        Rest();
         kneed?.Reset();
     }
 
@@ -85,6 +106,7 @@ public class Lively : MonoBehaviour
         Init();
         if (dt <= 0) return; // время остановлено: поза замирает
         time += dt;
+        Rest();
         var at = transform.parent.position;
         var moved = new Vector2(at.x - last.x, at.z - last.z).magnitude;
         last = at;
@@ -94,6 +116,7 @@ public class Lively : MonoBehaviour
         var heavy = manner == "heavy";
         var rigid = legLeft.t && !kneeLeft.t; // нога одной деталью от бедра
         var wide = Mathf.Sin((heavy ? 19f : 22f) * Mathf.Deg2Rad);
+        walked += moved;
         stride += moved * (rigid ? Mathf.PI / (2f * legLong * wide) : Stride); // опорная стопа едет под тазом со скоростью хода
 
         var t = time;
@@ -142,12 +165,13 @@ public class Lively : MonoBehaviour
         }
         var tremble = nervous ? Mathf.Sin(t * 23f) * 0.5f : 0;
 
+        var made = clip ? 0 : gait; // у клипа свой наклон и покачивание
         transform.localRotation = turned * Quaternion.Euler(
-            gait * (heavy ? 5f : 4f) + talk * Mathf.Sin(t * 4.1f) * 1.4f + breath * 0.35f,
+            made * (heavy ? 5f : 4f) + talk * Mathf.Sin(t * 4.1f) * 1.4f + breath * 0.35f,
             look + talk * Mathf.Sin(t * 1.3f) * 4f,
-            shift * 1.3f * (1 - gait) + step * (skirt ? 3.5f : 1.2f) * gait + tremble);
+            shift * 1.3f * (1 - gait) + step * (skirt ? 3.5f : 1.2f) * made + tremble);
         var under = (1f - 4f * Mathf.Repeat(turn, 0.5f)) * wide; // синус угла опорной ноги: расставил — таз ниже
-        transform.localPosition = rest + Vector3.up * (gait * (rigid ? -legLong * (1f - Mathf.Sqrt(1f - under * under)) : Mathf.Abs(step) * 0.035f));
+        transform.localPosition = rest + Vector3.up * (made * (rigid ? -legLong * (1f - Mathf.Sqrt(1f - under * under)) : Mathf.Abs(step) * 0.035f));
         transform.localScale = new Vector3(1, 1 + breath * 0.006f, 1);
 
         var axis = transform.right;
@@ -156,7 +180,7 @@ public class Lively : MonoBehaviour
             Swing(legLeft, axis, turn, wide);
             Swing(legRight, axis, turn + 0.5f, wide);
         }
-        else if (kneed == null)
+        else if (kneed == null && !clip)
         {
             legLeft.Pose(axis, step * 17f * gait);
             legRight.Pose(axis, -step * 17f * gait);
@@ -185,10 +209,34 @@ public class Lively : MonoBehaviour
             echoes[i * 2 + 1].Pose(axis, -35f - Mathf.Sin(Mathf.Floor(late * 7f) * 0.9f) * 30f);
         }
 
+        if (clip) Stroll();
         if (kneed == null) return;
         kneed.Tick(dt);
         transform.localPosition = rest + Vector3.down * kneed.Drop(dt);
         kneed.Pose(1f);
+    }
+
+    // Кости в позе покоя: клип пишет и те, которых коды поз не касаются.
+    void Rest()
+    {
+        if (!clip) return;
+        for (var i = 1; i < bones.Length; i++) { bones[i].localPosition = homes[i]; bones[i].localRotation = rests[i]; }
+    }
+
+    // Ходьба из клипа поверх позы: фаза идёт по пройденному пути, поэтому стопы не скользят.
+    void Stroll()
+    {
+        if (gait <= 0) return;
+        for (var i = 0; i < bones.Length; i++) { posed[i] = bones[i].localPosition; turns[i] = bones[i].localRotation; }
+        clip.SampleAnimation(figure.gameObject, Mathf.Repeat(walked / WalkCycle, 1f) * clip.length);
+        bones[0].localPosition = posed[0];
+        bones[0].localRotation = turns[0];
+        for (var i = 1; i < bones.Length; i++)
+        {
+            var share = Offer > 0 && armRight.t && bones[i].IsChildOf(armRight.t) ? 0 : gait; // вытянутая рука остаётся вытянутой
+            bones[i].localPosition = Vector3.Lerp(posed[i], bones[i].localPosition, share);
+            bones[i].localRotation = Quaternion.Slerp(turns[i], bones[i].localRotation, share);
+        }
     }
 
     // Нога без колена: где стопа вдоль хода (1 впереди, -1 сзади). Полцикла опора — ровный проезд назад,

@@ -102,6 +102,23 @@ public static class EnemyTests
         var own = GameplayConfig.Current.heroModel.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials).ToArray();
         Check(own.Length > 0 && own.All(m => m && AssetDatabase.GetAssetPath(m).EndsWith(".mat") && m.shader.name.StartsWith("Universal Render Pipeline")),
             "у героя все материалы свои, URP");
+        var lady = UnityEngine.Object.Instantiate(Load("Characters/Eleanor/Eleanor"));
+        var step = GameplayConfig.Current.eleanorWalk;
+        var feet = new[] { "LeftFoot", "RightFoot" }.Select(n => Fx.Find(lady.transform, n)).ToArray();
+        var spread = 0f;
+        var low = 9f;
+        var high = -9f;
+        for (var i = 0; step && i < 16; i++)
+        {
+            step.SampleAnimation(lady, step.length * i / 16f);
+            spread = Mathf.Max(spread, Mathf.Abs(feet[0].position.z - feet[1].position.z));
+            var floor = Mathf.Min(feet[0].position.y, feet[1].position.y);
+            low = Mathf.Min(low, floor);
+            high = Mathf.Max(high, floor);
+        }
+        Check(step && spread > 0.25f && spread < 0.9f && low > -0.02f && high < 0.22f,
+            $"ходьба Элеоноры: ноги шагают ({spread:0.00} м), опорная стопа у пола ({low:0.00}..{high:0.00})");
+        UnityEngine.Object.DestroyImmediate(lady);
         bool Has(string model, string part) => Fx.Find(Load(model).transform, part);
         Check(Has("Characters/People/Constable", "Light_Warm") && Has("Characters/People/Eleanor", "Arm_R")
               && Has("Characters/People/Witness", "Afterimage_1") && Has("Characters/People/Witness", "Afterimage_2"), "люди: фонарь констебля и повторы свидетеля");

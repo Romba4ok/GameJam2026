@@ -70,5 +70,6 @@ MonoBehaviour:
   facelessIdle: {fileID: 7400000, guid: 129370e728d97344fae752b810a613f9, type: 2}
   facelessWalk: {fileID: 7400000, guid: 53d27f08a1332d94194a6efe9043a706, type: 2}
   facelessAttack: {fileID: 7400000, guid: bd6675b58a629314e943007d06b2b900, type: 2}
+  eleanorWalk: {fileID: 7400000, guid: 553d0cfae34af154493b3c0dc9a0c842, type: 2}
   energyPerKill: 15
   energyPerTimeEater: 30

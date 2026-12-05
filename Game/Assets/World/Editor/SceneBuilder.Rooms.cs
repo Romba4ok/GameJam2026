@@ -248,6 +248,34 @@ public static partial class SceneBuilder
         return model;
     }
 
+    // Клип художника гуманоидный, а фигуры ходят без аниматора (позы кодом): в копии FBX читаем его как кости.
+    static AnimationClip HeroineWalk()
+    {
+        const string copy = "Assets/Gameplay/Animations/EleanorWalkSource.fbx", to = "Assets/Gameplay/Animations/Eleanor_Walk.anim";
+        System.IO.Directory.CreateDirectory("Assets/Gameplay/Animations");
+        AssetDatabase.DeleteAsset(copy);
+        AssetDatabase.CopyAsset("Assets/Art/Characters/Eleanor/Eleanor@Walk.fbx", copy);
+        var importer = (ModelImporter)AssetImporter.GetAtPath(copy);
+        importer.animationType = ModelImporterAnimationType.Legacy;
+        importer.SaveAndReimport();
+        var source = AssetDatabase.LoadAllAssetsAtPath(copy).OfType<AnimationClip>().FirstOrDefault(c => !c.name.StartsWith("__preview__"));
+        if (!source) { Debug.LogError("Нет клипа ходьбы Элеоноры"); return null; }
+        var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(to);
+        if (!clip) AssetDatabase.CreateAsset(clip = new AnimationClip(), to);
+        EditorUtility.CopySerialized(source, clip);
+        clip.name = "Eleanor_Walk";
+        clip.legacy = true;
+        clip.wrapMode = WrapMode.Loop;
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Characters/Eleanor/Eleanor.fbx").transform;
+        var paths = AnimationUtility.GetCurveBindings(clip).Select(b => b.path).Distinct().ToArray();
+        var lost = paths.Where(p => p != "" && !model.Find(p)).ToArray();
+        Debug.Log($"ХОДЬБА ЭЛЕОНОРЫ: костей {paths.Length}, не найдено {lost.Length}, длина {clip.length:0.00} с");
+        if (lost.Length > 0 || paths.Length == 0) Debug.LogError("Клип ходьбы не подходит к модели: " + string.Join(", ", lost.Take(5)));
+        EditorUtility.SetDirty(clip);
+        AssetDatabase.DeleteAsset(copy);
+        return clip;
+    }
+
     static System.Collections.Generic.Dictionary<string, Material> HeroineLooks()
     {
         var looks = new System.Collections.Generic.Dictionary<string, Material>();

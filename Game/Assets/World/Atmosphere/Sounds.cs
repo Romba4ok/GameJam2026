@@ -15,6 +15,10 @@ public class Sounds : MonoBehaviour
     float nextThunder = 9f, nextToll = 22f;
     AudioClip[] clips;
     readonly System.Collections.Generic.Dictionary<string, AudioClip> ambient = new System.Collections.Generic.Dictionary<string, AudioClip>();
+    // Темы меню, кабинета и Лондона (tools/music/make_music.py); в остальных локациях пока прежняя синтезированная.
+    public static readonly string[] Themes = { "theme_menu", "theme_office", "theme_london" };
+    readonly AudioSource[] themes = new AudioSource[3];
+    float quietUntil; // после стука музыка молчит, чтобы стук и голос вели сцену
     Vector3 lastStep;
     float walked, nextCreak = 2f;
 
@@ -158,6 +162,15 @@ public class Sounds : MonoBehaviour
             Make("cycle-rewind", 1.8f, t => ((t * (5f + 8f * t) % 1f < 0.1f ? Noise() * 0.35f + Wave(1500, t) * 0.35f : 0f) * (0.3f + 0.5f * t / 1.8f)
                 + Wave(70f + 55f * t, t) * 0.07f + Wave(180f + 190f * t, t) * t * t * 0.035f + Wave(784, t) * Struck(t, 1.45f, 7) * 0.12f) * Mathf.Min(1f, (1.8f - t) * 6f)),
         };
+        for (var i = 0; i < Themes.Length; i++)
+        {
+            themes[i] = gameObject.AddComponent<AudioSource>();
+            themes[i].outputAudioMixerGroup = musicGroup;
+            themes[i].clip = Resources.Load<AudioClip>("Music/" + Themes[i]);
+            themes[i].loop = true;
+            themes[i].playOnAwake = false;
+            themes[i].volume = 0;
+        }
         effects = gameObject.AddComponent<AudioSource>();
         effects.outputAudioMixerGroup = sfxGroup;
         effects.ignoreListenerPause = true;
@@ -196,6 +209,7 @@ public class Sounds : MonoBehaviour
         if (!main.Playing)
         {
             MenuMix();
+            Theme(0, 0.85f);
             return;
         }
         city.volume = 0;
@@ -211,7 +225,30 @@ public class Sounds : MonoBehaviour
         drone.pitch = main.LoadedLocation == "Cathedral" ? 1.35f : TimeController.Slowed ? 0.7f : 1f;
         tick.volume = stopped ? 0f : 0.5f;
         tick.pitch = TimeController.Slowed ? 0.5f : 1f;
+        var theme = place == "Office" ? 1 : place == "London" ? 2 : -1;
+        if (theme >= 0) music.volume = 0; // тема вместо прежней синтезированной музыки
+        var level = place == "Office" ? 0.65f : 0.8f;
+        var panel = main.UI.Panel;
+        if (main.UI.CutsceneId == "palm" || Time.unscaledTime < quietUntil) level = 0;
+        else if (panel == "sync") level *= 0.15f; // слышен колокол
+        else if (panel != "") level *= 0.5f;
+        if (stopped) level *= 0.15f;
+        Theme(theme, level * (1f - hush));
         foreach (var loop in new[] { rain, wind, music, drone, tick }) loop.volume *= 1f - hush;
+    }
+
+    // Плавный переход между темами; умолкшая встаёт на паузу и продолжает с того же места.
+    void Theme(int wanted, float level)
+    {
+        for (var i = 0; i < themes.Length; i++)
+        {
+            var source = themes[i];
+            if (!source.clip) continue;
+            var target = i == wanted ? level : 0f;
+            source.volume = Mathf.MoveTowards(source.volume, target, Time.unscaledDeltaTime * (target < source.volume ? 0.9f : 0.35f));
+            if (source.volume > 0 && !source.isPlaying) { source.UnPause(); if (!source.isPlaying) source.Play(); Debug.Log("МУЗЫКА: " + source.clip.name); }
+            else if (source.volume <= 0 && source.isPlaying) source.Pause();
+        }
     }
 
     // Главное меню: дождь, ветер, город, тиканье, редкие гром и колокол.
@@ -222,7 +259,7 @@ public class Sounds : MonoBehaviour
         city.volume = 0.55f;
         tick.volume = 0.32f + 0.68f * Hurry;
         tick.pitch = 1f + Hurry * 1.6f;
-        music.volume = 0.75f;
+        music.volume = themes[0].clip ? 0f : 0.75f;
         music.pitch = 1f;
         drone.volume = 0.45f;
         drone.pitch = 1f;
@@ -268,7 +305,9 @@ public class Sounds : MonoBehaviour
 
     public static void Knock()
     {
-        if (instance) instance.StartCoroutine(instance.Knocks());
+        if (!instance) return;
+        instance.quietUntil = Time.unscaledTime + 6f;
+        instance.StartCoroutine(instance.Knocks());
     }
 
     IEnumerator Knocks()

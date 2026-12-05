@@ -30,6 +30,7 @@ public class GameplayConfig : ScriptableObject
     public GameObject heroModel, bossModel, clockworkModel, facelessModel, forgottenModel, timeEaterModel, anchorModel;
     public AnimationClip clockworkWalk, clockworkAttack, eaterIdle, eaterWalk, eaterAttack;
     public AnimationClip facelessIdle, facelessWalk, facelessAttack;
+    public AnimationClip eleanorWalk; // запекает SceneBuilder из Eleanor@Walk.fbx
 
     [Header("Награды")]
     public float energyPerKill = 15f, energyPerTimeEater = 30f;

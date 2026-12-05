@@ -195,5 +195,7 @@ public static class MenuTests
         var mixer = Resources.Load<AudioMixer>("GameMixer");
         Check(mixer && new[] { "Music", "SFX", "Ambience" }.All(n => mixer.FindMatchingGroups(n).Any(g => g.name == n)), "в AudioMixer есть группы Music, SFX и Ambience");
         Check(mixer && new[] { "MasterVolume", "MusicVolume", "SFXVolume" }.All(n => mixer.GetFloat(n, out _)), "параметры громкости AudioMixer открыты");
+        var themes = global::Sounds.Themes.Select(n => Resources.Load<AudioClip>("Music/" + n)).ToArray();
+        Check(themes.All(c => c && c.length > 30f && c.loadType == AudioClipLoadType.Streaming), "темы меню, кабинета и Лондона на месте и читаются потоком");
     }
 }
