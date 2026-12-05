@@ -25,6 +25,7 @@ public partial class GameUI
     public void Read(string key, string title, string text, bool taken = false)
     {
         var back = Panel == "desk" || Panel == "journal" ? Panel : Panel == "doc" ? leafBack : "";
+        LeafClosed = null;
         leaf = Leaves.Of(key, title, text);
         leafBack = back;
         leafNew = taken;
@@ -32,11 +33,32 @@ public partial class GameUI
         Panel = "doc";
     }
 
+    public System.Action LeafClosed; // что случается в мире, когда лист отложен
+
+    // Первый взгляд на письмо: главная строка. Целиком — по отдельному действию и в инвентаре.
+    public void ReadLetter(string title, string text)
+    {
+        Read("doc_letter", title, text, true);
+        leaf = Leaves.Glance(leaf);
+    }
+
+    public bool Glancing => Panel == "doc" && leaf.more != null;
+
+    public void Unfold()
+    {
+        if (!Glancing) return;
+        leaf = leaf.more;
+        Sounds.Play(Sfx.Paper);
+    }
+
     public void CloseDocument()
     {
         if (Panel != "doc") return;
         Panel = leafBack;
         Sounds.Play(Sfx.Paper);
+        var after = LeafClosed;
+        LeafClosed = null;
+        after?.Invoke();
     }
 
     // Щелчок мимо окна. Только свежий щелчок: тот, которым окно открыли, не считается.
@@ -217,7 +239,9 @@ public partial class GameUI
     {
         desk = table;
         deskAt = Time.unscaledTime;
-        deskPick = 0;
+        // Выбрана сразу та вещь, за которой пришли: ещё одно E берёт её.
+        var wanted = S.Quests.Current()?.stages.FirstOrDefault(s => !S.Has(s[0]));
+        deskPick = Mathf.Max(0, DeskThings().FindIndex(t => wanted != null && t.flag == wanted[0]));
         Panel = "desk";
         Sounds.Play(Sfx.Paper);
     }

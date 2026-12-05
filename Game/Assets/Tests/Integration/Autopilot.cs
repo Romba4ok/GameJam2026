@@ -71,7 +71,7 @@ public partial class Autopilot : MonoBehaviour
 
     void Update()
     {
-        if (!cutProbe && M != null && M.UI != null && M.UI.CutsceneId != "") M.UI.SkipCutscene(); // прохождение кат-сцены не смотрит
+        if (!cutProbe && !prologueProbe && M != null && M.UI != null && M.UI.CutsceneId != "") M.UI.SkipCutscene(); // прохождение кат-сцены не смотрит
         if (Input.anyKeyDown)
             foreach (KeyCode key in Enum.GetValues(typeof(KeyCode)))
                 if (Input.GetKeyDown(key))
@@ -1457,9 +1457,10 @@ public partial class Autopilot : MonoBehaviour
             yield return Wait(0.2f);
         }
         cutProbe = false;
-        for (var t = Time.realtimeSinceStartup + 10f; M.UI.Panel != "modal" && Time.realtimeSinceStartup < t;) yield return null;
+        for (var t = Time.realtimeSinceStartup + 10f; M.UI.CutsceneId != "" && Time.realtimeSinceStartup < t;) yield return null;
         CloseDialogs();
         yield return Ready();
+        yield return Walk(-2.2f, 4.45f);
         yield return Walk(-2.2f, 1.9f);
         yield return Walk(0.2f, 1.9f);
         P.View.Yaw = 0;
@@ -1469,8 +1470,18 @@ public partial class Autopilot : MonoBehaviour
         yield return Snap("desk");
         foreach (var (title, shot) in new[] { ("Письмо", "letter"), ("Фотография", "photo"), ("Карманные часы", "watch"), ("Револьвер", "gun") })
         {
+            if (shot == "watch" || shot == "gun")
+            {
+                Check(M.UI.DeskTake(title) && M.UI.Panel == "desk" && M.UI.Remarking, "находка в одну строку, стол остаётся открыт: " + title);
+                yield return Snap(shot + "_brief");
+            }
             Check(M.UI.DeskTake(title) && M.UI.Panel == "doc", "со стола открывается: " + title);
             yield return Snap(shot);
+            if (M.UI.Glancing)
+            {
+                M.UI.Unfold();
+                yield return Snap(shot + "_full");
+            }
             M.UI.CloseDocument();
             Check(M.UI.Panel == "desk", "после листа снова стол");
         }
@@ -1801,11 +1812,11 @@ public partial class Autopilot : MonoBehaviour
         yield return MainMenu();
         if (M.LoadedLocation != "Office") yield break;
         yield return Ready();
-        Check(M.LoadedLocation == "Office" && M.UI.Panel == "modal", "новая игра открывает пролог в кабинете");
-        CloseDialogs();
+        Check(M.LoadedLocation == "Office" && M.UI.Panel == "" && M.UI.CutsceneId == "" && M.UI.Remarking, "новая игра: после сцен пролога управление без окна");
         yield return Shot("01_office");
         yield return Survey("office", View(0, 2.5f, 0.4f, 0, 1.2f, 5), View(-3.8f, 2.8f, 6.8f, 1.6f, 1f, 1.5f), View(2.2f, 2.2f, 1, -3.5f, 1.5f, 7.5f), View(-2.5f, 2.2f, 2, 4.8f, 1.2f, 4.5f), View(0.4f, 1.8f, 1.4f, 0.2f, 0.85f, 3.1f));
         yield return CameraStaysInside();
+        yield return Walk(-2.2f, 4.45f);
         yield return Walk(-2.2f, 0.9f);
         yield return Walk(-2.8f, 0.9f);
         P.View.Yaw = -90;
@@ -1825,22 +1836,37 @@ public partial class Autopilot : MonoBehaviour
         // ---------- Пролог: второй стук ----------
         yield return Use("Дверь на улицу");
         Check(M.LoadedLocation == "Office", "дверь кабинета заперта до пролога");
-        yield return FromDesk("Письмо");
+        yield return Use("Стол", keepOpen: true);
+        Check(M.UI.DeskTake("Письмо") && M.UI.Glancing, "письмо: сразу главная строка");
+        yield return Shot("01f_letter_glance");
+        M.UI.Unfold();
+        Check(M.UI.Panel == "doc" && !M.UI.Glancing, "письмо целиком по отдельному действию");
+        CloseDialogs();
+        yield return Ready();
         Check(S.Has("letter_read") && Find("Дверь") != null, "письмо прочитано: в дверь стучат");
         yield return Use("Дверь", keepOpen: true);
-        yield return Say("Открыть дверь");
-        Check(S.Has("eleanor_met") && Find("Завтрашняя газета") != null, "Элеонора принесла завтрашнюю газету");
-        yield return Use("Завтрашняя газета");
-        Check(S.Inventory.Count("doc_future_newspaper") == 1 && S.Has("future_newspaper_examined"), "газета из завтра осмотрена");
-        yield return Use("Элеонора Уорд");
-        Check(S.Has("photo_changed"), "на снимке проступил констебль, снова стучат");
+        yield return Ready();
+        Check(S.Has("eleanor_met") && M.UI.Panel == "" && Find("Завтрашняя газета") != null, "дверь открывается без окна, Элеонора принесла газету");
+        yield return Use("Завтрашняя газета", keepOpen: true);
+        Check(M.UI.DocumentKind == LeafKind.Tomorrow && !S.Has("photo_changed"), "газета: дата, портрет и некролог на одном листе");
+        yield return Wait(4.2f);
+        yield return Shot("02_newspaper");
+        M.UI.CloseDocument();
+        Check(S.Inventory.Count("doc_future_newspaper") == 1 && S.Has("photo_changed") && M.UI.Remarking, "газета осмотрена: констебль на снимке, Элеонора говорит, к кому идти");
+        yield return Wait(0.3f);
         yield return Shot("02_eleanor");
         yield return Use("Дверь", keepOpen: true);
         yield return Say("Спросить через дверь");
-        Check(S.Has("voice_heard") && S.Has("second_knock_answered"), "голос из тринадцатого часа");
+        yield return Ready();
+        Check(S.Has("voice_heard") && S.Has("second_knock_answered") && M.UI.Panel == "", "голос из тринадцатого часа слышен в сцене, окна после неё нет");
         yield return Use("Эхо: отпечаток ладони");
-        yield return Use("Эхо: карточка пропавшей");
+        Check(!S.Has("corridor_echo_seen"), "без часов отпечаток молчит");
         yield return FromDesk("Карманные часы");
+        yield return Use("Эхо: отпечаток ладони", keepOpen: true);
+        yield return Wait(0.4f);
+        Check(S.Has("corridor_echo_seen") && M.UI.Panel == "" && M.UI.Remarking, "эхо отпечатка: Элеонора у стекла и одна строка");
+        yield return Shot("02b_palm");
+        yield return Use("Эхо: карточка пропавшей");
         Check(!P.Armed && P.Fire(At + Vector3.forward * 5f) == null, "пока револьвер на столе, стрелять нечем");
         yield return FromDesk("Револьвер");
         Check(P.Armed, "взятый револьвер оказался в руке");
@@ -2123,7 +2149,7 @@ public partial class Autopilot : MonoBehaviour
 
         M.NewCycle();
         yield return Ready();
-        Check(M.LoadedLocation == "Office" && M.UI.Panel == "modal", "новая ночь начинается в кабинете");
+        Check(M.LoadedLocation == "Office" && M.UI.Panel == "" && M.UI.CutsceneId == "", "новая ночь начинается в кабинете, без окна перед игрой");
         CloseDialogs();
         Check(S.Cycles == 1 && S.Has("looped") && P.HasAbility("unlock_stop") && S.Inventory.Count("doc_letter") == 0 && !S.Has("apprentice_saved"), "новый круг: способности остались, ночь заново");
         Check(S.Has("street_echo_synchronized") && S.Inventory.Count("doc_chronology") == 1, "записка «Слушай колокол» восстановила хронологию");

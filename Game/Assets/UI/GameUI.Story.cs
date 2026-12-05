@@ -220,6 +220,7 @@ public partial class GameUI
                 foreach (var e in p.Merge(p.Solution)) lines.Add($"      {e.t:0.0} с — {e.label}");
         }
         foreach (var q in Timeline.Questions.Where(q => S.Has(q.flag))) lines.Add("Вывод: " + q.answers[q.correct]);
+        lines.AddRange(Overheard());
         if (S.Has("asylum_bells_heard")) lines.Add("Звонки лечебницы: влево, вправо, снова вправо — третий повторил второй." + (S.Has("asylum_bell_puzzle_solved") ? " Настоящих звонков два: открыто южное крыло." : ""));
         if (S.Has("archive_cipher_partial")) lines.Add("Протокол: КЛЮЧ, ЛУНА, " + (S.Has("archive_cipher_complete") ? "ПЕСОЧНЫЕ ЧАСЫ" : "?") + ", КОЛОКОЛ (читать с конца)");
         foreach (var q in Quests.All.Where(q => S.Quests.Completed.Contains(q.id))) lines.Add("• Глава пройдена: " + q.name);

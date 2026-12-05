@@ -1,4 +1,4 @@
-public enum LeafKind { Letter, Photo, Form, News, Page, Thing, Note, Order, Medical, Case, Lab, Dossier }
+public enum LeafKind { Letter, Photo, Form, News, Page, Thing, Note, Order, Medical, Case, Lab, Dossier, Tomorrow }
 
 // Что нарисовано на листе. note — слова рассказчика под листом, fresh — приписка другими чернилами.
 public class Leaf
@@ -6,12 +6,15 @@ public class Leaf
     public LeafKind kind;
     public string head = "", sub = "", body = "", fresh = "", sign = "", stamp = "", note = "", icon = "";
     public (string label, string value, bool struck)[] rows = new (string, string, bool)[0];
+    public Leaf more; // лист, показанный кратко: здесь он целиком
 }
 
 // Вид каждого документа и предмета. Ключ — id предмета, а у надписей без предмета — название объекта.
 public static class Leaves
 {
     public const string PhotoCaption = "«Девочка лет семи. Имя на обороте стёрто, но пальцы сами ищут это место»";
+
+    public static Leaf Glance(Leaf whole) => new Leaf { kind = LeafKind.Letter, head = whole.head, sub = whole.sub, body = "«Впусти Элеонору,\nкогда она постучит…»", note = "Почерк ваш. Чернила ещё не высохли.", more = whole };
 
     public static Leaf Of(string key, string title, string text)
     {
@@ -55,6 +58,10 @@ public static class Leaves
         }
         if (key.StartsWith("testimony_"))
             return new Leaf { kind = LeafKind.Dossier, head = "Свидетель", sub = ItemDb.Items.TryGetValue(key, out var told) ? told.name : title, body = written };
+        // Завтрашняя газета читается одним взглядом: дата, её портрет, некролог и снимок.
+        if (key == "doc_future_newspaper")
+            return new Leaf { kind = LeafKind.Tomorrow, head = "Некролог", sub = "Лондон. Завтрашний выпуск",
+                body = "Элеонора Уорд стоит рядом с вами. Живая.", fresh = "Элеонора Уорд, Блекфраерс-лейн, погибла под собором в ночь тринадцатого удара" };
         if (key == "doc_future_newspaper" || key.StartsWith("doc_news_"))
         {
             // Первая цитата крупно в рамке, остальной текст колонкой под заголовком.

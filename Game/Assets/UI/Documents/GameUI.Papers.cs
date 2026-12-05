@@ -15,12 +15,12 @@ public partial class GameUI
     }
 
     static bool Papered(LeafKind kind) => kind != LeafKind.Form && kind != LeafKind.Page && kind != LeafKind.Thing;
-    static bool OnParchment(LeafKind kind) => kind == LeafKind.News || kind == LeafKind.Note || kind == LeafKind.Order;
+    static bool OnParchment(LeafKind kind) => kind == LeafKind.News || kind == LeafKind.Tomorrow || kind == LeafKind.Note || kind == LeafKind.Order;
 
     // Размер макета, в котором задана разметка, и место самого окна в нём.
     static Vector2 PaperSpace(LeafKind kind) => OnParchment(kind) ? new Vector2(1672, 941) : new Vector2(1536, 1024);
 
-    static Rect PaperBounds(LeafKind kind) => kind == LeafKind.News ? new Rect(52, 24, 1570, 844)
+    static Rect PaperBounds(LeafKind kind) => kind == LeafKind.News || kind == LeafKind.Tomorrow ? new Rect(52, 24, 1570, 844)
         : kind == LeafKind.Note ? new Rect(108, 20, 1424, 836) : kind == LeafKind.Order ? new Rect(108, 20, 1444, 836)
         : kind == LeafKind.Case ? new Rect(22, 12, 1500, 1000) : new Rect(48, 70, 1466, 902);
 
@@ -29,6 +29,8 @@ public partial class GameUI
         var t = PaperArt(name);
         if (t) Picture(t, new Rect(x, y, t.width * scale, t.height * scale), alpha);
     }
+
+    static Texture2D Portraits(string name) => Resources.Load<Texture2D>("Investigation/" + name);
 
     // Крупнейший кегль печатного шрифта, при котором текст помещается.
     int Sized(string content, Rect area, int largest)
@@ -82,10 +84,10 @@ public partial class GameUI
                 Fill(new Rect(675, 300, 2, 480), new Color(PaperDim.r, PaperDim.g, PaperDim.b, 0.7f * alpha));
                 Typeset(new Rect(725, 262, 680, 40), page.sub, 28, PaperDim, alpha, false, TextAnchor.MiddleRight);
                 var letter = new Rect(725, 320, 680, 270);
-                Write(letter, page.body, Fitting(page.body, letter, 40), PaperCream, alpha);
+                Write(letter, page.body, Fitting(page.body, letter, page.more != null ? 54 : 40), PaperCream, alpha);
                 Write(new Rect(725, 592, 680, 60), page.sign, 36, PaperCream, alpha, TextAnchor.UpperRight);
-                Art("ornament", 790, 650, alpha);
-                Fitted(new Rect(725, 715, 680, 95), page.note, 28, PaperDim, alpha, TextAnchor.UpperCenter);
+                Art("ornament", 790, page.more != null ? 545 : 650, alpha);
+                Fitted(new Rect(725, page.more != null ? 630 : 715, 680, 80), page.note, 28, PaperDim, alpha, TextAnchor.UpperCenter);
                 break;
             case LeafKind.Medical:
                 WindowHead(page.head, alpha);
@@ -138,6 +140,26 @@ public partial class GameUI
                 Fitted(new Rect(520, 472, 312, 180), page.body, 24, PaperInk, alpha);
                 Fitted(new Rect(915, 310, 510, 160), "«" + page.fresh + "».", 40, PaperInk, alpha, TextAnchor.MiddleCenter);
                 break;
+            case LeafKind.Tomorrow:
+                Art("news", 52, 24, alpha);
+                var red = Hex("7A1A14");
+                Typeset(new Rect(560, 192, 570, 30), page.sub, 23, PaperInk, alpha);
+                Typeset(new Rect(520, 262, 316, 62), "ЗАВТРА", 56, red, alpha, true);
+                Fill(new Rect(540, 326, 276, 4), new Color(red.r, red.g, red.b, 0.9f * alpha));
+                Typeset(new Rect(520, 340, 316, 30), "дата ещё не наступила", 22, red, alpha);
+                Fitted(new Rect(520, 392, 316, 70), page.head.ToUpper(), 46, PaperInk, alpha, TextAnchor.MiddleCenter, true);
+                Fitted(new Rect(520, 480, 316, 150), page.body, 26, PaperInk, alpha, TextAnchor.UpperCenter);
+                Fill(new Rect(146, 262, 340, 424), new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.92f * alpha));
+                Picture(Portraits("portrait_eleanor"), new Rect(152, 268, 328, 362), alpha);
+                Typeset(new Rect(150, 636, 332, 44), "Элеонора Уорд", 30, PaperCream, alpha);
+                Fitted(new Rect(915, 296, 510, 180), "«" + page.fresh + "».", 40, PaperInk, alpha, TextAnchor.MiddleCenter);
+                // Снимок: констебль проступает на глазах, пока лист в руках впервые.
+                var there = S.Has("photo_changed") ? 1f : Mathf.Clamp01((Time.unscaledTime - leafAt - 1.6f) / 2.2f);
+                Fill(new Rect(915, 506, 510, 300), new Color(PaperInk.r, PaperInk.g, PaperInk.b, 0.94f * alpha));
+                Picture(PaperArt("portrait_arthur"), new Rect(955, 514, 190, 220), alpha);
+                Picture(Portraits("portrait_constable"), new Rect(1195, 514, 200, 220), alpha * there);
+                Fitted(new Rect(927, 738, 486, 64), there < 1f ? "Снимок у собора: из переулка выходите вы. Один." : "Рядом с вами проступил констебль. Минуту назад его не было.", 25, PaperCream, alpha, TextAnchor.MiddleCenter);
+                break;
             case LeafKind.Note:
             case LeafKind.Order:
                 var note = page.kind == LeafKind.Note;
@@ -186,6 +208,7 @@ public partial class GameUI
         var old = GUI.matrix;
         GUI.matrix = Centred(PaperSpace(leaf.kind));
         PaperBody(leaf, alpha, leafNew);
+        if (leaf.more != null) KeyButton(new Vector2(1065, 756), "Пробел", "Читать целиком", alpha, Unfold);
         if (OnParchment(leaf.kind))
         {
             if (leafNew) KeyButton(new Vector2(720, 895), "E", "Взять", alpha, CloseDocument);
@@ -210,7 +233,7 @@ public partial class GameUI
     // Клавиша в рамке и подпись действия; по ним можно и щёлкнуть.
     void KeyButton(Vector2 centre, string key, string label, float alpha, System.Action press, int size = 28)
     {
-        var cap = key.Length > 1 ? 66f : 48f;
+        var cap = key.Length > 3 ? 108f : key.Length > 1 ? 66f : 48f;
         var wide = cap + 14 + Serif(size, TextAnchor.MiddleLeft).CalcSize(new GUIContent(label)).x;
         var all = new Rect(centre.x - wide / 2 - 12, centre.y - 30, wide + 24, 60);
         var over = all.Contains(Event.current.mousePosition);

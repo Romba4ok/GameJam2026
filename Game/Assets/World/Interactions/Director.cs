@@ -36,7 +36,13 @@ public static class Director
                 state.SetFlag(it.flag);
                 if (it.flag == "true_brake_found") ui.Show(it.title, it.text, ("Дальше", () => ui.PlayCutscene("meeting", ui.FirstArthur)));
                 else if (it.item == "memory_lullaby" || it.item == "" && (it.title == "Правая защёлка" || it.title == "Настоящий тормоз")) ui.Show(it.title, it.text);
-                else ui.Read(it.item != "" ? it.item : it.title, it.title, it.text, taken);
+                else if (taken && ui.Brief(it.item)) { } // вещь взята: хватает строки, стол остаётся открытым
+                else if (taken && it.item == "doc_letter") ui.ReadLetter(it.title, it.text);
+                else
+                {
+                    ui.Read(it.item != "" ? it.item : it.title, it.title, it.text, taken);
+                    if (it.item == "doc_future_newspaper") ui.LeafClosed = ui.NewspaperRead;
+                }
                 break;
             case Interactable.Kind.Door:
                 state.SetFlag(it.flag);
@@ -52,7 +58,7 @@ public static class Director
                 Spinner.Wake(it.transform);
                 Fx.Ring(it.transform.position + Vector3.up * 0.05f, 2.6f, Fx.Past, 0.9f);
                 ui.EchoFlash();
-                ui.Show(it.title, it.text);
+                if (!ui.Brief(it.flag)) ui.Show(it.title, it.text);
                 break;
             case Interactable.Kind.Anchor:
                 var t = main.PlayerObject.transform;

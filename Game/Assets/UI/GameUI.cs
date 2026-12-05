@@ -79,18 +79,17 @@ public partial class GameUI : MonoBehaviour
     public void Prologue()
     {
         ForgetPickups(); // находки прошлой ночи не всплывают в новой
-        PlayCutscene("wake", () => PlayCutscene("visit", PrologueWindow));
+        remarkUntil = 0;
+        PlayCutscene("wake", () => PlayCutscene("visit", PrologueDone));
     }
 
-    void PrologueWindow()
+    // Артур остаётся у стола с письмом, управление возвращается: читать окно перед первым действием не нужно.
+    void PrologueDone()
     {
         StartCoroutine(M.Sounds.ThirteenBells());
-        var looped = S.Cycles > 0;
-        Show(looped ? $"Снова полночь. Ночь {S.Cycles + 1}" : "Пролог. Второй стук",
-            (looped
-                ? "Дождь. Тринадцать ударов. Вы снова просыпаетесь за столом. Часы идут назад, на столе письмо вашей рукой" + (S.Inherited != "" ? " — и ещё одна записка, которую вы оставили себе." : ".")
-                : "Дождь. Тиканье часов. Вы просыпаетесь за рабочим столом. Последнее, что вы помните, — как закрыли дело о пропавшем ребёнке.\n\nЭлеонора принесла письмо, написанное вашей рукой. Подойдите к столу и посмотрите, что на нём лежит.")
-            + "\n\nWASD — идти, мышь — смотреть, E — взаимодействовать, T — эхо прошлого.\nПолный список клавиш: Esc, «Управление».");
+        M.Player.SpawnAt(DeskStand, Quaternion.Euler(0, 180, 0), false);
+        if (S.Cycles > 0) Notify($"Снова полночь. Ночь {S.Cycles + 1}." + (S.Inherited != "" ? " На столе ещё одна записка вашей рукой." : ""));
+        Remark("", "WASD — идти, мышь — смотреть, E — действовать. Все клавиши: Esc, «Управление».");
     }
 
     public void FirstArthur()
@@ -117,6 +116,11 @@ public partial class GameUI : MonoBehaviour
         if (resolved == null) return;
         var node = Dialogs.Nodes[resolved];
         var options = Dialogs.Options(node, S);
+        if (id == "door_knock1" && options.Count == 1)
+        {
+            Pick(options[0]); // подсказка «Открыть дверь» уже и есть это действие
+            return;
+        }
         if (options.Count == 0)
         {
             Show(node.speaker, node.text);
@@ -125,15 +129,18 @@ public partial class GameUI : MonoBehaviour
             talking = look == "";
             return;
         }
-        Show(node.speaker, node.text, options.Select(o => (o.label, (Action)(() =>
-        {
-            S.ChooseOption(o);
-            // Элеонору сначала видно, а потом она говорит.
-            if (o.flag == "eleanor_met") PlayCutscene("news", () => Dialog(o.next));
-            else if (o.next != "") Dialog(o.next);
-            else if (o.action == "rescue_sacrifice" && S.Has("apprentice_saved")) Dialog("apprentice_free");
-        }))).ToArray());
+        Show(node.speaker, node.text, options.Select(o => (o.label, (Action)(() => Pick(o)))).ToArray());
         talking = true;
+    }
+
+    void Pick(DialogOption o)
+    {
+        S.ChooseOption(o);
+        // Элеонору видно и слышно в сцене; голос за дверью и ладонь тоже показывает сцена. Окон после них нет.
+        if (o.flag == "eleanor_met") PlayCutscene("news", () => S.EnterDialog(o.next));
+        else if (o.next == "door_answer" || o.next == "door_empty") S.EnterDialog(o.next);
+        else if (o.next != "") Dialog(o.next);
+        else if (o.action == "rescue_sacrifice" && S.Has("apprentice_saved")) Dialog("apprentice_free");
     }
 
     bool talking;
@@ -244,7 +251,8 @@ public partial class GameUI : MonoBehaviour
         if (Panel == "doc" || Panel == "desk")
         {
             // Esc и Enter закрывают только это окно: паузу и инвентарь поверх него не открываем.
-            if (Panel == "doc" && (Controls.Down("pause") || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) CloseDocument();
+            if (Panel == "doc" && Input.GetKeyDown(KeyCode.Space)) Unfold();
+            else if (Panel == "doc" && (Controls.Down("pause") || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) CloseDocument();
             else if (Panel == "desk" && Controls.Down("pause")) Close();
             return;
         }
@@ -331,6 +339,7 @@ public partial class GameUI : MonoBehaviour
             case "cipher": CipherPanel(); break;
             case "cutscene": DrawCutscene(); break;
         }
+        DrawRemark();
         // Поверх больших окон уведомления не рисуем: они закрывают кнопки.
         if (Panel != "board" && Panel != "inventory" && Panel != "quests" && Panel != "journal" && Panel != "doc" && Panel != "desk" && Panel != "upgrades" && Panel != "debug" && Panel != "cutscene" && !InMainMenu) DrawNotices();
         DrawCurtain();

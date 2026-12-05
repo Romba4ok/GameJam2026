@@ -109,6 +109,8 @@ public static class StoryTests
 
     static void PrologueSuite()
     {
+        var order = Quests.All[0].stages.Select(x => x[0]).ToList();
+        Check(order.IndexOf("watch_taken") > order.IndexOf("second_knock_answered") && order.IndexOf("watch_taken") < order.IndexOf("corridor_echo_seen"), "часы берут раньше, чем касаются отпечатка");
         var s = New();
         var cues = new List<string>();
         s.Cue += c => cues.Add(c);
@@ -403,8 +405,13 @@ public static class StoryTests
         Check(photo.kind == LeafKind.Photo && photo.body.Contains("Девочка лет семи. Имя на обороте стёрто, но пальцы сами ищут это место"), "фотография с подписью");
         Check(Leaves.Of("История болезни", "История болезни", "").kind == LeafKind.Case && Leaves.Of("doc_letter", "Письмо", "").kind == LeafKind.Letter, "история болезни и письмо");
         Check(Leaves.Of("testimony_hale", "Показания", "").kind == LeafKind.Dossier, "показания свидетеля — досье");
-        var news = Leaves.Of("doc_future_newspaper", "Газета", ItemDb.Items["doc_future_newspaper"].description);
-        Check(news.kind == LeafKind.News && news.fresh.StartsWith("Элеонора Уорд") && !news.body.Contains("Некролог:") && news.body.Contains("Рядом снимок"), "газета с заголовком из некролога");
+        var tomorrow = Leaves.Of("doc_future_newspaper", "Газета", ItemDb.Items["doc_future_newspaper"].description);
+        Check(tomorrow.kind == LeafKind.Tomorrow && tomorrow.fresh.StartsWith("Элеонора Уорд"), "завтрашняя газета: свой лист с некрологом");
+        var news = Leaves.Of("doc_news_evening", "Газета: вечер", "Дата та же. «Пожар у собора». Рядом снимок.");
+        Check(news.kind == LeafKind.News && news.fresh.StartsWith("Пожар"), "газета с заголовком из цитаты");
+        var whole = Leaves.Of("doc_letter", "Письмо", "");
+        var glance = Leaves.Glance(whole);
+        Check(glance.body.Contains("Впусти Элеонору") && glance.body.Length < whole.body.Length && glance.more == whole, "письмо: сначала ключевая строка, целиком по действию");
         Check(Leaves.Of("revolver", "Револьвер", "x").kind == LeafKind.Thing, "вещь показывается картинкой");
     }
 
