@@ -23,6 +23,8 @@ public partial class Autopilot : MonoBehaviour
     bool windowProbe; // "-windows": окна и разговоры по макетам, стекло у двери, надпись над эхо, выстрел
     bool animProbe;   // "-anim": серии снимков движения: герой, люди, враги, босс
     bool baseProbe;   // "-base": постоянные ракурсы локаций, время кадра и записи движения (до/после)
+    bool fpsProbe;    // "-fps": частота кадров по точкам, маршрутам и в бою; разбор расходов
+    bool prologueProbe; // "-prologue": пролог настоящими действиями, счёт обязательных окон и кадры
     float deadline;
     string touched = ""; // настоящие нажатия во время прогона: сам автопилот клавиш не нажимает
 
@@ -52,6 +54,8 @@ public partial class Autopilot : MonoBehaviour
         pilot.viewProbe = args.Contains("-views");
         pilot.animProbe = args.Contains("-anim");
         pilot.baseProbe = args.Contains("-base");
+        pilot.fpsProbe = args.Contains("-fps");
+        pilot.prologueProbe = args.Contains("-prologue");
         pilot.lightProbe = args.Contains("-lights");
         if (probe >= 0 && probe + 1 < args.Length) pilot.volumeProbe = args[probe + 1];
         DontDestroyOnLoad(pilot.gameObject);
@@ -1742,6 +1746,18 @@ public partial class Autopilot : MonoBehaviour
         Directory.CreateDirectory(shots);
         deadline = Time.realtimeSinceStartup + 900f;
         while (M == null || M.PlayerObject == null || M.UI.Panel != "menu") yield return null;
+        if (prologueProbe)
+        {
+            deadline = 0;
+            yield return PrologueProbe();
+            yield break;
+        }
+        if (fpsProbe)
+        {
+            deadline = 0; // замер длиннее обычного прохождения
+            yield return FpsProbe();
+            yield break;
+        }
         if (volumeProbe != null)
         {
             yield return VolumeProbe();
