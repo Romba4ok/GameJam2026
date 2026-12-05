@@ -132,15 +132,36 @@ public partial class Autopilot : MonoBehaviour
     IEnumerator Walk(float x, float z, Func<bool> met = null)
     {
         var until = Time.realtimeSinceStartup + 15f;
+        var was = At;
+        var checkAt = Time.realtimeSinceStartup + 1.5f;
+        var turn = 1f;
         while (new Vector2(At.x - x, At.z - z).magnitude > 0.35f && (met == null || !met()))
         {
+            // Первый Артур ходит за героем и может встать на пути: упёршись в бою с ним, бот обходит сбоку.
+            if (Doppelganger.Active && Time.realtimeSinceStartup > checkAt)
+            {
+                if (Vector3.Distance(At, was) < 0.3f)
+                {
+                    var side = Vector3.Cross(Vector3.up, new Vector3(x - At.x, 0, z - At.z).normalized) * (turn = -turn);
+                    for (var t = Time.realtimeSinceStartup + 0.8f; Time.realtimeSinceStartup < t;)
+                    {
+                        if (keepAlive) Sustain();
+                        P.WalkTo = At + side * 2f;
+                        yield return null;
+                    }
+                }
+                was = At;
+                checkAt = Time.realtimeSinceStartup + 1.5f;
+            }
             if (keepAlive) Sustain();
             if (Time.realtimeSinceStartup > until)
             {
                 // Кто стоит у цели: статика обычно ни при чём, а подошедший враг в логе не виден.
                 var near = Physics.OverlapSphere(new Vector3(x, At.y + 1f, z), 0.9f, ~0, QueryTriggerInteraction.Ignore)
                     .Where(o => !o.transform.IsChildOf(P.transform)).Select(o => $"{o.transform.root.name}/{o.name} {o.bounds.center}").Take(5);
-                Fail($"не дойти до ({x}, {z}), панель «{M.UI.Panel}», управление {P.ControlsEnabled}, время {Time.timeScale}, жив {!P.IsDead}, окно в фокусе {Application.isFocused}; у цели: {string.Join("; ", near)}");
+                var around = Physics.OverlapSphere(At + Vector3.up, 1.2f, ~0, QueryTriggerInteraction.Ignore)
+                    .Where(o => !o.transform.IsChildOf(P.transform)).Select(o => $"{o.transform.root.name}/{o.name} {o.bounds.center}").Take(6);
+                Fail($"не дойти до ({x}, {z}), панель «{M.UI.Panel}», управление {P.ControlsEnabled}, время {Time.timeScale}, жив {!P.IsDead}, окно в фокусе {Application.isFocused}; у цели: {string.Join("; ", near)}; рядом с ботом: {string.Join("; ", around)}");
                 yield break;
             }
             P.WalkTo = new Vector3(x, 0, z);
