@@ -148,72 +148,170 @@ public partial class GameUI
 
     // ---------- пролог ----------
 
-    // Элеонора стучит в дверь кабинета, из рук в руки отдаёт Артуру запечатанное письмо и уходит.
+    // Места пролога. Передача идёт сбоку: правая рука Элеоноры и левая Артура обе на ближней к камере стороне.
+    static readonly Vector3 Porch = V(6.9f, 0, 4f), HerMark = V(3.62f, 0, 3.93f), HisMark = V(2.68f, 0.05f, 3.93f);
+    static readonly Vector3 Between = V(3.145f, 1.17f, 4.08f); // середина конверта в момент передачи
+    public static readonly Vector3 DeskStand = V(-0.45f, 0.05f, 4.3f); // где Артур остаётся после письма
+
+    public Transform CutEnvelope { get; private set; } // конверт сцены: за кистями следит автопроверка
+    public HandReach GiverHand { get; private set; }
+    public HandReach TakerHand { get; private set; }
+
+    HandReach Reach(Transform figure, string side)
+    {
+        var reach = HandReach.On(figure, side);
+        undo.Add(() => { if (reach) Destroy(reach); });
+        return reach;
+    }
+
+    // Элеонора стучит, входит с конвертом в руке, отдаёт его из рук в руки и уходит; Артур кладёт письмо на стол.
     IEnumerator Visit()
     {
         var stage = Stage("visit");
         var guest = Cast(stage ? stage.transform.Find("Guest") : null);
-        if (guest == null) yield break;
-        guest.root.gameObject.SetActive(false);
-        if (guest.umbrella) guest.umbrella.gameObject.SetActive(false); // рука с зонтом тянется с конвертом
-        Place(V(2.5f, 0.05f, 4.1f), V(5f, 0, 4.1f));
-        undo.Add(() => Reaching(0));
+        var desk = Root("Стол");
+        var real = desk ? desk.transform.Find("Письмо/Object") : null;
+        if (guest == null || !real) yield break;
+        if (guest.umbrella) guest.umbrella.gameObject.SetActive(false);
+        Place(HisMark, HerMark);
+        var hero = Hero.transform;
+        var capsule = Hero.GetComponent<CharacterController>();
+        capsule.enabled = false; // в сцене героя ведём по отметкам
+        undo.Add(() => { if (capsule) capsule.enabled = true; });
         var door = DoorLeaves("Дверь на улицу");
+
+        // Тот самый конверт, что потом лежит на столе: на время сцены настоящий спрятан.
+        var envelope = Instantiate(real.gameObject).transform;
+        envelope.name = "Envelope";
+        foreach (var box in envelope.GetComponentsInChildren<Collider>()) DestroyImmediate(box);
+        undo.Add(() => { if (envelope) Destroy(envelope.gameObject); });
+        Hide(real);
+        CutEnvelope = envelope;
+
+        var give = GiverHand = Reach(guest.root, "Right");
+        var take = TakerHand = Reach(hero, "Left");
+        Vector3 Carry() => guest.root.position + guest.body.forward * 0.3f + guest.body.right * 0.2f + Vector3.up * 1.12f;
+        Vector3 Chest() => hero.position + hero.forward * 0.3f - hero.right * 0.2f + Vector3.up * 1.12f;
+        void Hers(Vector3 at, float share) { give.target = at; give.elbow = guest.body.right * 0.7f + Vector3.down; give.share = share; }
+        void His(Vector3 at, float share) { take.target = at; take.elbow = -hero.right * 0.7f + Vector3.down; take.share = share; }
+        var herWrist = Between + Vector3.right * 0.185f;
+        var hisWrist = Between - Vector3.right * 0.185f;
+
+        // Положение конверта в её кисти берётся из позы передачи: там он стоит ребром к камере, края — в двух ладонях.
+        guest.root.position = HerMark;
+        guest.body.rotation = Quaternion.LookRotation(Vector3.left);
+        Hers(herWrist, 1);
+        give.Apply();
+        envelope.SetPositionAndRotation(Between, Quaternion.LookRotation(Vector3.up, Vector3.forward));
+        if (give.Ready) envelope.SetParent(give.hand, true);
+        Hers(Carry(), 0);
+        guest.root.position = Porch;
+        guest.root.gameObject.SetActive(false);
+
         var knocked = 0;
-        yield return CutShot(V(0.9f, 1.8f, 5.9f), V(1.7f, 1.7f, 5.6f), V(5f, 1.5f, 4f), V(5f, 1.45f, 4f), "",
-            "Тишину разрывает стук в дверь. Кто-то пришёл за полночь.", 4.5f,
+        yield return CutShot(V(0.9f, 1.8f, 5.9f), V(1.5f, 1.72f, 5.7f), V(5f, 1.5f, 4f), V(5f, 1.45f, 4f), "",
+            "Стук в дверь.", 3.5f,
             (k, t) =>
             {
-                if (knocked > 1 || t < 0.4f + knocked * 1.8f) return;
+                envelope.gameObject.SetActive(false);
+                if (knocked > 1 || t < 0.3f + knocked * 1.4f) return;
                 knocked++;
                 global::Sounds.Knock();
             });
         Sounds.Play(Sfx.Door);
         guest.root.gameObject.SetActive(true);
-        var porch = V(6.9f, 0, 4f); // за порогом
-        guest.root.position = porch;
-        var envelope = Temporary("Envelope", V(3.15f, 1.15f, 4.3f)).transform;
-        Fx.Part(envelope, PrimitiveType.Cube, Vector3.zero, new Vector3(0.012f, 0.17f, 0.27f), Fx.Mat(Hex("D9CBA6"), false));
-        foreach (var side in new[] { -1, 1 })
-            Fx.Part(envelope, PrimitiveType.Sphere, new Vector3(side * 0.01f, 0, 0), new Vector3(0.012f, 0.055f, 0.055f), Fx.Mat(Hex("8E2A22"), false));
-        var light = Glow(envelope, Hex("FFD9A0"), 1.4f);
-        light.intensity = 0.7f;
-        var hand = Fx.Find(Hero.transform, "LeftHand");
-        Vector3 Mine() => hand ? hand.position + Hero.transform.forward * 0.09f : V(2.95f, 1.15f, 4.3f);
-        yield return CutShot(V(1.9f, 1.75f, 6.1f), V(2.3f, 1.65f, 5.8f), V(3.2f, 1.3f, 4f), V(3.1f, 1.25f, 4f), "Элеонора",
-            "«Артур, меня просили отдать это ровно в полночь. На конверте твой почерк».", 6f,
+        envelope.gameObject.SetActive(true);
+        yield return CutShot(V(2.2f, 1.7f, 5.95f), V(2.45f, 1.62f, 5.75f), V(5.1f, 1.15f, 4f), V(4.2f, 1.15f, 4f), "Элеонора",
+            "«Артур, меня просили отдать это ровно в полночь».", 5f,
             (k, t) =>
             {
-                door(t / 0.7f);
-                guest.Walk((t - 0.5f) / 1.9f, t, porch, V(3.6f, 0, 4f));
-                guest.Offer(70f * Span(t, 2.3f, 0.8f));
-                envelope.position = guest.Hand();
+                door(t / 0.8f);
+                guest.Walk((t - 0.7f) / 3.4f, t, Porch, HerMark);
+                if (t > 4.1f) guest.Face(HisMark);
+                Hers(Carry(), 1);
             });
-        yield return CutShot(V(3.05f, 1.55f, 5.75f), V(3.05f, 1.4f, 5.45f), V(3.05f, 1.15f, 4.2f), V(3f, 1.15f, 4.2f), "",
-            "Артур протягивает руку и берёт письмо из её пальцев.", 5.5f,
+        // Обе кисти держат разные края; конверт переходит в кисть Артура, не меняя положения в кадре.
+        var passed = false;
+        yield return CutShot(V(3.1f, 1.42f, 5.3f), V(3.15f, 1.36f, 5.12f), V(3.15f, 1.17f, 4.05f), V(3.14f, 1.16f, 4.05f), "",
+            "", 6.5f,
             (k, t) =>
             {
-                Reaching(Span(t, 0.4f, 1.4f) - 0.4f * Span(t, 3.4f, 1.2f));
-                guest.Offer(70f * (1f - Span(t, 3.2f, 1f)));
-                envelope.position = Vector3.Lerp(guest.Hand(), Mine(), Span(t, 2f, 0.8f));
-            }, 45f);
-        yield return CutShot(V(3.9f, 1.75f, 5.4f), V(3.7f, 1.7f, 5.1f), V(2.5f, 1.45f, 4.1f), V(2.55f, 1.4f, 4.15f), "Артур",
-            "«Почерк мой. Но я этого не писал».", 4.5f, (k, t) => { Reaching(0.6f); envelope.position = Mine(); }, 45f);
+                guest.Face(HisMark);
+                var back = Span(t, 4.2f, 1.2f);
+                Hers(Vector3.Lerp(Vector3.Lerp(Carry(), herWrist, Span(t, 0.2f, 1.2f)), Carry() + Vector3.down * 0.35f, back), 1f - Span(t, 5.4f, 0.8f));
+                His(hisWrist, Span(t, 0.9f, 1.4f));
+                if (passed || t < 3.4f) return;
+                passed = true;
+                // Кисти ставим на место до смены крепления: аниматор уже вернул их в обычную позу.
+                give.Apply();
+                take.Apply();
+                if (take.Ready) envelope.SetParent(take.hand, true);
+                Sounds.Play(Sfx.Paper);
+            }, 38f);
+        yield return CutShot(V(3.75f, 1.72f, 5.2f), V(3.6f, 1.68f, 5f), V(2.75f, 1.35f, 4f), V(2.75f, 1.32f, 4.02f), "Артур",
+            "«Мой почерк».", 3.5f, (k, t) => His(Vector3.Lerp(hisWrist, Chest(), Span(t, 0.2f, 1.2f)), 1), 42f);
         yield return CutShot(V(1.4f, 1.8f, 6.2f), V(1.5f, 1.75f, 6.1f), V(3.8f, 1.2f, 4f), V(4.4f, 1.2f, 4f), "Элеонора",
-            "«Прочти. Я сейчас вернусь — услышишь стук, впусти меня».", 5f,
+            "«Прочти. Услышишь стук — впусти меня».", 5f,
             (k, t) =>
             {
-                guest.Walk((t - 0.8f) / 2.6f, t, V(3.6f, 0, 4f), porch);
-                envelope.position = Mine();
-                door(1f - (t - 3.5f) / 0.9f); // створки сходятся уже за её спиной
+                guest.Walk((t - 0.8f) / 2.8f, t, HerMark, Porch);
+                His(Chest(), 1);
+                door(1f - (t - 3.8f) / 0.9f); // створки сходятся уже за её спиной
             });
         guest.root.gameObject.SetActive(false);
-        envelope.gameObject.SetActive(false);
         door(0);
-        Reaching(0);
         Sounds.Play(Sfx.Door);
-        yield return CutShot(V(-0.35f, 1.9f, 1.9f), V(-0.6f, 1.5f, 2.45f), V(-0.55f, 0.85f, 3f), V(-0.6f, 0.85f, 3.02f), "",
-            "Письмо ложится на стол рядом с часами и револьвером.", 5.5f, null, 45f);
+
+        var path = new[] { HisMark, V(2.0f, 0.05f, 4.4f), V(0.6f, 0.05f, 4.45f), V(-0.45f, 0.05f, 4.3f) };
+        if (Walls.Watching) Walls.Check(hero, path);
+        yield return CutShot(V(2.5f, 2.05f, 6.1f), V(0.7f, 1.95f, 5.9f), V(1.8f, 1f, 4f), V(-0.3f, 1f, 3.9f), "", "", 3.6f,
+            (k, t) =>
+            {
+                Along(hero, path, t / 3.2f, t > 3.2f ? Vector3.back : (Vector3?)null);
+                His(Chest(), 1);
+            });
+        var rest = (real.position, real.rotation);
+        var held = (Vector3.zero, Quaternion.identity);
+        var laid = false;
+        var near = V(-0.45f, 0.05f, 4.12f);
+        // Камера со стороны левой руки: слева на столе стопка книг и лампа, они заслонили бы конверт.
+        yield return CutShot(V(0.8f, 1.8f, 4.3f), V(0.65f, 1.7f, 4.18f), V(-0.45f, 0.95f, 3.72f), V(-0.45f, 0.86f, 3.65f), "", "", 4.4f,
+            (k, t) =>
+            {
+                Along(hero, new[] { V(-0.45f, 0.05f, 4.3f), near }, t / 0.6f, Vector3.back);
+                take.axis = hero.right;
+                take.lean = 28f * Span(t, 0.4f, 1.1f) * (1f - Span(t, 3.1f, 0.9f));
+                His(Vector3.Lerp(Chest(), rest.position + new Vector3(0, 0.07f, 0.17f), Span(t, 0.5f, 1.3f)), 1f - Span(t, 3.1f, 0.9f));
+                if (t < 1.9f) return;
+                if (!laid)
+                {
+                    laid = true;
+                    take.Apply();
+                    envelope.SetParent(null, true);
+                    held = (envelope.position, envelope.rotation);
+                    Sounds.Play(Sfx.Paper);
+                }
+                var down = Span(t, 1.9f, 0.7f);
+                envelope.SetPositionAndRotation(Vector3.Lerp(held.Item1, rest.position, down), Quaternion.Slerp(held.Item2, rest.rotation, down));
+            }, 45f);
+    }
+
+    // Артур идёт по отметкам сцены; face — куда повернуться вместо хода.
+    void Along(Transform hero, Vector3[] path, float share, Vector3? face = null)
+    {
+        var total = 0f;
+        for (var n = 1; n < path.Length; n++) total += Vector3.Distance(path[n - 1], path[n]);
+        var passed = Mathf.Clamp01(share) * total;
+        var i = 1;
+        while (i < path.Length - 1 && passed > Vector3.Distance(path[i - 1], path[i]))
+        {
+            passed -= Vector3.Distance(path[i - 1], path[i]);
+            i++;
+        }
+        hero.position = Vector3.MoveTowards(path[i - 1], path[i], passed);
+        var way = face ?? path[i] - path[i - 1];
+        way.y = 0;
+        hero.rotation = Quaternion.RotateTowards(hero.rotation, Quaternion.LookRotation(way), 300f * Time.deltaTime);
     }
 
     // Элеонора входит с завтрашней газетой, кладёт её на столик у двери и проходит в кабинет.
@@ -292,7 +390,7 @@ public partial class GameUI
                 Sounds.Play(Sfx.Pickup);
             }, 45f);
         yield return CutShot(V(3.6f, 2.35f, 7.3f), V(1.4f, 2.2f, 7.3f), V(3f, 1.2f, 3f), V(-1f, 1.2f, 5.4f), "",
-            "Элеонора проходит в кабинет и остаётся здесь. Осмотрите газету, а потом поговорите с ней.", 7f,
+            "Газета ждёт на столике.", 6f,
             (k, t) =>
             {
                 her.Walk(t / 5.2f, t, table, V(3.2f, 0, 4.9f), V(1f, 0, 5.8f), seat);
@@ -323,10 +421,12 @@ public partial class GameUI
         yield return CutShot(V(1.6f, 1.75f, 4.9f), V(2.6f, 1.65f, 4.4f), V(5f, 1.5f, 4f), V(5f, 1.45f, 4f), "",
             "Артур распахивает дверь. За ней ни улицы, ни коридора. Только чернота.", 5f, (k, t) => door(t / 1.2f));
         Sounds.Play(Sfx.Mystic);
+        // Весь ответ слышит только тот, кто спросил, который час, как велело письмо.
+        var asked = S.Has("voice_heard");
         yield return CutShot(V(2.6f, 1.65f, 4.4f), V(3.5f, 1.6f, 4.15f), V(5f, 1.45f, 4f), V(5f, 1.45f, 4f), "Голос Элеоноры",
-            "«Здесь уже тринадцать…»", 4f);
+            asked ? "«Здесь уже тринадцать. Скажи ей: подальше от правого рычага»." : "«Здесь уже тринадцать…»", asked ? 6f : 4f);
         yield return CutShot(V(2.9f, 1.75f, 3.4f), V(3.7f, 1.6f, 2.2f), V(5f, 1.55f, 2.8f), V(4.95f, 1.55f, 1.75f), "",
-            "Справа от двери, на запотевшем стекле, сам собой проступает отпечаток узкой ладони. Коснитесь его: часы покажут, чей он.", 7f,
+            S.Has("watch_taken") ? "На стекле проступает узкая ладонь. Коснитесь: часы покажут, чья." : "На стекле проступает узкая ладонь. Часы на столе покажут, чья.", 6.5f,
             (k, t) =>
             {
                 show(Span(t, 1.2f, 2.5f));

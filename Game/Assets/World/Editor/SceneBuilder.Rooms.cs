@@ -375,6 +375,15 @@ public static partial class SceneBuilder
         if (seal) L(item, new Vector3(0.07f, floor + 0.012f, 0.12f), Plain("WaxRed", "8E2028", 0.55f), 12, P(0, 0), P(0.032f, 0), P(0.026f, 0.012f), P(0, 0.016f));
     };
 
+    static Action<Transform> Envelope => item =>
+    {
+        var floor = -item.GetComponent<BoxCollider>().size.y / 2;
+        B(item, new Vector3(0, floor + 0.006f, 0), new Vector3(0.27f, 0.012f, 0.17f), Plain("EnvelopePaper", "D9CBA6", 0.1f), null, 0.001f);
+        foreach (var side in new[] { -1, 1 })
+            B(item, new Vector3(side * 0.062f, floor + 0.0125f, 0.036f), new Vector3(0.145f, 0.0015f, 0.004f), Plain("EnvelopeFold", "8C7A56", 0.1f), Rot(0, side * 30, 0), 0);
+        L(item, new Vector3(0, floor + 0.012f, 0), Plain("WaxRed", "8E2028", 0.55f), 12, P(0, 0), P(0.027f, 0), P(0.022f, 0.008f), P(0, 0.011f));
+    };
+
     static GameObject Paper(string name, Vector3 floor) => Thing(name, floor, new Vector3(0.4f, 0.05f, 0.5f), Sheet("letter", "E8E0CC", 0.3f, 0.42f, true));
 
     static Action<Transform> Charred => item =>

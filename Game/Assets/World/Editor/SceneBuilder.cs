@@ -317,7 +317,8 @@ public static partial class SceneBuilder
         Outline(workdesk, new Vector3(0.2f, 0.838f, 3.25f), 2.9f, 1.05f);
 
         const string letter = "«Впусти Элеонору, когда она постучит.\nКогда услышишь её снова, спроси через дверь, который час».\n\nПочерк ваш. Чернила ещё не высохли.";
-        var desk = Thing("Письмо", new Vector3(-0.6f, 0.82f, 3.02f), new Vector3(0.4f, 0.05f, 0.5f), Sheet("letter", "E8E0CC", 0.3f, 0.42f, true), 0);
+        // Запечатанный конверт: тот самый, что Элеонора отдаёт в руки; Артур кладёт его на свой край стола.
+        var desk = Thing("Письмо", new Vector3(-0.45f, 0.83f, 3.64f), new Vector3(0.29f, 0.05f, 0.19f), Envelope, 0);
         Use(desk, Kind.Inspect, "Письмо", "Прочитать письмо", letter, "doc_letter", "letter_read");
         OnDesk(workdesk, desk);
 
@@ -386,7 +387,7 @@ public static partial class SceneBuilder
         heading.SetParent(cork, true);
         Use(board, Kind.Echo, "Эхо: карточка пропавшей", "Рассмотреть зачёркнутую карточку",
             "Чернила поднимаются над бумагой. Призрачная рука — ваша рука — выводит: «Элеонора Уорд, Блекфраерс-лейн».\n\nТа же ошибка в названии улицы, что и в некрологе. Вы уже расследовали её исчезновение.",
-            "card_eleanor", "missing_card_found", Need("letter_read"), "Обычная доска с карточками пропавших. Одно имя зачёркнуто.", echo: "card");
+            "card_eleanor", "missing_card_found", Need("letter_read", "watch_taken"), "Обычная доска с карточками пропавших. Одно имя зачёркнуто.", echo: "card");
 
         // Доска улик уже есть в модели: поверх неё только область взаимодействия.
         var clues = Group("Доска", new Vector3(-3.05f, 0, 7.85f));
@@ -417,9 +418,10 @@ public static partial class SceneBuilder
         Point(palm.transform, new Vector3(-0.1f, 1.5f, 0), "6FC4EA", 1.6f, 0.45f).gameObject.AddComponent<Flicker>().amount = 0.1f;
         Use(palm, Kind.Echo, "Эхо: отпечаток ладони", "Коснуться отпечатка (эхо)",
             "Стекло холодеет. В коридоре проступает Элеонора — промокшая, запыхавшаяся, из прошлой ночи. Она успела добежать до двери перед самым сбросом и прижала ладонь к стеклу: «Здесь уже тринадцать…»\n\nОна гаснет. Эхо помнит то, что мир забыл.",
-            flag: "corridor_echo_seen", echo: "palm");
+            flag: "corridor_echo_seen", echo: "palm", requires: Need("watch_taken"), locked: "Отпечаток холоден. Карманные часы на столе идут назад: возьмите их.");
         When(palm, "second_knock_answered", "corridor_echo_seen");
-        Ghost("Элеонора прошлой ночи", new Vector3(3.4f, 0, 5.2f), -90, true, "seen_palm");
+        // Стоит у самого стекла, справа от того, кто касается: слева её закрывала бы спина Артура.
+        Ghost("Элеонора прошлой ночи", new Vector3(4.55f, 0, 1.05f), 35, true, "seen_palm");
 
         var door = Door("Дверь на улицу", new Vector3(5, 0, 4), "exit", true);
         Use(door, Kind.Door, "Дверь на улицу", "Выйти на улицу", target: "London", requires: Need("corridor_echo_seen", "watch_taken", "revolver_taken"),
