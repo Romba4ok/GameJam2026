@@ -2,7 +2,6 @@
 *.log
 .DS_Store
 Thumbs.db
-.claude/settings.local.json
 
 # Unity (проект в Game/)
 /Game/[Ll]ibrary/
